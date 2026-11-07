@@ -65,6 +65,9 @@
 
 ```bash
 # 0. 依赖：MySQL(3306) 已灌 V1.0 seed；Nacos 单机模式（脚本检测，没起会自动拉起）
+#    字典表必须初始化（幂等，中文种子要显式 utf8mb4，否则 ERROR 1366 且字典接口返回空数组
+#    → 每个带字典的页面弹「请求失败」）：
+mysql -uroot -proot --default-character-set=utf8mb4 --database=wms_warehouse < db/dict.sql
 # 1. 打包。注意先停服务：正在运行的 java 进程会锁住 target/*.jar，
 #    Windows 下 spring-boot repackage 会因无法 rename 成 .original 直接失败
 bash scripts/cloud-down.sh --with-web
@@ -90,6 +93,7 @@ bash scripts/cloud-down.sh --only 8143 8144 8145    # 重启打包前只停指�
 | 登录后就跳回登录页 / 401 | `sys_session` 里的 token 过期，重新登录 admin / admin123 |
 | 首页「后端连通检测」失败 | 网关需有 `/health` 路由（已配），wms-system 需有 `HealthController`（已加）；直连 8141/health 与经 8100/health 各打一次对照 |
 | 单个页面 404 | 前端 api 的 `/api/demo` 前缀由 `vue.config.js` 的 `pathRewrite` 剥掉，网关按 `/wms_xxx/**` 路由；对照 `wms-gateway/application.yml` |
+| **带字典的页面**弹「请求失败」但接口 HTTP 200 | 看响应体是不是裸数组 `[...]`（无 `code`）。`SysDictController` 必须 `Result.ok(...)`，且 `sys_dict_data` 表要存在（灌 `db/dict.sql`）。已修，见坑库《spring-boot-3》字典只读接口条目 |
 | HTTP 200 但 `code:500 服务异常` | 先看后端日志 `Caused by`；注意生成器分页是 **POST** `/page`，用 GET 探测会撞 `GET /{id}` 报 `For input string: "page"` 的假 500 |
 | 网关 503 但直连服务正常 | Nacos 注册 IP/端口不对，启动参数必须带 `--spring.cloud.nacos.discovery.ip=127.0.0.1` |
 
