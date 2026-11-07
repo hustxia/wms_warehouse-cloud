@@ -1,2 +1,4 @@
 target/
 logs/
+# Nacos standalone 内嵌 Derby 会在启动目录写日志
+derby.log

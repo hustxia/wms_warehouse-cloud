@@ -1,17 +1,26 @@
 #!/usr/bin/env bash
 # 停止 WMS cloud 版 6 个服务（按端口找 PID，Windows/Git Bash 用 taskkill）。
 #
-#   bash scripts/cloud-down.sh                 # 停 6 个服务，保留 Nacos
-#   bash scripts/cloud-down.sh --with-nacos   # 连 Nacos 一起停
+#   bash scripts/cloud-down.sh                        # 停 6 个服务，保留 Nacos 与前端
+#   bash scripts/cloud-down.sh --with-nacos            # 连 Nacos 一起停
+#   bash scripts/cloud-down.sh --with-web             # 连前端 dev server 一起停
+#   bash scripts/cloud-down.sh --with-nacos --with-web # 全停
 #   bash scripts/cloud-down.sh --only 8143 8144 8145  # 只停指定端口
 set -uo pipefail
 
 PORTS=(8100 8141 8142 8143 8144 8145)
+EXTRA=()
 if [ "${1:-}" = "--only" ]; then
   shift
   PORTS=("$@")
-elif [ "${1:-}" = "--with-nacos" ]; then
-  PORTS=(8848 8100 8141 8142 8143 8144 8145)
+else
+  for arg in "$@"; do
+    case "$arg" in
+      --with-nacos) EXTRA+=(8848) ;;
+      --with-web) EXTRA+=(9040) ;;
+    esac
+  done
+  PORTS=("${EXTRA[@]}" "${PORTS[@]}")
 fi
 
 for port in "${PORTS[@]}"; do

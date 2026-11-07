@@ -10,6 +10,11 @@ spring:
         server-addr: ${NACOS_ADDR:127.0.0.1:8848}
     gateway:
       routes:
+        # 健康检查：前端首页「后端连通检测」打 /dev-api/health（代理剥前缀后是 /health）
+        # 之前没配这条路由，请求直接 404 → 前端弹「请求失败」。必须显式路由到 wms-system。
+        - id: wms-system-health
+          uri: lb://wms-system
+          predicates: [ "Path=/health" ]
         # 系统服务：登录/验证码/字典/操作日志/登录日志/内置流程
         - id: wms-system-auth
           uri: lb://wms-system
