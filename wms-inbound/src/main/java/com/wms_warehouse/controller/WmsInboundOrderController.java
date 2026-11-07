@@ -4,6 +4,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.wms_warehouse.dto.WmsInboundOrderPageDTO;
 import com.wms_warehouse.dto.WmsInboundOrderSaveDTO;
+import com.wms_warehouse.dto.biz.PutawayRequest;
+import com.wms_warehouse.dto.biz.ReceiveRequest;
+import com.wms_warehouse.service.WmsInboundBizService;
 import com.wms_warehouse.service.WmsInboundOrderService;
 import com.wms_warehouse.entity.WmsInboundOrder;
 import com.wms_warehouse.vo.WmsInboundOrderVO;
@@ -25,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -181,4 +185,23 @@ public Result<Void> delete(@PathVariable("id") Long id) {
         return value.isEmpty() ? null : value;
     }
     // ===== 以下为手写区：自定义接口写在这里，重新生成不会被覆盖 =====
+
+    @Autowired
+    private WmsInboundBizService wmsInboundBizService;
+
+    @Operation(summary = "收货登记（逐行累加实收数量，推进单据状态）")
+    @Log(title = "入库单", type = "UPDATE")
+    @PostMapping("/{id}/receive")
+    public Result<Map<String, Object>> receive(@PathVariable("id") Long id,
+                                               @Valid @RequestBody ReceiveRequest request) {
+        return Result.ok(wmsInboundBizService.receive(id, request));
+    }
+
+    @Operation(summary = "上架（按目标库位增加库存并写流水）")
+    @Log(title = "入库单", type = "UPDATE")
+    @PostMapping("/{id}/putaway")
+    public Result<Map<String, Object>> putaway(@PathVariable("id") Long id,
+                                               @Valid @RequestBody PutawayRequest request) {
+        return Result.ok(wmsInboundBizService.putaway(id, request));
+    }
 }

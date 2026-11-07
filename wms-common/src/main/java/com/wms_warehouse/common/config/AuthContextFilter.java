@@ -53,7 +53,10 @@ public class AuthContextFilter extends OncePerRequestFilter {
             "/error",
             "/img",
             "/system/dict",
-            "/shop"
+            "/shop",
+            // 服务间内部端点（V1.0 业务闭环）：网关不路由 /internal/**，只在内网可达；
+            // 端点自身校验 X-Internal-Token，不依赖登录态——后台任务/补偿调用没有用户 token
+            "/internal"
     );
 
     private final ObjectMapper objectMapper = new ObjectMapper();

@@ -29,6 +29,8 @@ public class WmsStocktakeItemApiPerms implements ApiPermContributor {
         m.put("POST /wms_stocktake_item/import", "wms_warehouse_wms_stocktake_item:add");
         m.put("POST /wms_stocktake_item/save-with-children", "wms_warehouse_wms_stocktake_item:edit");
         m.put("DELETE /wms_stocktake_item/{id}", "wms_warehouse_wms_stocktake_item:remove");
+        // V1.0 业务闭环端点
+        m.put("POST /wms_stocktake_item/{id}/count", "wms_warehouse_wms_stocktake_item:edit");
         return m;
     }
 }

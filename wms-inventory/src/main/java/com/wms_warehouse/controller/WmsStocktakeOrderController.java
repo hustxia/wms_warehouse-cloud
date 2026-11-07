@@ -4,6 +4,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.wms_warehouse.dto.WmsStocktakeOrderPageDTO;
 import com.wms_warehouse.dto.WmsStocktakeOrderSaveDTO;
+import com.wms_warehouse.dto.biz.RequestIdRequest;
+import com.wms_warehouse.dto.biz.StocktakeCreateRequest;
+import com.wms_warehouse.service.WmsStocktakeBizService;
 import com.wms_warehouse.service.WmsStocktakeOrderService;
 import com.wms_warehouse.entity.WmsStocktakeOrder;
 import com.wms_warehouse.vo.WmsStocktakeOrderVO;
@@ -25,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -175,4 +179,35 @@ public Result<Void> delete(@PathVariable("id") Long id) {
         return value.isEmpty() ? null : value;
     }
     // ===== 以下为手写区：自定义接口写在这里，重新生成不会被覆盖 =====
+
+    @Autowired
+    private WmsStocktakeBizService wmsStocktakeBizService;
+
+    /**
+     * 创建盘点单。路径用 /create 而不是裸 POST：
+     * 生成器已经在同一个类里占用了 {@code POST /wms_stocktake_order}（主数据新增），
+     * 两个 handler 映射同一路径会让 Spring 启动即报 ambiguous mapping。
+     */
+    @Operation(summary = "创建盘点单（按范围快照库存生成明细）")
+    @Log(title = "盘点单", type = "INSERT")
+    @PostMapping("/create")
+    public Result<Map<String, Object>> create(@Valid @RequestBody StocktakeCreateRequest request) {
+        return Result.ok(wmsStocktakeBizService.create(request));
+    }
+
+    @Operation(summary = "冻结（锁住可用量，冻结期间不可被分配）")
+    @Log(title = "盘点单", type = "UPDATE")
+    @PostMapping("/{id}/freeze")
+    public Result<Map<String, Object>> freeze(@PathVariable("id") Long id,
+                                              @Valid @RequestBody RequestIdRequest request) {
+        return Result.ok(wmsStocktakeBizService.freeze(id, request.getRequestId()));
+    }
+
+    @Operation(summary = "确认调整（按差异调整在库量并释放冻结）")
+    @Log(title = "盘点单", type = "UPDATE")
+    @PostMapping("/{id}/confirm")
+    public Result<Map<String, Object>> confirm(@PathVariable("id") Long id,
+                                               @Valid @RequestBody RequestIdRequest request) {
+        return Result.ok(wmsStocktakeBizService.confirm(id, request.getRequestId()));
+    }
 }

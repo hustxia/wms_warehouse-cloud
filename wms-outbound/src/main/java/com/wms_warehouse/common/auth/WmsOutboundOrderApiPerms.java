@@ -29,6 +29,11 @@ public class WmsOutboundOrderApiPerms implements ApiPermContributor {
         m.put("POST /wms_outbound_order/import", "wms_warehouse_wms_outbound_order:add");
         m.put("POST /wms_outbound_order/save-with-children", "wms_warehouse_wms_outbound_order:edit");
         m.put("DELETE /wms_outbound_order/{id}", "wms_warehouse_wms_outbound_order:remove");
+        // V1.0 业务闭环端点
+        m.put("POST /wms_outbound_order/{id}/allocate", "wms_warehouse_wms_outbound_order:edit");
+        m.put("POST /wms_outbound_order/{id}/pick", "wms_warehouse_wms_outbound_order:edit");
+        m.put("POST /wms_outbound_order/{id}/ship", "wms_warehouse_wms_outbound_order:edit");
+        m.put("POST /wms_outbound_order/{id}/cancel-allocate", "wms_warehouse_wms_outbound_order:edit");
         return m;
     }
 }

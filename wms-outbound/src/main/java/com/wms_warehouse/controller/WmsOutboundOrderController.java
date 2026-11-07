@@ -4,6 +4,11 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.wms_warehouse.dto.WmsOutboundOrderPageDTO;
 import com.wms_warehouse.dto.WmsOutboundOrderSaveDTO;
+import com.wms_warehouse.dto.biz.AllocateRequest;
+import com.wms_warehouse.dto.biz.CancelAllocateRequest;
+import com.wms_warehouse.dto.biz.PickRequest;
+import com.wms_warehouse.dto.biz.ShipRequest;
+import com.wms_warehouse.service.WmsOutboundBizService;
 import com.wms_warehouse.service.WmsOutboundOrderService;
 import com.wms_warehouse.entity.WmsOutboundOrder;
 import com.wms_warehouse.vo.WmsOutboundOrderVO;
@@ -25,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -183,4 +189,39 @@ public Result<Void> delete(@PathVariable("id") Long id) {
         return value.isEmpty() ? null : value;
     }
     // ===== 以下为手写区：自定义接口写在这里，重新生成不会被覆盖 =====
+
+    @Autowired
+    private WmsOutboundBizService wmsOutboundBizService;
+
+    @Operation(summary = "分配（FEFO：效期近的先出，库存不足时部分分配）")
+    @Log(title = "出库单", type = "UPDATE")
+    @PostMapping("/{id}/allocate")
+    public Result<Map<String, Object>> allocate(@PathVariable("id") Long id,
+                                                @Valid @RequestBody AllocateRequest request) {
+        return Result.ok(wmsOutboundBizService.allocate(id, request));
+    }
+
+    @Operation(summary = "拣货确认（扣在库量与已分配量，写拣货任务与流水）")
+    @Log(title = "出库单", type = "UPDATE")
+    @PostMapping("/{id}/pick")
+    public Result<Map<String, Object>> pick(@PathVariable("id") Long id,
+                                            @Valid @RequestBody PickRequest request) {
+        return Result.ok(wmsOutboundBizService.pick(id, request));
+    }
+
+    @Operation(summary = "发运（写发货单，单据置已发运）")
+    @Log(title = "出库单", type = "UPDATE")
+    @PostMapping("/{id}/ship")
+    public Result<Map<String, Object>> ship(@PathVariable("id") Long id,
+                                            @Valid @RequestBody ShipRequest request) {
+        return Result.ok(wmsOutboundBizService.ship(id, request));
+    }
+
+    @Operation(summary = "取消分配（释放全部占用，单据回到已创建）")
+    @Log(title = "出库单", type = "UPDATE")
+    @PostMapping("/{id}/cancel-allocate")
+    public Result<Map<String, Object>> cancelAllocate(@PathVariable("id") Long id,
+                                                      @Valid @RequestBody CancelAllocateRequest request) {
+        return Result.ok(wmsOutboundBizService.cancelAllocate(id, request.getRequestId()));
+    }
 }

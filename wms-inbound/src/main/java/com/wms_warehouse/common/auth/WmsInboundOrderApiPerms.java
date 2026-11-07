@@ -29,6 +29,9 @@ public class WmsInboundOrderApiPerms implements ApiPermContributor {
         m.put("POST /wms_inbound_order/import", "wms_warehouse_wms_inbound_order:add");
         m.put("POST /wms_inbound_order/save-with-children", "wms_warehouse_wms_inbound_order:edit");
         m.put("DELETE /wms_inbound_order/{id}", "wms_warehouse_wms_inbound_order:remove");
+        // V1.0 业务闭环端点（手写在 Controller 手写区，权限点复用 edit）
+        m.put("POST /wms_inbound_order/{id}/receive", "wms_warehouse_wms_inbound_order:edit");
+        m.put("POST /wms_inbound_order/{id}/putaway", "wms_warehouse_wms_inbound_order:edit");
         return m;
     }
 }

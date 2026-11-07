@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.wms_warehouse.dto.WmsStocktakeItemPageDTO;
 import com.wms_warehouse.dto.WmsStocktakeItemSaveDTO;
+import com.wms_warehouse.dto.biz.CountRequest;
+import com.wms_warehouse.service.WmsStocktakeBizService;
 import com.wms_warehouse.service.WmsStocktakeItemService;
 import com.wms_warehouse.entity.WmsStocktakeItem;
 import com.wms_warehouse.vo.WmsStocktakeItemVO;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -181,4 +184,15 @@ public Result<Void> delete(@PathVariable("id") Long id) {
         return value.isEmpty() ? null : value;
     }
     // ===== 以下为手写区：自定义接口写在这里，重新生成不会被覆盖 =====
+
+    @Autowired
+    private WmsStocktakeBizService wmsStocktakeBizService;
+
+    @Operation(summary = "录实盘数量（差异由系统按快照计算）")
+    @Log(title = "盘点明细", type = "UPDATE")
+    @PostMapping("/{id}/count")
+    public Result<Map<String, Object>> count(@PathVariable("id") Long id,
+                                             @Valid @RequestBody CountRequest request) {
+        return Result.ok(wmsStocktakeBizService.count(id, request));
+    }
 }
