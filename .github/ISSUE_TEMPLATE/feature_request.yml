@@ -1,0 +1,25 @@
+name: 功能建议 / 业务域补齐
+description: 提议新的业务域、字段口径或工程改进
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 使用场景
+      description: 你正在解决什么业务问题？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案
+      description: 涉及的表、字段、菜单或页面，以及关键业务规则
+    validations:
+      required: true
+  - type: textarea
+    id: alternative
+    attributes:
+      label: 替代方案或参考
+    validations:
+      required: false

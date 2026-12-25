@@ -1,8 +1,55 @@
-# wms_warehouse-cloud — WMS 仓储微服务版（V8）
+# wms_warehouse-cloud — WMS 仓储微服务系统
 
-由单体 `wms_warehouse-server`（代码生成器产物，21 张业务表）拆分而来。
-技术栈：Spring Boot 3.2.5 + Spring Cloud 2023.0.3 + Spring Cloud Alibaba 2023.0.1.3
-（Nacos 注册中心 + Spring Cloud Gateway + OpenFeign），数据库与单体共用 `wms_warehouse` 库。
+> **库存唯一写入口 + FEFO 批次分配 + 前后端双层只读 + 增量对账冲销**：由单体 `wms_warehouse-server` 按业务域拆出的 7 模块微服务版，单据从「能录入」升级为「有因果、不可绕过、可对账」。
+
+[![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://openjdk.org/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg)](https://spring.io/projects/spring-boot)
+[![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg)](https://spring.io/projects/spring-cloud)
+[![Vue](https://img.shields.io/badge/Vue-2.7-42b883.svg)](https://vuejs.org/)
+[![MySQL](https://img.shields.io/badge/MySQL-8.0-4479a1.svg)](https://www.mysql.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+
+技术栈：Spring Boot 3.2.5 + Spring Cloud 2023.0.3 + Spring Cloud Alibaba 2023.0.1.3（Nacos 注册中心 + Spring Cloud Gateway + OpenFeign），数据库与单体共用 `wms_warehouse` 库，21 张业务表。
+
+## 核心亮点
+
+| 亮点 | 实现 | 价值 |
+|---|---|---|
+| **库存唯一写入口** | `InventoryCoreService` 六个方法独占库存写入，每次变更必落 `wms_inventory_txn` | 杜绝多服务并发改库存导致的账实不符 |
+| **FEFO 批次分配** | `InventoryAllocationService` 按效期正序切片，分配→拣货→占用释放全链路 | 先到期先出，降低临期损耗 |
+| **不可绕过的业务闭环** | 前后端双层只读 + 状态机 + `wms_request_log` 幂等键 + 100/150 并发防超卖 | 既防误改也防绕过，e2e 134/134 断言通过 |
+| **可证明的增量对账** | `scripts/reconcile.mjs` 对账 + `/internal/inventory/reconcile-adjust` 冲销 | 显式承认共库拆分的远程提交缺口并给出修正手段 |
+
+## 架构总览
+
+```mermaid
+flowchart TB
+  WEB[wms-web · Vue 2.7 · 9040] --> GW[wms-gateway · 8100]
+  subgraph SRV["Spring Cloud 微服务（Nacos 注册发现）"]
+    SYS[wms-system 8141<br/>鉴权/字典/日志]
+    MST[wms-master 8142<br/>仓库/库区/库位/SKU]
+    INB[wms-inbound 8143<br/>收货→上架]
+    OUT[wms-outbound 8144<br/>分配→拣货→发运]
+    INV[wms-inventory 8145<br/>库存唯一入口/FEFO/盘点]
+  end
+  GW --> SYS & MST & INB & OUT & INV
+  INB -- Feign /internal/** --> INV
+  OUT -- Feign /internal/** --> INV
+  INB & OUT -- Feign /internal/master/** --> MST
+  SRV --> DB[(MySQL 8 · wms_warehouse<br/>21 业务表 + sys_*)]
+```
+
+## 界面预览
+
+| 入库单（业务闭环） | 库存（恒等式与效期） |
+|---|---|
+| ![入库单](docs/evidence/v1.1/入库单.png) | ![库存](docs/evidence/v1.1/库存.png) |
+
+| V1.1 业务字段只读 | 并发验收结果 |
+|---|---|
+| ![业务字段只读](docs/design/ui/WMS-V1.1-业务字段只读-preview.png) | ![并发验收结果](docs/design/ui/WMS-V1.1-并发验收结果-preview.png) |
+
+> 更多界面与证据见 `docs/evidence/v1.1/`（4 张实机截图）与 `docs/design/ui/`（4 张 V1.1 设计预览）。
 
 ## 模块
 
@@ -216,7 +263,7 @@ bash scripts/verify.sh                                          # 停服后可�
 
 - **只含源码与文档**：已排除 `target/`、`logs/`、`*.jar`、本地备份与诊断脚本等构建产物和本机私有文件，clone 后需自行 `mvn clean package -DskipTests` 构建。
 - 保留 `wms-common/src/main/resources/ip/ip2region.db`，它是运行时必需的 IP 库。
-- **配置中的口令是本地开发默认值**（如 `root`、`wms-internal`），不是任何真实环境的凭据；生产部署务必通过环境变量覆盖。
+- **V1.1 起配置不带明文口令与内部令牌默认值**：`${DB_PASSWORD}` 与 `${app.internal.token}` 缺配置即启动失败，本地开发值由 `scripts/cloud-up.sh` 显式注入，生产部署请用环境变量覆盖；
 - 本快照是工作区当前文件状态的一次提交，包含本地开发中的最新改动，但不含中间提交历史。
 
 ---
@@ -228,8 +275,12 @@ bash scripts/verify.sh                                          # 停服后可�
 | 分组 | 仓库 |
 |---|---|
 | 代码生成器 | [majiang-codegen](https://github.com/hustxia/majiang-codegen) · [majiang-codegen-mcp](https://github.com/hustxia/majiang-codegen-mcp) · [codegen-from-scratch](https://github.com/hustxia/codegen-from-scratch) |
-| 行业系统 | [erp_system](https://github.com/hustxia/erp_system) · [supplier_procurement](https://github.com/hustxia/supplier_procurement) · [hotel](https://github.com/hustxia/hotel) · [village_affairs](https://github.com/hustxia/village_affairs) · [property_management](https://github.com/hustxia/property_management) · [wms_warehouse-cloud](https://github.com/hustxia/wms_warehouse-cloud) |
+| 行业系统 | [erp_system](https://github.com/hustxia/erp_system) · [supplier_procurement](https://github.com/hustxia/supplier_procurement) · [hotel](https://github.com/hustxia/hotel) · [village_affairs](https://github.com/hustxia/village_affairs) · [property_management](https://github.com/hustxia/property_management) · [wms_warehouse-cloud](https://github.com/hustxia/wms_warehouse-cloud) · [flow_orchestrator](https://github.com/hustxia/flow_orchestrator) |
 | 开源中文书 | [Anti-fraud-Guide](https://github.com/hustxia/Anti-fraud-Guide) · [love-studies](https://github.com/hustxia/love-studies) · [life-stop-loss-handbook](https://github.com/hustxia/life-stop-loss-handbook) |
 
-> 全部 16 个仓库导航见作者主页：<https://github.com/hustxia> · 参与贡献见 [CONTRIBUTING](.github/CONTRIBUTING.md)
+> 全部 17 个仓库导航见作者主页：<https://github.com/hustxia> · 参与贡献见 [CONTRIBUTING](.github/CONTRIBUTING.md)
+
+## 关键词
+
+`#WMS` `#仓储管理系统` `#微服务` `#Spring Cloud` `#Spring Boot 3` `#Nacos` `#OpenFeign` `#FEFO` `#库存管理` `#盘点` `#Java 21` `#Vue` `#MySQL` `#供应链` `#warehouse-management` `#inventory-management` `#microservices`
 <!-- TRAFFIC-BOOST:END -->
