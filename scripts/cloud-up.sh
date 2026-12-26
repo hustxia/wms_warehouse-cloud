@@ -28,7 +28,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # 让一键启动仍然可用；生产部署请用环境变量覆盖，不要沿用下面这两个值。
 export DB_PASSWORD="${DB_PASSWORD:-root}"
 export APP_INTERNAL_TOKEN="${APP_INTERNAL_TOKEN:-wms-internal}"
-echo "凭据注入：DB_PASSWORD / APP_INTERNAL_TOKEN（可用环境变量覆盖）"
+# V2.0 F-01：事务消息。MQ_ENABLED=false 可整套回落 Feign 同步路径（没有 broker 的机器/回归用）
+export MQ_ENABLED="${MQ_ENABLED:-true}"
+export MQ_NAMESRV="${MQ_NAMESRV:-127.0.0.1:9876}"
+echo "凭据注入：DB_PASSWORD / APP_INTERNAL_TOKEN（可用环境变量覆盖）｜MQ_ENABLED=$MQ_ENABLED"
 
 # 宿主 JAVA_HOME 常是 Windows 路径（D:\tool\...），统一转 POSIX，避免 -Dloader.path 等参数混用
 JAVA_HOME="$(cygpath -u "${JAVA_HOME:-/d/tool/jdk-21.0.12.1+1}")"
@@ -60,6 +63,82 @@ else
   curl -s --retry 45 --retry-delay 2 --retry-connrefused \
     "http://127.0.0.1:8848/nacos/v1/console/health/readiness" > /dev/null
   echo "Nacos ready"
+fi
+
+# --- RocketMQ（V2.0 F-01 事务消息）：9876 / 10911 没起就拉起 NameServer + Broker ---
+# 为什么直接 java -cp 而不用 bin/mqnamesrv.cmd：.cmd 默认堆 4g~8g 且路径写死，
+# 在 16G 笔记本上与 6 个服务 + Nacos 抢内存；这里压到 256m/512m，数据目录也独立。
+ROCKETMQ_HOME="${ROCKETMQ_HOME:-/d/tool/rocketmq-5.3.1}"
+ROCKETMQ_DATA="${ROCKETMQ_DATA:-/d/tool/rocketmq-data}"
+if [ "$MQ_ENABLED" = "true" ] && [ -d "$ROCKETMQ_HOME" ]; then
+  RMQ_WIN="$(cygpath -m "$ROCKETMQ_HOME")"
+  DATA_WIN="$(cygpath -m "$ROCKETMQ_DATA")"
+  mkdir -p "$ROCKETMQ_DATA/store"
+  if netstat -ano | grep -q ":9876 .*LISTENING"; then
+    echo "RocketMQ NameServer 已在运行，复用"
+  else
+    echo "启动 RocketMQ NameServer (9876) ..."
+    ROCKETMQ_HOME="$RMQ_WIN" "$JAVA_HOME/bin/java" -Xms256m -Xmx256m \
+      -cp "$RMQ_WIN/conf;$RMQ_WIN/lib/*" \
+      org.apache.rocketmq.namesrv.NamesrvStartup \
+      > "$LOG_DIR/rocketmq-namesrv.log" 2>&1 &
+    echo $! > "$LOG_DIR/rocketmq-namesrv.pid"
+    for i in $(seq 1 30); do
+      netstat -ano | grep -q ":9876 .*LISTENING" && break
+      sleep 1
+    done
+    netstat -ano | grep -q ":9876 .*LISTENING" && echo "NameServer ready" \
+      || echo "WARN RocketMQ NameServer 未在 30s 内监听 9876，日志：$LOG_DIR/rocketmq-namesrv.log"
+  fi
+  if netstat -ano | grep -q ":10911 .*LISTENING"; then
+    echo "RocketMQ Broker 已在运行，复用"
+  else
+    # 每次启动重写 broker.conf：数据目录跟随 ROCKETMQ_DATA，避免把 D 盘路径写死进仓库
+    cat > "$ROCKETMQ_DATA/broker.conf" <<EOF
+brokerClusterName = DefaultCluster
+brokerName = broker-a
+brokerId = 0
+brokerIP1 = 127.0.0.1
+listenPort = 10911
+namesrvAddr = ${MQ_NAMESRV}
+deleteWhen = 04
+fileReservedTime = 48
+brokerRole = ASYNC_MASTER
+flushDiskType = ASYNC_FLUSH
+storePathRootDir = ${DATA_WIN}/store
+storePathCommitLog = ${DATA_WIN}/store/commitlog
+autoCreateTopicEnable = true
+autoCreateSubscriptionGroup = true
+transactionTimeOut = 6000
+transactionCheckInterval = 10000
+transactionCheckMax = 15
+EOF
+    echo "启动 RocketMQ Broker (10911) ..."
+    ROCKETMQ_HOME="$RMQ_WIN" "$JAVA_HOME/bin/java" -Xms512m -Xmx512m -Xmn256m \
+      -cp "$RMQ_WIN/conf;$RMQ_WIN/lib/*" \
+      org.apache.rocketmq.broker.BrokerStartup -c "$DATA_WIN/broker.conf" \
+      > "$LOG_DIR/rocketmq-broker.log" 2>&1 &
+    echo $! > "$LOG_DIR/rocketmq-broker.pid"
+    for i in $(seq 1 40); do
+      netstat -ano | grep -q ":10911 .*LISTENING" && break
+      sleep 1
+    done
+    netstat -ano | grep -q ":10911 .*LISTENING" && echo "Broker ready" \
+      || echo "WARN RocketMQ Broker 未在 40s 内监听 10911，日志：$LOG_DIR/rocketmq-broker.log"
+  fi
+  # 预建 topic：autoCreateTopicEnable 要等第一条消息才建主题，消费端在主题出现前发现不了路由
+  # （rebalance 周期 20s），首次事务消息会被拖到 ~10s 后才消费，awaitConsumed 窗口等不到就降级了。
+  # 注意 Git Bash 下 bin/mqadmin 脚本拼的是冒号 classpath 会 ClassNotFound，这里直接 java 分号类路径调。
+  if netstat -ano | grep -q ":10911 .*LISTENING"; then
+    echo "预创建 topic WMS_INVENTORY_EVENT ..."
+    ROCKETMQ_HOME="$RMQ_WIN" "$JAVA_HOME/bin/java" -Xms128m -Xmx256m \
+      -cp "$RMQ_WIN/conf;$RMQ_WIN/lib/*" \
+      org.apache.rocketmq.tools.command.MQAdminStartup \
+      updateTopic -n "$MQ_NAMESRV" -c DefaultCluster -t WMS_INVENTORY_EVENT \
+      > "$LOG_DIR/rocketmq-topic.log" 2>&1 || true
+    grep -q "create topic.*success" "$LOG_DIR/rocketmq-topic.log" \
+      && echo "topic ready" || echo "WARN 预创建 topic 未确认，日志：$LOG_DIR/rocketmq-topic.log"
+  fi
 fi
 
 start_service() {

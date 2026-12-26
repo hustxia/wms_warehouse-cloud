@@ -21,6 +21,10 @@ public final class DocStateMachine {
     public static final String INBOUND = "INBOUND";
     public static final String OUTBOUND = "OUTBOUND";
     public static final String STOCKTAKE = "STOCKTAKE";
+    /** V1.2 作业补全：同仓移库 / 波次 / 拣货任务 */
+    public static final String TRANSFER = "TRANSFER";
+    public static final String WAVE = "WAVE";
+    public static final String PICK_TASK = "PICK_TASK";
 
     /** doc -> (from -> 允许的 to) */
     private static final Map<String, Map<String, Set<String>>> TRANSITIONS = new HashMap<>();
@@ -46,6 +50,21 @@ public final class DocStateMachine {
                 "CREATED", Set.of("FROZEN", "CANCELLED"),
                 "FROZEN", Set.of("CONFIRMED")
         ));
+        TRANSITIONS.put(TRANSFER, Map.of(
+                "CREATED", Set.of("DOING", "CANCELLED"),
+                "DOING", Set.of("DONE")
+        ));
+        TRANSITIONS.put(WAVE, Map.of(
+                "CREATED", Set.of("RELEASED"),
+                "RELEASED", Set.of("PICKING"),
+                "PICKING", Set.of("DONE")
+        ));
+        TRANSITIONS.put(PICK_TASK, Map.of(
+                "PENDING", Set.of("ASSIGNED", "DOING", "DONE"),
+                "ASSIGNED", Set.of("DOING", "PENDING", "DONE"),
+                "DOING", Set.of("DONE", "EXCEPTION"),
+                "EXCEPTION", Set.of("DOING")
+        ));
 
         LABELS.put("CREATED", "已创建");
         LABELS.put("IN_TRANSIT", "在途");
@@ -61,6 +80,12 @@ public final class DocStateMachine {
         LABELS.put("CONFIRMED", "已确认");
         LABELS.put("COUNTING", "盘点中");
         LABELS.put("CANCELLED", "已取消");
+        LABELS.put("DOING", "执行中");
+        LABELS.put("DONE", "已完成");
+        LABELS.put("RELEASED", "已下发");
+        LABELS.put("PENDING", "待处理");
+        LABELS.put("ASSIGNED", "已分配");
+        LABELS.put("EXCEPTION", "异常");
     }
 
     private DocStateMachine() {

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * WMS V1.1 S8 UI 层验证：真实打开 4 个业务页，注入登录态，抓 console/网络错误，
- * 并实机检查「业务字段只读」是否真的生效（不是只看源码）。
+ * WMS S8 UI 层验证：真实打开业务页，注入登录态，抓 console/网络错误，
+ * 实机检查「业务字段只读」是否真的生效（不是只看源码），
+ * 并按页点击只读业务弹窗（打印 / 效期预警 / 经营报表）核对渲染结果。
  *
  * 用法：
  *   TOKEN=<sys_session.token> node scripts/ui-check-pages.mjs
@@ -26,7 +27,7 @@ const arg = (name, def = null) => {
 const opts = {
   app: arg('app', 'http://127.0.0.1:9040'),
   token: arg('token', process.env.TOKEN || ''),
-  outDir: arg('out', resolve('docs/evidence/v1.1')),
+  outDir: arg('out', ''),
   wait: Number(arg('wait', '3200')),
 };
 if (!opts.token) {
@@ -44,12 +45,26 @@ const browser = BROWSERS.find((p) => existsSync(p));
 if (!browser) { console.error('未找到 Chrome / Edge'); process.exit(2); }
 
 const PAGES = [
-  { name: '入库单', path: '/wms_warehouse/inbound/wms_inbound_order/list', minDisabled: 4 },
+  { name: '入库单', path: '/wms_warehouse/inbound/wms_inbound_order/list', minDisabled: 4,
+    dialogs: [{ click: '打印', title: '入库单打印', minRows: 1 }] },
   { name: '出库单', path: '/wms_warehouse/outbound/wms_outbound_order/list', minDisabled: 5 },
   { name: '盘点单', path: '/wms_warehouse/stock/wms_stocktake_order/list',
     minDisabled: 4, forbidText: '新增盘点单表' },
   { name: '库存', path: '/wms_warehouse/stock/wms_inventory/list',
-    minDisabled: 6, forbidText: '新增库存表', forbidDelete: true },
+    minDisabled: 6, forbidText: '新增库存表', forbidDelete: true,
+    dialogs: [
+      { click: '效期预警', title: '效期预警 · 临期与已过期批次', minRows: 1, dir: 'v1.2' },
+      { click: '经营报表', title: '经营报表 · 从流水聚合（与对账同源）', minTabs: 4, dir: 'v1.2' },
+    ] },
+  // ---- V1.2 新增：作业补全页面 ----
+  { name: '移库单', path: '/wms_warehouse/stock/wms_transfer_order/list', minDisabled: 0,
+    dir: 'v1.2', expectButtons: ['执行移库', '打印'],
+    dialogs: [{ click: '打印', title: '移库单打印', minRows: 1 }] },
+  { name: '波次表', path: '/wms_warehouse/other/wms_wave/list', minDisabled: 0,
+    dir: 'v1.2', expectButtons: ['合并已分配出库单'] },
+  { name: '拣货任务表', path: '/wms_warehouse/outbound/wms_pick_task/list', minDisabled: 0,
+    dir: 'v1.2', expectButtons: ['打印'],
+    dialogs: [{ click: '打印', title: '拣货任务单', minRows: 1 }] },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -136,9 +151,65 @@ async function main() {
     } catch (e) { /* about:blank */ }`,
   });
 
-  mkdirSync(opts.outDir, { recursive: true });
+  if (opts.outDir) mkdirSync(opts.outDir, { recursive: true });
   let failures = 0;
+  const shots = [];
   console.log(`UI 实机走查 | app=${opts.app} | ${PAGES.length} 页\n`);
+
+  const shotDir = (dir) => (opts.outDir || resolve('docs/evidence', dir || 'v1.1'));
+
+  const clickButton = async (label) => {
+    const r = await send('Runtime.evaluate', {
+      expression: `(() => {
+        const b = [...document.querySelectorAll('button')]
+          .find(x => (x.innerText || '').trim() === ${JSON.stringify(label)} && x.offsetParent !== null);
+        if (!b) return 'notfound';
+        b.click();
+        return 'ok';
+      })()`, returnByValue: true,
+    });
+    return r.result.value;
+  };
+
+  const closeDialogs = async () => {
+    await send('Runtime.evaluate', {
+      expression: `(() => {
+        [...document.querySelectorAll('.el-dialog__headerbtn')]
+          .filter(b => b.offsetParent !== null)
+          .forEach(b => b.click());
+      })()`, returnByValue: true,
+    });
+    await sleep(400);
+  };
+
+  // 点击只读业务弹窗按钮并核对渲染结果（打印 / 效期预警 / 经营报表）
+  const probeDialog = async (dlg) => {
+    await closeDialogs();
+    const clicked = await clickButton(dlg.click);
+    if (clicked !== 'ok') return { found: false, rows: 0, tabs: 0, disabled: 0, clicked };
+    await sleep(1100);
+    const r = await send('Runtime.evaluate', {
+      expression: `(() => {
+        const dlgs = [...document.querySelectorAll('.el-dialog')];
+        // ElementUI 对话框外层是 position:fixed，offsetParent 恒为 null，只能看 wrapper 的 display
+        const shown = (x) => { const w = x.closest('.el-dialog__wrapper'); return !w || w.style.display !== 'none'; };
+        const titled = dlgs.filter(x => (((x.querySelector('.el-dialog__title') || {}).innerText) || '').includes(${JSON.stringify(dlg.title)}));
+        const d = titled.find(shown);
+        if (!d) return JSON.stringify({ found: false, titles: titled.map(x => ({ title: ((x.querySelector('.el-dialog__title') || {}).innerText) || '', shown: shown(x) })) });
+        const bodyRows = d.querySelectorAll('.print-table tbody tr, .el-table__body-wrapper .el-table__row').length;
+        const hasBox = !!d.querySelector('.print-box');
+        return JSON.stringify({
+          found: true,
+          rows: bodyRows,
+          hasBox,
+          textLen: (d.innerText || '').length,
+          tabs: d.querySelectorAll('.el-tabs__item').length,
+          disabled: d.querySelectorAll('input[disabled]').length,
+        });
+      })()`, returnByValue: true,
+    });
+    return JSON.parse(r.result.value);
+  };
 
   for (const page of PAGES) {
     const before = {
@@ -168,27 +239,52 @@ async function main() {
           disabledInDialog: document.querySelectorAll('.el-dialog input[disabled]').length,
           hasForbiddenText: ${JSON.stringify(page.forbidText || '')} ? text.includes(${JSON.stringify(page.forbidText || '')}) : false,
           hasDeleteButton: buttons.some(t => t === '删除'),
+          buttons,
           rowCount: document.querySelectorAll('.el-table__row').length,
           alert: text.includes('由业务端点写入')
         });
       })()`, returnByValue: true,
     });
     const p = JSON.parse(probe.result.value);
+    const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
+    const dir = shotDir(page.dir);
+    mkdirSync(dir, { recursive: true });
+    const png = resolve(dir, `${page.name}.png`);
+    writeFileSync(png, Buffer.from(shot.data, 'base64'));
+    shots.push(png);
+
+    const checks = [];
+    if (page.minDisabled > 0) {
+      checks.push([p.disabledInDialog >= page.minDisabled, `只读控件 ${p.disabledInDialog} 个（要求 ≥ ${page.minDisabled}）`]);
+    }
+    for (const label of (page.expectButtons || [])) {
+      checks.push([p.buttons.includes(label), `操作列存在「${label}」入口`]);
+    }
+    if (page.forbidText) checks.push([!p.hasForbiddenText, `不存在「${page.forbidText}」入口`]);
+    if (page.forbidDelete) checks.push([!p.hasDeleteButton, '库存页无「删除」按钮']);
+
+    // 只读弹窗：打印 / 效期预警 / 经营报表
+    for (const dlg of (page.dialogs || [])) {
+      const d = await probeDialog(dlg);
+      checks.push([d.found === true,
+        `弹窗「${dlg.title}」打开${d.found ? '' : `（未找到，clicked=${d.clicked}，现有弹窗：${(d.titles || []).join('/')}）`}`]);
+      if (dlg.minRows) checks.push([d.rows >= dlg.minRows, `弹窗内明细行 ${d.rows}（要求 ≥ ${dlg.minRows}）`]);
+      if (dlg.minTabs) checks.push([d.tabs >= dlg.minTabs, `弹窗内页签 ${d.tabs} 个（要求 ≥ ${dlg.minTabs}）`]);
+      const dshot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
+      const ddir = shotDir(dlg.dir || page.dir || 'v1.2');
+      mkdirSync(ddir, { recursive: true });
+      const dpng = resolve(ddir, `${page.name}-${dlg.click}.png`);
+      writeFileSync(dpng, Buffer.from(dshot.data, 'base64'));
+      shots.push(dpng);
+      await closeDialogs();
+    }
+
     const errs = {
       console: consoleErrors.slice(before.console),
       page: pageErrors.slice(before.page),
       net: failedRequests.slice(before.net),
       http: httpErrors.slice(before.http),
     };
-    const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
-    const png = resolve(opts.outDir, `${page.name}.png`);
-    writeFileSync(png, Buffer.from(shot.data, 'base64'));
-
-    const checks = [
-      [p.disabledInDialog >= page.minDisabled, `只读控件 ${p.disabledInDialog} 个（要求 ≥ ${page.minDisabled}）`],
-    ];
-    if (page.forbidText) checks.push([!p.hasForbiddenText, `不存在「${page.forbidText}」入口`]);
-    if (page.forbidDelete) checks.push([!p.hasDeleteButton, '库存页无「删除」按钮']);
     checks.push(
       [errs.console.length === 0, `console error ${errs.console.length} 条`],
       [errs.page.length === 0, `JS 异常 ${errs.page.length} 条`],
@@ -203,7 +299,7 @@ async function main() {
     void openResult;
   }
 
-  console.log(`\n结果：${PAGES.length - failures}/${PAGES.length} 页面通过`);
+  console.log(`\n结果：${PAGES.length - failures}/${PAGES.length} 页面通过，截图 ${shots.length} 张`);
   shutdown(failures ? 1 : 0);
 }
 

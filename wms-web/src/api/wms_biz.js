@@ -64,12 +64,32 @@ export const outboundItems = (orderId) => listOf(`/wms_outbound_order_item/by-or
 export const stocktakeItems = (stocktakeId) => listOf(`/wms_stocktake_item/by-stocktake/${stocktakeId}`)
 export const locations = () => fetchAll(getWmsLocationList)
 
+// ===== V1.2 作业补全：移库 / 波次 / 拣货任务 =====
+export const executeTransfer = (id, data) => post(`/wms_transfer_order/${id}/execute`, data)
+export const generateWave = (data) => post('/wms_wave/generate', data)
+export const confirmPickTask = (id, data) => post(`/wms_pick_task/${id}/confirm`, data)
+
+// ===== V1.2 单据打印数据（只读） =====
+export const printInbound = (id) => get(`/wms_inbound_order/${id}/print`)
+export const printOutbound = (id) => get(`/wms_outbound_order/${id}/print`)
+export const printStocktake = (id) => get(`/wms_stocktake_order/${id}/print`)
+export const printTransfer = (id) => get(`/wms_transfer_order/${id}/print`)
+
+// ===== V1.2 只读报表与效期预警 =====
+const getWithParams = (url, params) => request({ url: BASE + url, method: 'get', params })
+export const reportSummary = (params) => getWithParams('/wms_inventory/reports/summary', params)
+export const reportAging = (params) => getWithParams('/wms_inventory/reports/aging', params)
+export const reportTurnover = (params) => getWithParams('/wms_inventory/reports/turnover', params)
+export const reportSlowMoving = (params) => getWithParams('/wms_inventory/reports/slow-moving', params)
+export const expiryAlerts = (params) => getWithParams('/wms_inventory/reports/expiry-alerts', params)
+
 /** 状态中文名：与后端 DocStateMachine.LABELS 保持一致 */
 const LABELS = {
   CREATED: '已创建', IN_TRANSIT: '在途', RECEIVING: '收货中', RECEIVED: '已收货',
   PUTAWAY_DONE: '已上架', ALLOCATED: '已分配', PARTIAL: '部分满足', PICKING: '拣货中',
   PICKED: '已拣货', SHIPPED: '已发运', FROZEN: '已冻结', CONFIRMED: '已确认',
-  COUNTING: '盘点中', CANCELLED: '已取消', DONE: '已完成', PENDING: '待处理'
+  COUNTING: '盘点中', CANCELLED: '已取消', DONE: '已完成', PENDING: '待处理',
+  DOING: '执行中', RELEASED: '已下发', ASSIGNED: '已分配', EXCEPTION: '异常'
 }
 export const statusLabel = (s) => LABELS[s] || s || '—'
 

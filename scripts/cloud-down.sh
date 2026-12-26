@@ -4,7 +4,7 @@
 #   bash scripts/cloud-down.sh                        # 停 6 个服务，保留 Nacos 与前端
 #   bash scripts/cloud-down.sh --with-nacos            # 连 Nacos 一起停
 #   bash scripts/cloud-down.sh --with-web             # 连前端 dev server 一起停
-#   bash scripts/cloud-down.sh --with-nacos --with-web # 全停
+#   bash scripts/cloud-down.sh --with-nacos --with-web --with-mq # 全停（含 RocketMQ）
 #   bash scripts/cloud-down.sh --only 8143 8144 8145  # 只停指定端口
 set -uo pipefail
 
@@ -18,6 +18,7 @@ else
     case "$arg" in
       --with-nacos) EXTRA+=(8848) ;;
       --with-web) EXTRA+=(9040) ;;
+      --with-mq) EXTRA+=(9876 10911) ;;
     esac
   done
   PORTS=("${EXTRA[@]}" "${PORTS[@]}")

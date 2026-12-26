@@ -19,13 +19,33 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>映射来源：所有 {@link ApiPermContributor} bean（业务表生成 {@code XxxApiPerms}，
  * 基座自带 Flow/Pay 豁免清单）。用户 perms 从 sys_user_role→sys_role_menu.perms 加载，60s 缓存。
  * admin 角色（role_key=admin 或 id=1）直通。
- * <p>安全缺省 fail-closed：映射缺失时 GET 放行、写方法拒绝——存量系统升级后
- * 宁可补一次授权配置，也不能让写接口继续裸奔。
+ * <p>安全缺省 fail-closed：**映射缺失时读写都拒绝**（V2.0 F-08 起），只对显式只读白名单
+ * （探活/OpenAPI/字典这类元信息接口）放行——存量升级后宁可补一次授权配置，也不能让
+ * 未注册的接口继续裸奔。判断「有没有权限点」的口径：{@link #READ_ONLY_EXEMPT}。
  */
 @Component
 public class PermissionChecker {
 
     private static final long CACHE_TTL_MS = 60_000L;
+
+    /**
+     * 映射缺失时仍允许的只读元信息接口（V2.0 F-08）。
+     *
+     * <p>只放「看一眼不涉及业务数据」的接口；业务表的 GET 全部由生成的 XxxApiPerms 注册，
+     * 没注册说明是新加的接口忘了配权限点，这种情况必须拒绝，让问题在联调阶段暴露。
+     */
+    private static final List<String> READ_ONLY_EXEMPT = List.of(
+            "/health",
+            "/actuator",
+            "/v3/api-docs",
+            "/swagger-ui",
+            "/swagger-resources",
+            "/error",
+            "/auth/me",
+            "/auth/info",
+            "/system/dict",
+            "/dict"
+    );
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -49,17 +69,27 @@ public class PermissionChecker {
         String required = resolveRequired(method, path);
         if (required == null) {
             // 未注册映射：管理员直通（基座 sys 端点未注册权限点，超管必须可用）；
-            // 普通用户读放行、写拒绝（fail-closed）
+            // 普通用户读写都拒绝，只有只读元信息白名单例外（V2.0 F-08 收紧）
             if (hasPerm(permsOf(username), "*:*:*")) {
                 return true;
             }
-            return "GET".equals(method);
+            return "GET".equals(method) && isReadOnlyExempt(path);
         }
         if (required.isEmpty()) {
             // 仅登录即可（基座能力豁免）
             return true;
         }
         return hasPerm(permsOf(username), required);
+    }
+
+    /** 只读元信息白名单判定：前缀相等或前缀加斜杠（/actuator/health 命中 /actuator） */
+    private boolean isReadOnlyExempt(String path) {
+        for (String prefix : READ_ONLY_EXEMPT) {
+            if (path.equals(prefix) || path.startsWith(prefix + "/")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** 先精确匹配，再按段通配（/{id} 段匹配任意一段） */

@@ -1,0 +1,59 @@
+# WMS V2.0 F-06 CI 门禁流水线（建库 → 编译 → 起服务 → e2e → 对账 → 前端构建 → 备份演练）
+#
+# 为什么放在 ci/ 而不是仓库根的 .gitlab-ci.yml：
+#   本仓库目前是本地 git 仓库（git remote 为空），没有可挂的 CI 服务；把流水线定义放 ci/，
+#   将来接 GitLab 时在根 .gitlab-ci.yml 写一行 `include: { local: 'ci/verify-pipeline.yml' }` 即可，
+#   不需要再改流水线内容。
+#
+# 本地等价复跑（与流水线同一命令序列，证据见 docs/plans 与工作日志）：
+#   bash scripts/db-init.sh
+#   mvn clean package -DskipTests
+#   bash scripts/cloud-up.sh --with-web
+#   bash scripts/verify.sh --ci --skip-build --with-ui
+#   bash scripts/cloud-down.sh --with-mq
+#
+# 门禁判定：scripts/verify.sh 任一环节失败立即非零退出，脚本最后一行 VERIFY PASS 才算通过。
+
+stages:
+  - prepare
+  - build
+  - verify
+
+variables:
+  # 与 scripts/cloud-up.sh、verify.sh 保持同一组默认值；CI 变量可覆盖（如受保护的 DB_PASSWORD）
+  MQ_ENABLED: "true"
+  DB_USER: "root"
+  DB_PASS: "root"
+  DB_PASSWORD: "root"
+  APP_INTERNAL_TOKEN: "wms-internal"
+
+# 1) 建库 + 迁移：db-init.sh 第 4 步自动执行 db-migrate.sh（V1.0 基线 + V2.0 库存独立库）
+prepare-db:
+  stage: prepare
+  script:
+    - bash scripts/db-init.sh
+    - bash scripts/db-migrate.sh --status
+
+# 2) 编译 7 模块。干净环境没有运行中的 jar，直接 clean package（不用 -o，原因见坑库《环境与工具链》）
+build:
+  stage: build
+  script:
+    - mvn clean package -DskipTests
+  artifacts:
+    when: on_failure
+    paths:
+      - "*/target/*.jar"
+
+# 3) 起服务 → 同一门禁脚本（verify.sh --ci = 全量 + 备份演练 + 负向验证）→ 收尾停服
+verify:
+  stage: verify
+  script:
+    - bash scripts/cloud-up.sh --with-web
+    - bash scripts/verify.sh --ci --skip-build --with-ui
+  after_script:
+    - bash scripts/cloud-down.sh --with-mq || true
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths:
+      - backups/drill-*/

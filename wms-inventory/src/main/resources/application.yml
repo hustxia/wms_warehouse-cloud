@@ -9,11 +9,23 @@ spring:
       discovery:
         server-addr: ${NACOS_ADDR:127.0.0.1:8848}
   datasource:
-    url: ${DB_URL:jdbc:mysql://localhost:3306/wms_warehouse?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true}
-    username: ${DB_USERNAME:root}
-    # V1.1 F-09：口令不提供默认值，缺配置即启动失败；本地开发值由 cloud-up.sh 注入
-    password: ${DB_PASSWORD}
-    driver-class-name: com.mysql.cj.jdbc.Driver
+    # V2.0 F-02：库存域独立库。master 仍指向 wms_warehouse（sys_* 鉴权/操作日志/消息台账），
+    # inv 指向 wms_inventory（库存/流水/占用/冻结/盘点/移库）。业务代码用 @DS("inv") 指定。
+    dynamic:
+      primary: master
+      strict: false
+      datasource:
+        master:
+          url: ${DB_URL:jdbc:mysql://localhost:3306/wms_warehouse?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true}
+          username: ${DB_USERNAME:root}
+          # V1.1 F-09：口令不提供默认值，缺配置即启动失败；本地开发值由 cloud-up.sh 注入
+          password: ${DB_PASSWORD}
+          driver-class-name: com.mysql.cj.jdbc.Driver
+        inv:
+          url: ${INV_DB_URL:jdbc:mysql://localhost:3306/wms_inventory?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true}
+          username: ${DB_USERNAME:root}
+          password: ${DB_PASSWORD}
+          driver-class-name: com.mysql.cj.jdbc.Driver
 
 mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml
@@ -39,6 +51,15 @@ app:
     offline: true
     api: http://ip-api.com/json/{ip}?lang=zh-CN
     timeout-ms: 3000
+  # V2.0 F-01/F-03：事务消息（库存侧只消费 + 重放，不发业务事件）
+  mq:
+    enabled: ${MQ_ENABLED:true}
+    namesrv: ${MQ_NAMESRV:127.0.0.1:9876}
+    topic: WMS_INVENTORY_EVENT
+    producer-group: wms-inventory-producer
+    consumer-group: wms-inventory-event-consumer
+    wait-ms: 3000
+    max-retry: 16
 
 logging:
   level:

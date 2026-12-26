@@ -15,8 +15,19 @@ public class InternalCallConfig {
     @Value("${app.internal.token}")
     private String internalToken;
 
+    @Value("${spring.application.name:wms-service}")
+    private String callerName;
+
+    /**
+     * V2.0 F-08：每次调用都带令牌 + 时间戳 + 一次性 nonce + HMAC 签名。
+     * 服务端 {@code InternalAuthFilter} 验签并登记 nonce；同一签名重放会命中唯一键被 403 拒绝。
+     */
     @Bean
     public RequestInterceptor internalTokenInterceptor() {
-        return template -> template.header("X-Internal-Token", internalToken);
+        return template -> {
+            com.wms_warehouse.common.auth.InternalAuthSigner
+                    .headers(internalToken, callerName)
+                    .forEach(template::header);
+        };
     }
 }

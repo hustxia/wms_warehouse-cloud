@@ -1,5 +1,6 @@
 package com.wms_warehouse.service.impl;
 
+import com.baomidou.dynamic.datasource.annotation.DS;
 import com.wms_warehouse.common.context.UserContext;
 import com.wms_warehouse.common.exception.BusinessException;
 import com.wms_warehouse.common.result.BizCode;
@@ -27,6 +28,7 @@ import java.time.LocalDateTime;
  */
 @Slf4j
 @Service
+@DS("inv")
 public class InventoryCoreServiceImpl implements InventoryCoreService {
 
     @Autowired

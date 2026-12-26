@@ -12,6 +12,7 @@
       </div>
     </div>
     <!-- 列表 -->
+    <biz-wave-panel @done="fetchList" />
     <el-card shadow="never" class="table-card">
       <div slot="header" class="card-header">
         <div class="card-title">
@@ -153,6 +154,7 @@ import {
   updateWmsWave,
   deleteWmsWave
 } from '@/api/wms_wave'
+import BizWavePanel from '@/components/biz/BizWavePanel.vue'
 
 const defaultForm = () => ({
   id: undefined,
@@ -166,6 +168,7 @@ const defaultForm = () => ({
 
 export default {
   name: 'WmsWave',
+  components: { BizWavePanel },
   data() {
     return {
       // <gen:begin key="vue-data">

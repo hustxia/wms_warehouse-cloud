@@ -64,6 +64,7 @@
         <el-button size="small" type="primary" :loading="submitting" @click="submitPutaway">确认上架</el-button>
       </div>
     </el-dialog>
+    <biz-doc-print doc-type="INBOUND" :id="row.id" />
   </span>
 </template>
 
@@ -72,9 +73,11 @@ import {
   receiveInbound, putawayInbound, inboundItems, locations,
   newRequestId, statusLabel, qty
 } from '@/api/wms_biz'
+import BizDocPrint from './BizDocPrint.vue'
 
 export default {
   name: 'BizInboundActions',
+  components: { BizDocPrint },
   props: {
     row: { type: Object, required: true }
   },

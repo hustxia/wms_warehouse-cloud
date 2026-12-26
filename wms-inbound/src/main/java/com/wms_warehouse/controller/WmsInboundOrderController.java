@@ -204,4 +204,26 @@ public Result<Void> delete(@PathVariable("id") Long id) {
                                                @Valid @RequestBody PutawayRequest request) {
         return Result.ok(wmsInboundBizService.putaway(id, request));
     }
+
+    @Autowired
+    private com.wms_warehouse.service.WmsInboundOrderItemService wmsInboundOrderItemService;
+
+    @Operation(summary = "入库单打印数据（头 + 明细）")
+    @GetMapping("/{id}/print")
+    public Result<Map<String, Object>> print(@PathVariable("id") Long id) {
+        com.wms_warehouse.entity.WmsInboundOrder order = wmsInboundOrderService.getById(id);
+        if (order == null) {
+            throw new com.wms_warehouse.common.exception.BusinessException(
+                    com.wms_warehouse.common.result.BizCode.NOT_FOUND, "入库单不存在：" + id);
+        }
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("docType", "INBOUND");
+        result.put("header", order);
+        result.put("items", wmsInboundOrderItemService.list(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<
+                        com.wms_warehouse.entity.WmsInboundOrderItem>()
+                        .eq(com.wms_warehouse.entity.WmsInboundOrderItem::getOrderId, id)
+                        .orderByAsc(com.wms_warehouse.entity.WmsInboundOrderItem::getLineNo)));
+        return Result.ok(result);
+    }
 }

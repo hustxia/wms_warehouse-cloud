@@ -19,20 +19,46 @@
  * 且 APP_INTERNAL_TOKEN 与服务端一致。
  */
 import { execFileSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 
 const MYSQL_BIN = process.env.MYSQL_BIN || 'C:/Program Files/MySQL/MySQL Server 8.0/bin/mysql.exe';
 const DB_USER = process.env.DB_USER || 'root';
 const DB_PASS = process.env.DB_PASS || 'root';
 const DB_NAME = process.env.DB_NAME || 'wms_warehouse';
+// V2.0 F-02：库存域在独立库；对账连接主库，SQL 里的库存域表名自动限定到 wms_inventory
+const INV_DB = process.env.INV_DB || 'wms_inventory';
+const INV_TABLES = ['wms_inventory_txn', 'wms_inventory_lock', 'wms_allocation',
+  'wms_stocktake_order', 'wms_stocktake_item', 'wms_transfer_order', 'wms_inventory'];
+function qualifyInv(query) {
+  let out = String(query);
+  for (const t of [...INV_TABLES].sort((a, b) => b.length - a.length)) {
+    out = out.replace(new RegExp(`(?<![\\w.])${t}(?![\\w.])`, 'g'), `${INV_DB}.${t}`);
+  }
+  return out;
+}
 const INVENTORY_URL = process.env.INVENTORY_URL || 'http://127.0.0.1:8145';
 const INTERNAL_TOKEN = process.env.APP_INTERNAL_TOKEN || 'wms-internal';
+
+/** V2.0 F-08：内部端点要服务间签名（token + 时间戳 + 一次性 nonce + HMAC-SHA256） */
+function internalHeaders(caller = 'reconcile-script') {
+  const ts = String(Date.now());
+  const nonce = randomBytes(16).toString('hex');
+  const sig = createHmac('sha256', INTERNAL_TOKEN).update(`${caller}\n${ts}\n${nonce}`).digest('hex');
+  return {
+    'Content-Type': 'application/json',
+    'X-Internal-Token': INTERNAL_TOKEN,
+    'X-Internal-Caller': caller,
+    'X-Internal-Timestamp': ts,
+    'X-Internal-Nonce': nonce,
+    'X-Internal-Signature': sig,
+  };
+}
 
 const JSON_OUT = process.argv.includes('--json');
 const FIX = process.argv.includes('--fix');
 const SELFTEST = process.argv.includes('--selftest');
 const RUN = randomBytes(4).toString('hex');
-const SELFTEST_ID = 91002;
+const SELFTEST_ID = 91009; // 避开 e2e 的移库夹具 91002
 const BASE_REF = 'RECONCILE-SELFTEST-BASE';
 const FIX_REF = 'RECONCILE-SELFTEST-FIX';
 
@@ -40,7 +66,7 @@ const FIX_REF = 'RECONCILE-SELFTEST-FIX';
 function sql(query) {
   const out = execFileSync(MYSQL_BIN,
     [`-u${DB_USER}`, `-p${DB_PASS}`, '-B', '--raw', '--default-character-set=utf8mb4',
-      '-e', query, DB_NAME],
+      '-e', qualifyInv(query), DB_NAME],
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 16 * 1024 * 1024 });
   const lines = out.split('\n').map((l) => l.replace(/\r$/, '')).filter(Boolean);
   if (!lines.length) return [];
@@ -82,7 +108,7 @@ function scan() {
 async function adjust(item, requestId, refNo) {
   const res = await fetch(`${INVENTORY_URL}/internal/inventory/reconcile-adjust`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Internal-Token': INTERNAL_TOKEN },
+    headers: internalHeaders(),
     body: JSON.stringify({
       inventoryId: item.id,
       targetOnHand: item.targetOnHand,

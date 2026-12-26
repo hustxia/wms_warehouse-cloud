@@ -10,8 +10,14 @@ import com.wms_warehouse.common.api.SkuInfo;
 import com.wms_warehouse.common.context.UserContext;
 import com.wms_warehouse.common.exception.BusinessException;
 import com.wms_warehouse.common.idempotent.WmsIdempotentService;
+import com.wms_warehouse.common.mq.InventoryEvent;
+import com.wms_warehouse.common.mq.InventoryEventPublisher;
+import com.wms_warehouse.common.mq.MqLedgerService;
+import com.wms_warehouse.common.mq.MqConst;
+import com.wms_warehouse.common.mq.MqProperties;
 import com.wms_warehouse.common.result.BizCode;
 import com.wms_warehouse.common.statemachine.DocStateMachine;
+import com.wms_warehouse.common.trace.TraceContext;
 import com.wms_warehouse.common.util.QtyUtils;
 import com.wms_warehouse.dto.biz.PutawayRequest;
 import com.wms_warehouse.dto.biz.ReceiveRequest;
@@ -26,8 +32,10 @@ import com.wms_warehouse.service.WmsPutawayTaskService;
 import com.wms_warehouse.service.WmsReceiptRecordService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -37,20 +45,24 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
  * 入库业务闭环实现（微服务版）。
  *
- * <p><b>事务边界</b>：本方法的事务只覆盖本服务的表（入库单/明细/收货记录/上架任务）；
- * 库存写入通过 {@link InventoryClient} 调用 wms-inventory，那是一次独立的远程提交。
- * 先后顺序是「先本地写、后远程调」：
+ * <p><b>事务边界（V2.0 F-01 已改造）</b>：
  * <ul>
- *   <li>远程失败 → 抛异常 → 本地全部回滚，账面一致（最常见的情况）；</li>
- *   <li>远程成功但本地提交失败 → 会多出一笔库存。这是共库拆分的固有缺口，
- *       没有 XA/事务消息就消不掉；项目用「在库量 = 流水 qty_change 之和」这条恒等式对账发现，
- *       再用盘点或冲销单据修正。生产环境应换成事务消息或本地消息表。</li>
+ *   <li>{@code receive}：只写本服务表，仍是普通本地事务；</li>
+ *   <li>{@code putaway}：跨服务写库存，改走 <b>RocketMQ 事务消息</b>——
+ *       先发半消息，broker 确认收到后在 {@code executeLocalTransaction} 回调里跑本方法体
+ *       （用 {@link TransactionTemplate} 包住，因为回调不是 Spring 代理入口），
+ *       本地事务提交 → broker 才把消息投给库存服务；本地回滚 → 消息直接丢弃。
+ *       因此「远程成功、本地失败」在这个路径上不可能发生；库存服务宕机时消息留在 broker，
+ *       恢复后自动消费，最终一致。</li>
+ *   <li>回落开关 {@code app.mq.enabled=false} 时退回 V1.x 的 Feign 同步路径
+ *       （先远程后本地，仅用于没有 broker 的纯业务回归）。</li>
  * </ul>
  */
 @Slf4j
@@ -80,6 +92,19 @@ public class WmsInboundBizServiceImpl implements WmsInboundBizService {
 
     @Autowired
     private WmsIdempotentService idempotentService;
+
+    @Autowired
+    private MqProperties mqProperties;
+
+    @Autowired
+    private MqLedgerService mqLedgerService;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
+
+    /** MQ 关闭时 publisher 不存在，必须用 ObjectProvider 取，不能直接 @Autowired */
+    @Autowired
+    private ObjectProvider<InventoryEventPublisher> eventPublisherProvider;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -155,8 +180,40 @@ public class WmsInboundBizServiceImpl implements WmsInboundBizService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> putaway(Long orderId, PutawayRequest request) {
+        InventoryEventPublisher publisher = eventPublisherProvider.getIfAvailable();
+        if (!mqProperties.isEnabled() || publisher == null) {
+            log.info("[F-01] MQ 未启用，上架回落 Feign 同步路径 orderId={}", orderId);
+            return transactionTemplate.execute(status -> doPutaway(orderId, request, null));
+        }
+        // 重复请求要在发半消息之前挡住：否则新 eventId 会被消费端当成新事件再加一遍库存
+        Map<String, Object> replay = idempotentService.findFinished(request.getRequestId());
+        if (replay != null) {
+            return replay;
+        }
+        WmsInboundOrder order = requireOrder(orderId);
+        InventoryEvent event = buildPutawayEvent(order, request);
+
+        InventoryEventPublisher.PublishOutcome outcome = publisher.publish(event,
+                () -> transactionTemplate.execute(status -> doPutaway(orderId, request, event)));
+        Map<String, Object> result = outcome.getLocalResult();
+        boolean synced = publisher.awaitConsumed(event.getEventId());
+        result.put("inventorySync", synced);
+        if (!synced) {
+            log.warn("[F-01] 库存侧未在等待窗口内确认，降级为最终一致 eventId={} 单据={}",
+                    event.getEventId(), order.getOrderNo());
+        }
+        return result;
+    }
+
+    /**
+     * 上架本地事务体：只写入库侧的表，并在同一事务里写消息台账。
+     *
+     * <p>台账行存在 ⇔ 本地已提交，broker 回查（{@code checkLocalTransaction}）就靠它判 COMMIT/ROLLBACK。
+     *
+     * @param event 事务消息事件；为 {@code null} 表示走 Feign 回落路径
+     */
+    private Map<String, Object> doPutaway(Long orderId, PutawayRequest request, InventoryEvent event) {
         WmsInboundOrder order = requireOrder(orderId);
         Map<String, Object> replay = idempotentService.beginOrReplay(
                 request.getRequestId(), ACTION_PUTAWAY, order.getOrderNo());
@@ -175,31 +232,18 @@ public class WmsInboundBizServiceImpl implements WmsInboundBizService {
             if (item == null) {
                 throw new BusinessException(BizCode.NOT_FOUND, "入库单明细不存在：" + reqItem.getItemId());
             }
-            BigDecimal qty = QtyUtils.requirePositive(reqItem.getPutawayQty(), "上架数量");
-            BigDecimal received = QtyUtils.nz(item.getReceivedQty());
-            BigDecimal putaway = QtyUtils.nz(item.getPutawayQty());
-            if (putaway.add(qty).compareTo(received) > 0) {
-                throw new BusinessException(BizCode.BIZ_FAIL,
-                        "第 " + item.getLineNo() + " 行上架数量不能大于已收数量（已收 "
-                                + QtyUtils.plain(received) + "，已上架 " + QtyUtils.plain(putaway) + "）");
+            PutawayLine line = planLine(order, item, reqItem, skuCache);
+            if (event == null) {
+                InventoryIncreaseRequest increase = new InventoryIncreaseRequest();
+                increase.setKey(line.key());
+                increase.setQty(line.qty());
+                increase.setTxnType("PUTAWAY");
+                increase.setRefNo(order.getOrderNo());
+                increase.setRemark("入库上架，库位 " + line.location().getLocationCode());
+                inventoryClient.increaseOrThrow(increase);
             }
 
-            LocationInfo location = masterClient.requireLocation(reqItem.getLocationId());
-            if (location.getWarehouseId() != null && !location.getWarehouseId().equals(order.getWarehouseId())) {
-                throw new BusinessException(BizCode.BIZ_FAIL,
-                        "库位 " + location.getLocationCode() + " 不属于该入库单的仓库");
-            }
-
-            InventoryKey key = buildKey(order, item, reqItem.getLocationId(), skuCache);
-            InventoryIncreaseRequest increase = new InventoryIncreaseRequest();
-            increase.setKey(key);
-            increase.setQty(qty);
-            increase.setTxnType("PUTAWAY");
-            increase.setRefNo(order.getOrderNo());
-            increase.setRemark("入库上架，库位 " + location.getLocationCode());
-            inventoryClient.increaseOrThrow(increase);
-
-            item.setPutawayQty(putaway.add(qty));
+            item.setPutawayQty(QtyUtils.nz(item.getPutawayQty()).add(line.qty()));
             item.setLocationId(reqItem.getLocationId());
             inboundOrderItemService.updateById(item);
 
@@ -210,15 +254,15 @@ public class WmsInboundBizServiceImpl implements WmsInboundBizService {
             task.setSkuId(item.getSkuId());
             task.setToLocation(reqItem.getLocationId());
             task.setBatchNo(item.getBatchNo() == null ? "" : item.getBatchNo());
-            task.setTaskQty(qty);
-            task.setDoneQty(qty);
+            task.setTaskQty(line.qty());
+            task.setDoneQty(line.qty());
             task.setStatus("DONE");
             task.setAssigneeId(UserContext.getUserId());
             task.setCreatedAt(LocalDateTime.now());
             task.setFinishedAt(LocalDateTime.now());
             putawayTaskService.save(task);
 
-            totalPutaway = totalPutaway.add(qty);
+            totalPutaway = totalPutaway.add(line.qty());
         }
 
         boolean allPutaway = items.values().stream()
@@ -233,8 +277,76 @@ public class WmsInboundBizServiceImpl implements WmsInboundBizService {
         result.put("orderNo", order.getOrderNo());
         result.put("status", order.getStatus());
         result.put("putawayQty", totalPutaway);
+        if (event != null) {
+            mqLedgerService.recordSent(event);
+        }
         idempotentService.finish(request.getRequestId(), result);
         return result;
+    }
+
+    /**
+     * 组装事务消息事件（只读校验，不写库）。
+     *
+     * <p>校验放在发半消息**之前**：参数错误仍然同步报错，不会变成一条注定失败的消息。
+     */
+    private InventoryEvent buildPutawayEvent(WmsInboundOrder order, PutawayRequest request) {
+        Map<Long, WmsInboundOrderItem> items = loadItems(order.getId());
+        Map<Long, SkuInfo> skuCache = new LinkedHashMap<>();
+
+        InventoryEvent event = new InventoryEvent();
+        event.setEventId(UUID.randomUUID().toString().replace("-", ""));
+        event.setEventType(MqConst.TYPE_INBOUND_INCREASE);
+        event.setBizKey(order.getOrderNo());
+        event.setOrderId(order.getId());
+        event.setTraceId(TraceContext.get());
+        event.setOccurredAt(System.currentTimeMillis());
+
+        for (PutawayRequest.Item reqItem : request.getItems()) {
+            WmsInboundOrderItem item = items.get(reqItem.getItemId());
+            if (item == null) {
+                throw new BusinessException(BizCode.NOT_FOUND, "入库单明细不存在：" + reqItem.getItemId());
+            }
+            PutawayLine line = planLine(order, item, reqItem, skuCache);
+            InventoryEvent.Line msgLine = new InventoryEvent.Line();
+            msgLine.setItemId(item.getId());
+            msgLine.setQty(line.qty());
+            msgLine.setTxnType("PUTAWAY");
+            msgLine.setRemark("入库上架，库位 " + line.location().getLocationCode());
+            msgLine.setWarehouseId(line.key().getWarehouseId());
+            msgLine.setOwnerId(line.key().getOwnerId());
+            msgLine.setSkuId(line.key().getSkuId());
+            msgLine.setLocationId(line.key().getLocationId());
+            msgLine.setBatchNo(line.key().getBatchNo());
+            msgLine.setProductionDate(line.key().getProductionDate() == null
+                    ? null : line.key().getProductionDate().toString());
+            msgLine.setExpiryDate(line.key().getExpiryDate() == null
+                    ? null : line.key().getExpiryDate().toString());
+            event.getLines().add(msgLine);
+        }
+        return event;
+    }
+
+    /** 单行校验 + 定位（发消息前与本地事务内各跑一次，保证口径一致） */
+    private PutawayLine planLine(WmsInboundOrder order, WmsInboundOrderItem item,
+                                 PutawayRequest.Item reqItem, Map<Long, SkuInfo> skuCache) {
+        BigDecimal qty = QtyUtils.requirePositive(reqItem.getPutawayQty(), "上架数量");
+        BigDecimal received = QtyUtils.nz(item.getReceivedQty());
+        BigDecimal putaway = QtyUtils.nz(item.getPutawayQty());
+        if (putaway.add(qty).compareTo(received) > 0) {
+            throw new BusinessException(BizCode.BIZ_FAIL,
+                    "第 " + item.getLineNo() + " 行上架数量不能大于已收数量（已收 "
+                            + QtyUtils.plain(received) + "，已上架 " + QtyUtils.plain(putaway) + "）");
+        }
+        LocationInfo location = masterClient.requireLocation(reqItem.getLocationId());
+        if (location.getWarehouseId() != null && !location.getWarehouseId().equals(order.getWarehouseId())) {
+            throw new BusinessException(BizCode.BIZ_FAIL,
+                    "库位 " + location.getLocationCode() + " 不属于该入库单的仓库");
+        }
+        InventoryKey key = buildKey(order, item, reqItem.getLocationId(), skuCache);
+        return new PutawayLine(key, qty, location);
+    }
+
+    private record PutawayLine(InventoryKey key, BigDecimal qty, LocationInfo location) {
     }
 
     /**

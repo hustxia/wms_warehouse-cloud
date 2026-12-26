@@ -68,6 +68,8 @@
         <el-button size="small" type="primary" @click="doConfirm">确认调整（先解冻再调账）</el-button>
       </div>
     </el-dialog>
+    <!-- 打印入口：仅行内模式（工具栏模式没有单号） -->
+    <biz-doc-print v-if="mode !== 'toolbar'" doc-type="STOCKTAKE" :id="row.id" />
   </span>
 </template>
 
@@ -76,9 +78,11 @@ import {
   createStocktake, freezeStocktake, confirmStocktake, countStocktakeItem,
   stocktakeItems, locations, newRequestId, statusLabel, qty
 } from '@/api/wms_biz'
+import BizDocPrint from './BizDocPrint.vue'
 
 export default {
   name: 'BizStocktakeActions',
+  components: { BizDocPrint },
   props: {
     row: { type: Object, default: () => ({}) },
     mode: { type: String, default: 'row' }

@@ -32,15 +32,15 @@ public class OpeLogController {
     @Operation(summary = "分页查询操作日志")
     @GetMapping("/page")
     public Result<Page<OpeLog>> page(
-            @RequestParam(defaultValue = "1") Integer pageNum,
-            @RequestParam(defaultValue = "10") Integer pageSize,
-            @RequestParam(required = false) String title,
-            @RequestParam(required = false) String operName,
-            @RequestParam(required = false) String operType,
-            @RequestParam(required = false) Integer status,
-            @RequestParam(required = false)
+            @RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum,
+            @RequestParam(value = "pageSize", defaultValue = "10") Integer pageSize,
+            @RequestParam(value = "title", required = false) String title,
+            @RequestParam(value = "operName", required = false) String operName,
+            @RequestParam(value = "operType", required = false) String operType,
+            @RequestParam(value = "status", required = false) Integer status,
+            @RequestParam(value = "startTime", required = false)
             @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startTime,
-            @RequestParam(required = false)
+            @RequestParam(value = "endTime", required = false)
             @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endTime) {
         Page<OpeLog> page = new Page<>(pageNum, pageSize);
         LambdaQueryWrapper<OpeLog> wrapper = new LambdaQueryWrapper<>();
@@ -48,8 +48,8 @@ public class OpeLogController {
         wrapper.like(StringUtils.hasText(operName), OpeLog::getOperName, operName);
         wrapper.eq(StringUtils.hasText(operType), OpeLog::getOperType, operType);
         wrapper.eq(status != null, OpeLog::getStatus, status);
-        wrapper.ge(startTime != null, OpeLog::getOperTime, startTime);
-        wrapper.le(endTime != null, OpeLog::getOperTime, endTime);
+        wrapper.ge(startTime != null, OpeLog::getCreateTime, startTime);
+        wrapper.le(endTime != null, OpeLog::getCreateTime, endTime);
         wrapper.orderByDesc(OpeLog::getId);
         opeLogMapper.selectPage(page, wrapper);
         return Result.ok(page);
@@ -58,9 +58,9 @@ public class OpeLogController {
     @Operation(summary = "清理指定时间之前的日志")
     @DeleteMapping("/before")
     public Result<Integer> cleanBefore(
-            @RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime before) {
+            @RequestParam("before") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime before) {
         LambdaQueryWrapper<OpeLog> wrapper = new LambdaQueryWrapper<>();
-        wrapper.lt(OpeLog::getOperTime, before);
+        wrapper.lt(OpeLog::getCreateTime, before);
         return Result.ok(opeLogMapper.delete(wrapper));
     }
 }

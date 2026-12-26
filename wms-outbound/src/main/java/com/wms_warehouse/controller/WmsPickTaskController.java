@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.wms_warehouse.dto.WmsPickTaskPageDTO;
 import com.wms_warehouse.dto.WmsPickTaskSaveDTO;
+import com.wms_warehouse.dto.biz.PickTaskConfirmRequest;
+import com.wms_warehouse.service.WmsWaveBizService;
 import com.wms_warehouse.service.WmsPickTaskService;
 import com.wms_warehouse.entity.WmsPickTask;
 import com.wms_warehouse.vo.WmsPickTaskVO;
@@ -187,4 +189,15 @@ public Result<Void> delete(@PathVariable("id") Long id) {
         return value.isEmpty() ? null : value;
     }
     // ===== 以下为手写区：自定义接口写在这里，重新生成不会被覆盖 =====
+
+    @Autowired
+    private WmsWaveBizService wmsWaveBizService;
+
+    @Operation(summary = "确认拣货任务（经库存唯一入口扣减在库，幂等）")
+    @Log(title = "拣货任务", type = "UPDATE")
+    @PostMapping("/{id}/confirm")
+    public Result<java.util.Map<String, Object>> confirm(@PathVariable("id") Long id,
+                                                          @Valid @RequestBody PickTaskConfirmRequest request) {
+        return Result.ok(wmsWaveBizService.confirmTask(id, request.getRequestId()));
+    }
 }

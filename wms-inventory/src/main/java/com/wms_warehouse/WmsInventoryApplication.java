@@ -7,7 +7,7 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
 
 @EnableFeignClients
 @SpringBootApplication
-@MapperScan(markerInterface = com.baomidou.mybatisplus.core.mapper.BaseMapper.class, basePackages = {"com.wms_warehouse.common.log", "com.wms_warehouse.common.idempotent", "com.wms_warehouse.mapper"})
+@MapperScan(markerInterface = com.baomidou.mybatisplus.core.mapper.BaseMapper.class, basePackages = {"com.wms_warehouse.common.log", "com.wms_warehouse.common.idempotent", "com.wms_warehouse.common.mq", "com.wms_warehouse.mapper"})
 public class WmsInventoryApplication {
 
     public static void main(String[] args) {

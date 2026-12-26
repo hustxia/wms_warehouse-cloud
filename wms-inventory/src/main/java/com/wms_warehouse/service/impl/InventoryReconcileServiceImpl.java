@@ -1,5 +1,6 @@
 package com.wms_warehouse.service.impl;
 
+import com.baomidou.dynamic.datasource.annotation.DS;
 import com.wms_warehouse.common.idempotent.WmsIdempotentService;
 import com.wms_warehouse.dto.biz.ReconcileAdjustRequest;
 import com.wms_warehouse.entity.WmsInventoryTxn;
@@ -17,6 +18,7 @@ import java.util.Map;
  * @see InventoryReconcileService
  */
 @Service
+@DS("inv")
 public class InventoryReconcileServiceImpl implements InventoryReconcileService {
 
     private static final String ACTION = "RECONCILE_ADJUST";

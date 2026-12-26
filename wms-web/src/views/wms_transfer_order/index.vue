@@ -45,9 +45,10 @@
         <el-table-column prop="createdAt" label="创建时间" width="170" align="center" show-overflow-tooltip />
         <el-table-column prop="finishedAt" label="完成时间" width="170" align="center" show-overflow-tooltip />
         <el-table-column prop="updateTime" label="更新时间" width="170" align="center" />
-        <el-table-column label="操作" width="216" fixed="right" align="center">
+        <el-table-column label="操作" width="280" fixed="right" align="center">
           <template slot-scope="{ row }">
             <el-button type="text" @click="openDetail(row)">详情</el-button>
+            <biz-transfer-actions :row="row" @done="fetchList" />
             <el-button v-hasPermi="['wms_warehouse_wms_transfer_order:edit']" type="text" @click="openDialog(row)">编辑</el-button>
             <el-button v-hasPermi="['wms_warehouse_wms_transfer_order:remove']" type="text" class="danger-btn" @click="handleDelete(row)">删除</el-button>
           </template>
@@ -211,6 +212,7 @@ import {
   updateWmsTransferOrder,
   deleteWmsTransferOrder
 } from '@/api/wms_transfer_order'
+import BizTransferActions from '@/components/biz/BizTransferActions.vue'
 
 const defaultForm = () => ({
   id: undefined,
@@ -229,6 +231,7 @@ const defaultForm = () => ({
 
 export default {
   name: 'WmsTransferOrder',
+  components: { BizTransferActions },
   data() {
     return {
       // <gen:begin key="vue-data">

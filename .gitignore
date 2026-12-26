@@ -1,30 +1,7 @@
-# 依赖与构建产物
 target/
-build/
-out/
-dist/
 logs/
-*.log
+# Nacos standalone 内嵌 Derby 会在启动目录写日志
 derby.log
-*.jar
-*.war
-*.class
 
-# 本机私有配置、备份与诊断产物
-application-local.yml
-.backup/
-.gen-artifacts/
-.gen-backup/
-.gen-verify/
-.git.stale-flat-*/
-diag/
-diag-menu.js
-
-# 编辑器与系统文件
-.idea/
-.vscode/
-*.iml
-*.suo
-*.sw?
-.DS_Store
-Thumbs.db
+# V2.0 F-05：备份与演练产物不进仓库
+backups/

@@ -1,5 +1,6 @@
 package com.wms_warehouse.service.impl;
 
+import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.wms_warehouse.entity.WmsStocktakeItem;
 import com.wms_warehouse.mapper.WmsStocktakeItemMapper;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Service;
  * 盘点明细表 Service
  */
 @Service
+@DS("inv")
 public class WmsStocktakeItemServiceImpl extends ServiceImpl<WmsStocktakeItemMapper, WmsStocktakeItem> implements WmsStocktakeItemService {
 
     // <gen:begin key="service-body">

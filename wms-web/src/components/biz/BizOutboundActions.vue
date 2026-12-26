@@ -58,6 +58,7 @@
         <el-button size="small" type="primary" :loading="submitting" @click="submitShip">确认发运</el-button>
       </div>
     </el-dialog>
+    <biz-doc-print doc-type="OUTBOUND" :id="row.id" />
   </span>
 </template>
 
@@ -66,9 +67,11 @@ import {
   allocateOutbound, cancelAllocateOutbound, pickOutbound, shipOutbound,
   outboundItems, newRequestId, statusLabel, qty
 } from '@/api/wms_biz'
+import BizDocPrint from './BizDocPrint.vue'
 
 export default {
   name: 'BizOutboundActions',
+  components: { BizDocPrint },
   props: { row: { type: Object, required: true } },
   data() {
     return {

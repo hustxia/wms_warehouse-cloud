@@ -131,4 +131,7 @@ fi
 dict_rows="$("$MYSQL" "${MYSQL_ARGS[@]}" --database="$DB_NAME" -B -N -e \
   "SELECT COUNT(*) FROM sys_dict_data;")"
 echo "  sys_dict_data 行数：$dict_rows"
+echo "[4/4] V2.0 迁移（库存独立库 + 消息台账 + schema_version）"
+DB_USER="$DB_USER" DB_PASS="$DB_PASS" DB_NAME="$DB_NAME" MYSQL_BIN="$MYSQL" \
+  bash "$ROOT/scripts/db-migrate.sh"
 echo "建库完成，可以执行：bash scripts/cloud-up.sh --with-web"

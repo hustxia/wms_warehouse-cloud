@@ -15,7 +15,6 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -79,7 +78,6 @@ public class LogAspect {
         entity.setStatus(errorMsg == null ? 1 : 0);
         entity.setErrorMsg(truncate(errorMsg));
         entity.setCostMs(costMs);
-        entity.setOperTime(LocalDateTime.now());
         entity.setOperUserId(UserContext.getUserId());
         entity.setOperName(UserContext.getUsername());
 

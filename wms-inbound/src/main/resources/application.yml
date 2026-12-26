@@ -39,6 +39,13 @@ app:
     offline: true
     api: http://ip-api.com/json/{ip}?lang=zh-CN
     timeout-ms: 3000
+  # V2.0 F-01：上架走事务消息。enabled=false 时回落 Feign 同步路径（没有 broker 的机器用）
+  mq:
+    enabled: ${MQ_ENABLED:true}
+    namesrv: ${MQ_NAMESRV:127.0.0.1:9876}
+    topic: WMS_INVENTORY_EVENT
+    producer-group: wms-inbound-producer
+    wait-ms: 3000
 
 logging:
   level:

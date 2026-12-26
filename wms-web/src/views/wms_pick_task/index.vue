@@ -48,9 +48,10 @@
         <el-table-column prop="createdAt" label="创建时间" width="170" align="center" show-overflow-tooltip />
         <el-table-column prop="finishedAt" label="完成时间" width="170" align="center" show-overflow-tooltip />
         <el-table-column prop="updateTime" label="更新时间" width="170" align="center" />
-        <el-table-column label="操作" width="216" fixed="right" align="center">
+        <el-table-column label="操作" width="280" fixed="right" align="center">
           <template slot-scope="{ row }">
             <el-button type="text" @click="openDetail(row)">详情</el-button>
+            <biz-pick-task-actions :row="row" @done="fetchList" />
             <el-button v-hasPermi="['wms_warehouse_wms_pick_task:edit']" type="text" @click="openDialog(row)">编辑</el-button>
             <el-button v-hasPermi="['wms_warehouse_wms_pick_task:remove']" type="text" class="danger-btn" @click="handleDelete(row)">删除</el-button>
           </template>
@@ -241,6 +242,7 @@ import {
   updateWmsPickTask,
   deleteWmsPickTask
 } from '@/api/wms_pick_task'
+import BizPickTaskActions from '@/components/biz/BizPickTaskActions.vue'
 
 const defaultForm = () => ({
   id: undefined,
@@ -262,6 +264,7 @@ const defaultForm = () => ({
 
 export default {
   name: 'WmsPickTask',
+  components: { BizPickTaskActions },
   data() {
     return {
       // <gen:begin key="vue-data">
