@@ -38,7 +38,7 @@ public class InternalMasterController {
 
     private static final String TOKEN_HEADER = "X-Internal-Token";
 
-    @Value("${app.internal.token:wms-internal}")
+    @Value("${app.internal.token}")
     private String internalToken;
 
     @Autowired

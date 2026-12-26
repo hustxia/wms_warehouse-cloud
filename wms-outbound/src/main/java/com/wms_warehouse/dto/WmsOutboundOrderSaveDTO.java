@@ -37,7 +37,9 @@ public class WmsOutboundOrderSaveDTO implements Serializable {
     private Long customerId;
     @Size(max = 64, message = "外部单号长度不能超过64")
     private String refNo;
-    @NotBlank(message = "状态不能为空") @Size(max = 32, message = "状态长度不能超过32")
+    // V1.1 F-03：status / carrier / trackingNo 只能由业务端点写，通用 CRUD 不接受；
+    // 去掉 status 的 @NotBlank，前端剔除只读字段后才能通过 @Valid。
+    @Size(max = 32, message = "状态长度不能超过32")
     private String status;
     @NotNull(message = "优先级不能为空")
     private Integer priority;
@@ -45,9 +47,8 @@ public class WmsOutboundOrderSaveDTO implements Serializable {
     private String carrier;
     @Size(max = 64, message = "运单号长度不能超过64")
     private String trackingNo;
-    @NotNull(message = "创建时间不能为空")
+    // 审计时间由 DB / AuditMetaObjectHandler 填充（NOT_NULL 策略下 null 不进 SQL）
     private LocalDateTime createdAt;
-    @NotNull(message = "更新时间不能为空")
     private LocalDateTime updatedAt;
     // <gen:end key="dto-fields">
     // ===== 以下为手写区：写在 gen:end 之后的内容，重新生成不会被覆盖 =====

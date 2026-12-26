@@ -177,4 +177,15 @@ public Result<Void> delete(@PathVariable("id") Long id) {
         return value.isEmpty() ? null : value;
     }
     // ===== 以下为手写区：自定义接口写在这里，重新生成不会被覆盖 =====
+
+    /** V1.1 F-06：按出库单 ID 一次取回全部明细，消除分页截断。 */
+    @Operation(summary = "按出库单 ID 查询全部明细")
+    @GetMapping("/by-order/{orderId}")
+    public Result<List<WmsOutboundOrderItem>> byOrder(@PathVariable("orderId") Long orderId) {
+        LambdaQueryWrapper<WmsOutboundOrderItem> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(WmsOutboundOrderItem::getOrderId, orderId)
+               .orderByAsc(WmsOutboundOrderItem::getLineNo)
+               .orderByAsc(WmsOutboundOrderItem::getId);
+        return Result.ok(wmsOutboundOrderItemService.list(wrapper));
+    }
 }

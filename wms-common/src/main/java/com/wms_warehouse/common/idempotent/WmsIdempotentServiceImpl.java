@@ -64,6 +64,15 @@ public class WmsIdempotentServiceImpl implements WmsIdempotentService {
     }
 
     @Override
+    public Map<String, Object> findFinished(String requestId) {
+        if (!StringUtils.hasText(requestId)) {
+            return null;
+        }
+        WmsRequestLog exists = selectByRequestId(requestId.trim());
+        return exists == null ? null : replayOf(exists);
+    }
+
+    @Override
     public void finish(String requestId, Map<String, Object> result) {
         if (!StringUtils.hasText(requestId) || result == null) {
             return;

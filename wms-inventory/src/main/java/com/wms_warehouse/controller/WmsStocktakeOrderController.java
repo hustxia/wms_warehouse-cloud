@@ -210,4 +210,25 @@ public Result<Void> delete(@PathVariable("id") Long id) {
                                                @Valid @RequestBody RequestIdRequest request) {
         return Result.ok(wmsStocktakeBizService.confirm(id, request.getRequestId()));
     }
+
+    @Autowired
+    private com.wms_warehouse.service.WmsStocktakeItemService wmsStocktakeItemService;
+
+    @Operation(summary = "盘点单打印数据（头 + 明细）")
+    @GetMapping("/{id}/print")
+    public Result<Map<String, Object>> print(@PathVariable("id") Long id) {
+        com.wms_warehouse.entity.WmsStocktakeOrder order = wmsStocktakeOrderService.getById(id);
+        if (order == null) {
+            throw new com.wms_warehouse.common.exception.BusinessException(
+                    com.wms_warehouse.common.result.BizCode.NOT_FOUND, "盘点单不存在：" + id);
+        }
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("docType", "STOCKTAKE");
+        result.put("header", order);
+        result.put("items", wmsStocktakeItemService.list(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<
+                        com.wms_warehouse.entity.WmsStocktakeItem>()
+                        .eq(com.wms_warehouse.entity.WmsStocktakeItem::getStocktakeId, id)));
+        return Result.ok(result);
+    }
 }

@@ -49,6 +49,17 @@
             <version>5.2.5</version>
         </dependency>
         <dependency>
+            <groupId>org.apache.rocketmq</groupId>
+            <artifactId>rocketmq-client</artifactId>
+        </dependency>
+        <!-- V2.0 F-04：只用于编译 Feign 透传拦截器；各服务自己已有 openfeign，
+             网关没有 feign，所以这里 optional，且拦截器带 @ConditionalOnClass 兜住 -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-openfeign</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <scope>provided</scope>

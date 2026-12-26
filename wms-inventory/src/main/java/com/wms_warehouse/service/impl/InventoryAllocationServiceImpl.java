@@ -1,5 +1,6 @@
 package com.wms_warehouse.service.impl;
 
+import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.wms_warehouse.common.api.AllocateItemRequest;
 import com.wms_warehouse.common.api.AllocationSlice;
@@ -31,6 +32,7 @@ import java.util.List;
  */
 @Slf4j
 @Service
+@DS("inv")
 public class InventoryAllocationServiceImpl implements InventoryAllocationService {
 
     @Autowired

@@ -210,12 +210,43 @@ public class BuiltinFlowService implements FlowService {
         return null;
     }
 
+    /**
+     * 审批节点角色校验（V2.0 F-08：关掉「无角色恒放行」）。
+     *
+     * <p>口径：
+     * <ul>
+     *   <li>节点**显式配置**了 {@code roleCode} → 当前用户必须有该角色（admin 直通）；</li>
+     *   <li>节点没配 {@code roleCode} → 视为「该节点不限角色」，这是配置意图而不是兜底放行；</li>
+     *   <li>拿不到当前用户 → 一律拒绝（未登录不可能通过审批）。</li>
+     * </ul>
+     */
     private void checkRole(Map<String, Object> node) {
-        // TODO 产物角色体系引入后按 roleCode 校验（当前基座无角色，恒放行）
+        if (!roleMatched(node)) {
+            throw new BusinessException(403, "当前用户不具备该审批节点的处理角色");
+        }
     }
 
     private boolean roleMatched(Map<String, Object> node) {
-        return true;
+        String roleCode = str(node.get("roleCode"));
+        if (!StringUtils.hasText(roleCode)) {
+            return true;
+        }
+        Long userId = UserContext.getUserId();
+        if (userId == null) {
+            return false;
+        }
+        Integer admin = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM sys_user_role ur JOIN sys_role r ON r.id = ur.role_id "
+                        + "WHERE ur.user_id = ? AND r.deleted = 0 AND (r.role_key = 'admin' OR r.id = 1)",
+                Integer.class, userId);
+        if (admin != null && admin > 0) {
+            return true;
+        }
+        List<String> keys = jdbcTemplate.queryForList(
+                "SELECT r.role_key FROM sys_user_role ur JOIN sys_role r ON r.id = ur.role_id "
+                        + "WHERE ur.user_id = ? AND r.deleted = 0", String.class, userId);
+        String expected = roleCode.trim();
+        return keys.stream().anyMatch(k -> expected.equalsIgnoreCase(k));
     }
 
     private String currentStatus(Def def, Long bizId) {

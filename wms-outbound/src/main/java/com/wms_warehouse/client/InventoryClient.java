@@ -8,6 +8,8 @@ import com.wms_warehouse.common.result.BizCode;
 import com.wms_warehouse.common.result.Result;
 import com.wms_warehouse.common.result.ResultCode;
 import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
@@ -31,6 +33,13 @@ public interface InventoryClient {
 
     @PostMapping("/release-order")
     Result<Integer> releaseOrder(@RequestBody PickItemRequest request);
+
+    @GetMapping("/allocations/by-order/{orderId}")
+    Result<List<AllocationSlice>> allocationsByOrder(@PathVariable("orderId") Long orderId);
+
+    default List<AllocationSlice> allocationsByOrderOrThrow(Long orderId) {
+        return unwrap(() -> allocationsByOrder(orderId), "库存服务调用失败：");
+    }
 
     default List<AllocationSlice> allocateItemOrThrow(AllocateItemRequest request) {
         return unwrap(() -> allocateItem(request), "库存服务调用失败：");

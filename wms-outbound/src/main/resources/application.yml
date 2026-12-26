@@ -11,7 +11,8 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/wms_warehouse?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true}
     username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:root}
+    # V1.1 F-09：口令不提供默认值，缺配置即启动失败；本地开发值由 cloud-up.sh 注入
+    password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
 mybatis-plus:
@@ -38,6 +39,14 @@ app:
     offline: true
     api: http://ip-api.com/json/{ip}?lang=zh-CN
     timeout-ms: 3000
+  # V2.0 F-01：出库拣货仍走同步（要拿分配切片、库存不足要同步报错），
+  # 这里只保留 MQ 开关，便于出库侧日志/健康检查口径一致。
+  mq:
+    enabled: ${MQ_ENABLED:true}
+    namesrv: ${MQ_NAMESRV:127.0.0.1:9876}
+    topic: WMS_INVENTORY_EVENT
+    producer-group: wms-outbound-producer
+    wait-ms: 3000
 
 logging:
   level:

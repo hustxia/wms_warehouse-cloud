@@ -195,4 +195,14 @@ public Result<Void> delete(@PathVariable("id") Long id) {
                                              @Valid @RequestBody CountRequest request) {
         return Result.ok(wmsStocktakeBizService.count(id, request));
     }
+
+    /** V1.1 F-06：按盘点单 ID 一次取回全部明细，消除分页截断。 */
+    @Operation(summary = "按盘点单 ID 查询全部明细")
+    @GetMapping("/by-stocktake/{stocktakeId}")
+    public Result<List<WmsStocktakeItem>> byStocktake(@PathVariable("stocktakeId") Long stocktakeId) {
+        LambdaQueryWrapper<WmsStocktakeItem> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(WmsStocktakeItem::getStocktakeId, stocktakeId)
+               .orderByAsc(WmsStocktakeItem::getId);
+        return Result.ok(wmsStocktakeItemService.list(wrapper));
+    }
 }

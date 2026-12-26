@@ -15,6 +15,9 @@ public class AllocationSlice {
 
     private Long allocationId;
 
+    /** V1.2：关联的出库单明细 ID，供波次拆拣货任务精确定位 */
+    private Long itemId;
+
     private Long inventoryId;
 
     private Long locationId;

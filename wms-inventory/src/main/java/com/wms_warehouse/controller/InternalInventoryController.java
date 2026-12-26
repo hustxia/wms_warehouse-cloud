@@ -1,5 +1,6 @@
 package com.wms_warehouse.controller;
 
+import com.baomidou.dynamic.datasource.annotation.DS;
 import com.wms_warehouse.common.api.AllocateItemRequest;
 import com.wms_warehouse.common.api.AllocationSlice;
 import com.wms_warehouse.common.api.FefoQuery;
@@ -7,19 +8,27 @@ import com.wms_warehouse.common.api.InventoryIncreaseRequest;
 import com.wms_warehouse.common.api.InventoryOpRequest;
 import com.wms_warehouse.common.api.InventorySnapshot;
 import com.wms_warehouse.common.api.PickItemRequest;
+import com.wms_warehouse.common.api.AllocationSlice;
 import com.wms_warehouse.common.exception.BusinessException;
 import com.wms_warehouse.common.result.Result;
 import com.wms_warehouse.common.result.ResultCode;
 import com.wms_warehouse.common.util.QtyUtils;
+import com.wms_warehouse.dto.biz.ReconcileAdjustRequest;
+import com.wms_warehouse.entity.WmsAllocation;
 import com.wms_warehouse.entity.WmsInventory;
+import com.wms_warehouse.mapper.WmsAllocationMapper;
 import com.wms_warehouse.mapper.WmsInventoryMapper;
 import com.wms_warehouse.service.InventoryAllocationService;
 import com.wms_warehouse.service.InventoryCoreService;
+import com.wms_warehouse.service.InventoryReconcileService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.util.StringUtils;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -28,6 +37,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 库存服务的内部接口（服务间调用，不对网关暴露）。
@@ -43,21 +53,29 @@ import java.util.List;
 @Tag(name = "库存内部接口", description = "仅供服务间调用，网关不路由")
 @RestController
 @RequestMapping("/internal/inventory")
+@DS("inv")
 public class InternalInventoryController {
 
     private static final String TOKEN_HEADER = "X-Internal-Token";
 
-    @Value("${app.internal.token:wms-internal}")
+    // V1.1 F-09：不提供默认值。缺配置就启动失败，好过带着公开仓库里的令牌悄悄跑起来。
+    @Value("${app.internal.token}")
     private String internalToken;
 
     @Autowired
     private InventoryCoreService inventoryCoreService;
 
     @Autowired
+    private InventoryReconcileService reconcileService;
+
+    @Autowired
     private InventoryAllocationService allocationService;
 
     @Autowired
     private WmsInventoryMapper inventoryMapper;
+
+    @Autowired
+    private WmsAllocationMapper allocationMapper;
 
     @Operation(summary = "增加在库量（上架/盘盈）")
     @PostMapping("/increase")
@@ -154,6 +172,44 @@ public class InternalInventoryController {
                                         @RequestBody PickItemRequest request) {
         checkToken(token);
         return Result.ok(allocationService.releaseOrder(request.getOrderId(), request.getOrderNo()));
+    }
+
+    /** V1.2 F-02：只读查询某出库单当前有效占用切片，供波次拆拣货任务使用。 */
+    @Operation(summary = "按出库单查询有效分配切片（只读）")
+    @GetMapping("/allocations/by-order/{orderId}")
+    public Result<List<AllocationSlice>> allocationsByOrder(
+            @RequestHeader(value = TOKEN_HEADER, required = false) String token,
+            @PathVariable("orderId") Long orderId) {
+        checkToken(token);
+        List<AllocationSlice> slices = allocationMapper.selectList(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<WmsAllocation>()
+                        .eq(WmsAllocation::getOrderId, orderId)
+                        .eq(WmsAllocation::getStatus, 1)
+                        .orderByAsc(WmsAllocation::getItemId))
+                .stream().map(a -> {
+                    AllocationSlice s = new AllocationSlice();
+                    s.setAllocationId(a.getId());
+                    s.setItemId(a.getItemId());
+                    s.setInventoryId(a.getInventoryId());
+                    s.setLocationId(a.getLocationId());
+                    s.setBatchNo(a.getBatchNo());
+                    s.setQty(a.getAllocatedQty());
+                    return s;
+                }).toList();
+        return Result.ok(slices);
+    }
+
+    /**
+     * V1.1 F-08：对账冲销。由运维脚本直连（网关不路由 /internal/**），
+     * 把账面在库量校正到目标值，并写一条 ADJUST 流水，使最新流水重新与账面吻合。
+     */
+    @Operation(summary = "对账冲销（幂等，写 ADJUST 流水）")
+    @PostMapping("/reconcile-adjust")
+    public Result<Map<String, Object>> reconcileAdjust(
+            @RequestHeader(value = TOKEN_HEADER, required = false) String token,
+            @Valid @RequestBody ReconcileAdjustRequest request) {
+        checkToken(token);
+        return Result.ok(reconcileService.adjust(request));
     }
 
     private static InventorySnapshot toSnapshot(WmsInventory inv) {        InventorySnapshot snapshot = new InventorySnapshot();

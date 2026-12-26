@@ -1,5 +1,6 @@
 package com.wms_warehouse.service.impl;
 
+import com.baomidou.dynamic.datasource.annotation.DS;
 import com.wms_warehouse.common.context.UserContext;
 import com.wms_warehouse.common.exception.BusinessException;
 import com.wms_warehouse.common.result.BizCode;
@@ -27,6 +28,7 @@ import java.time.LocalDateTime;
  */
 @Slf4j
 @Service
+@DS("inv")
 public class InventoryCoreServiceImpl implements InventoryCoreService {
 
     @Autowired
@@ -124,8 +126,28 @@ public class InventoryCoreServiceImpl implements InventoryCoreService {
         writeTxn(inv, BigDecimal.ZERO, onHand, onHand, txnType, refNo, remark);
     }
 
-    private void writeTxn(WmsInventory inv, BigDecimal change, BigDecimal before, BigDecimal after,
-                          String txnType, String refNo, String remark) {
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public WmsInventoryTxn reconcileAdjust(Long inventoryId, BigDecimal targetOnHand,
+                                           String refNo, String remark) {
+        if (targetOnHand == null || targetOnHand.signum() < 0) {
+            throw new BusinessException(BizCode.BIZ_FAIL, "冲销目标在库量不能为空或为负");
+        }
+        WmsInventory inv = requireInventory(inventoryId);
+        BigDecimal before = QtyUtils.nz(inv.getQtyOnHand());
+        if (before.compareTo(targetOnHand) != 0
+                && inventoryMapper.setToOnHand(inventoryId, before, targetOnHand) == 0) {
+            throw new BusinessException(BizCode.BIZ_FAIL,
+                    "冲销未执行：库存记录不存在或账面已被其他操作改动，请重新对账");
+        }
+        BigDecimal change = targetOnHand.subtract(before);
+        String text = (remark == null || remark.isBlank())
+                ? "对账冲销 " + QtyUtils.plain(change) : remark;
+        return writeTxn(inv, change, before, targetOnHand, "ADJUST", refNo, text);
+    }
+
+    private WmsInventoryTxn writeTxn(WmsInventory inv, BigDecimal change, BigDecimal before, BigDecimal after,
+                                     String txnType, String refNo, String remark) {
         WmsInventoryTxn txn = new WmsInventoryTxn();
         txn.setTxnNo(QtyUtils.nextNo("TX"));
         txn.setTxnType(txnType);
@@ -142,6 +164,7 @@ public class InventoryCoreServiceImpl implements InventoryCoreService {
         txn.setRemark(remark);
         txn.setCreatedAt(LocalDateTime.now());
         txnMapper.insert(txn);
+        return txn;
     }
 
     private WmsInventory requireInventory(Long inventoryId) {

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  V2.0 F-04：统一日志格式，把 traceId 打在每行日志里（MDC 键 traceId）。
+
+  放在 wms-common 的 resources 根下：6 个服务都没有自己的 logback 配置，
+  会统一从这里继承，避免 6 份一模一样、改一处漏五处的副本。
+  日志落盘仍由启动脚本重定向（scripts/cloud-up.sh 的 $LOG_DIR），这里只负责格式。
+-->
+<configuration>
+    <property name="PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{traceId:-}] [%thread] %logger{40} - %msg%n"/>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+
+    <logger name="com.wms_warehouse" level="INFO"/>
+</configuration>

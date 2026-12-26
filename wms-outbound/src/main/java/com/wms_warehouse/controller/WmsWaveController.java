@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.wms_warehouse.dto.WmsWavePageDTO;
 import com.wms_warehouse.dto.WmsWaveSaveDTO;
+import com.wms_warehouse.dto.biz.GenerateWaveRequest;
+import com.wms_warehouse.service.WmsWaveBizService;
 import com.wms_warehouse.service.WmsWaveService;
 import com.wms_warehouse.entity.WmsWave;
 import com.wms_warehouse.vo.WmsWaveVO;
@@ -171,4 +173,14 @@ public Result<Void> delete(@PathVariable("id") Long id) {
         return value.isEmpty() ? null : value;
     }
     // ===== 以下为手写区：自定义接口写在这里，重新生成不会被覆盖 =====
+
+    @Autowired
+    private WmsWaveBizService wmsWaveBizService;
+
+    @Operation(summary = "合并已分配出库单生成波次与拣货任务（幂等）")
+    @Log(title = "波次", type = "INSERT")
+    @PostMapping("/generate")
+    public Result<java.util.Map<String, Object>> generate(@Valid @RequestBody GenerateWaveRequest request) {
+        return Result.ok(wmsWaveBizService.generate(request));
+    }
 }

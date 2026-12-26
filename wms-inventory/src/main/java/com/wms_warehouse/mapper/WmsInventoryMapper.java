@@ -146,4 +146,26 @@ public interface WmsInventoryMapper extends BaseMapper<WmsInventory> {
     List<WmsInventory> selectAvailableForFefo(@Param("warehouseId") Long warehouseId,
                                               @Param("ownerId") Long ownerId,
                                               @Param("skuId") Long skuId);
+
+    /**
+     * V1.1 F-08 对账冲销：把账面在库量校正到目标值。
+     *
+     * <p>带 {@code qty_on_hand = #{before}} 的乐观条件：对账脚本读到差异后、
+     * 运维点冲销之前，若现场又发生了一笔正常出入库，这次校正就不能覆盖别人的写入。
+     * 影响行数为 0 时由 Service 报错，让运维重新对账。
+     *
+     * <p>这是「库存唯一入口」的合法成员——只有核心服务能改 on_hand，
+     * 冲销也不例外；直接写 SQL 修库正是本版要消灭的做法。
+     */
+    @Update("""
+            UPDATE wms_inventory
+            SET qty_on_hand = #{target},
+                version     = version + 1,
+                updated_at  = NOW()
+            WHERE id = #{id}
+              AND deleted = 0
+              AND qty_on_hand = #{before}
+            """)
+    int setToOnHand(@Param("id") Long id, @Param("before") BigDecimal before,
+                    @Param("target") BigDecimal target);
 }

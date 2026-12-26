@@ -45,15 +45,15 @@ public class FlowController {
 
     @Operation(summary = "审批记录")
     @GetMapping("/records")
-    public Result<List<FlowRecord>> records(@RequestParam String flowCode,
-                                            @RequestParam Long bizId) {
+    public Result<List<FlowRecord>> records(@RequestParam("flowCode") String flowCode,
+                                            @RequestParam("bizId") Long bizId) {
         return Result.ok(flowService.records(flowCode, bizId));
     }
 
     @Operation(summary = "流程状态")
     @GetMapping("/state")
-    public Result<Map<String, Object>> state(@RequestParam String flowCode,
-                                             @RequestParam(required = false) Long bizId) {
+    public Result<Map<String, Object>> state(@RequestParam("flowCode") String flowCode,
+                                             @RequestParam(value = "bizId", required = false) Long bizId) {
         return Result.ok(flowService.state(flowCode, bizId));
     }
 

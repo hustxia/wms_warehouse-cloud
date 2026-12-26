@@ -17,4 +17,7 @@ public final class BizCode {
 
     /** 业务校验失败：状态不允许、数量不合法、库存不足、重复请求处理中 */
     public static final int BIZ_FAIL = 40000;
+
+    /** V1.1：通用 CRUD 携带了只能由业务端点写入的字段（数量/状态/承运信息） */
+    public static final int FIELD_READONLY = 40001;
 }

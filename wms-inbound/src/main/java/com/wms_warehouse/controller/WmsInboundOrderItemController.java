@@ -177,4 +177,21 @@ public Result<Void> delete(@PathVariable("id") Long id) {
         return value.isEmpty() ? null : value;
     }
     // ===== 以下为手写区：自定义接口写在这里，重新生成不会被覆盖 =====
+
+    /**
+     * V1.1 F-06：按入库单 ID 一次取回全部明细。
+     *
+     * <p>替代前端「分页拉 10 页 × 200 行再自己拼」的做法。明细行数没有上限，
+     * 分页拉取会静默截断（超过 2000 行时后面的明细根本不显示），在收货核对现场
+     * 是可以直接造成少收/错收的数据事故。
+     */
+    @Operation(summary = "按入库单 ID 查询全部明细")
+    @GetMapping("/by-order/{orderId}")
+    public Result<List<WmsInboundOrderItem>> byOrder(@PathVariable("orderId") Long orderId) {
+        LambdaQueryWrapper<WmsInboundOrderItem> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(WmsInboundOrderItem::getOrderId, orderId)
+               .orderByAsc(WmsInboundOrderItem::getLineNo)
+               .orderByAsc(WmsInboundOrderItem::getId);
+        return Result.ok(wmsInboundOrderItemService.list(wrapper));
+    }
 }

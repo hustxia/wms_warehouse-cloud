@@ -26,6 +26,15 @@ public interface WmsIdempotentService {
      */
     Map<String, Object> beginOrReplay(String requestId, String action, String orderNo);
 
+    /**
+     * 只读预检：已成功执行过的请求直接返回上次结果，未执行返回 {@code null}。
+     *
+     * <p>V2.0 F-01 为什么需要它：事务消息必须在**发半消息之前**就知道这是不是重复请求，
+     * 否则重复请求会带着新 eventId 再发一条消息，消费端按 eventId 幂等挡不住，库存会被加两遍。
+     * 这里只读不写，真正的占位仍由 {@link #beginOrReplay} 在本地事务里做。
+     */
+    Map<String, Object> findFinished(String requestId);
+
     /** 记录首次执行结果，供后续重复请求原样返回 */
     void finish(String requestId, Map<String, Object> result);
 }

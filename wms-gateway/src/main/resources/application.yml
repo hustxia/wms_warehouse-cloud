@@ -45,6 +45,11 @@ spring:
           uri: lb://wms-inventory
           predicates: [ "Path=/wms_inventory/**,/wms_inventory_lock/**,/wms_inventory_txn/**,/wms_allocation/**,/wms_stocktake_order/**,/wms_stocktake_item/**,/wms_transfer_order/**" ]
 
+# V2.0 F-08：网关统一鉴权向 wms-system 内部校验会话时，用同一把内部令牌做 HMAC 签名
+app:
+  internal:
+    token: ${APP_INTERNAL_TOKEN}
+
 logging:
   level:
     com.wms_warehouse: info

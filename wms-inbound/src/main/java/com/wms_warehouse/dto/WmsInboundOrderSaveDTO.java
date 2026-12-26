@@ -38,13 +38,15 @@ public class WmsInboundOrderSaveDTO implements Serializable {
     private Long supplierId;
     @Size(max = 64, message = "外部单号长度不能超过64")
     private String refNo;
-    @NotBlank(message = "状态不能为空") @Size(max = 32, message = "状态长度不能超过32")
+    // V1.1 F-03：状态由状态机/业务端点写入，通用 CRUD 不接受也不强制必填。
+    // 去掉 @NotBlank 是必要的——否则前端按只读规则剔除 status 后会被 @Valid 拦住。
+    @Size(max = 32, message = "状态长度不能超过32")
     private String status;
     private LocalDate expectedDate;
     private Long operatorId;
-    @NotNull(message = "创建时间不能为空")
+    // 审计时间由 DB 默认值 / AuditMetaObjectHandler 填充；MyBatis-Plus 默认 NOT_NULL
+    // 策略下 null 字段不会进 INSERT/UPDATE，不会把库里的值写成 null（坑库 34）。
     private LocalDateTime createdAt;
-    @NotNull(message = "更新时间不能为空")
     private LocalDateTime updatedAt;
     // <gen:end key="dto-fields">
     // ===== 以下为手写区：写在 gen:end 之后的内容，重新生成不会被覆盖 =====

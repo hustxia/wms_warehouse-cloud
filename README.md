@@ -25,6 +25,8 @@
 
 ## 业务闭环（V1.0，2026-11-07 从单体迁移）
 
+> 版本路线图：[`docs/WMS-版本路线图.md`](./docs/WMS-版本路线图.md)（V1.0 基线 → V1.1 可信闭环 → V1.2 作业补全 → V2.0 生产可用）。
+
 单据从「能录入」变成「有因果」：收货 → 上架 → 分配 → 拣货 → 发运，盘点的冻结 → 实盘 → 调整。
 代码按**归属**拆到各服务，库存的写入口只存在于 wms-inventory 一个进程内。
 
@@ -49,25 +51,31 @@
 | `GET /internal/master/location/{id}` `/sku/{id}` `/zone/{id}/locations` | wms-master | 入库、库存 |
 
 `/internal/**` 已加入 `AuthContextFilter` 白名单（服务间调用没有用户 token），
-入口再校验请求头 `X-Internal-Token`，值取配置 `app.internal.token`（默认 `wms-internal`）。
-网关路由表里没有 `/internal`，外部打不进来；生产环境应换成 mTLS 或签名。
+入口再校验请求头 `X-Internal-Token`，值取配置 `app.internal.token`。
+**V1.1 起该配置与 `DB_PASSWORD` 都不带默认值**——公开仓库里不再存明文口令/令牌，
+缺配置启动即失败；本地开发值由 `scripts/cloud-up.sh` 显式注入（`APP_INTERNAL_TOKEN` /
+`DB_PASSWORD`，可用环境变量覆盖）。网关路由表里没有 `/internal`，外部打不进来；
+生产环境应换成 mTLS 或签名。
 
 ### 一致性边界（必须知道的取舍）
 
 入库/出库的本地事务只覆盖自己的表，库存写入是一次**独立的远程提交**，没有 XA：
 
 - 远程失败 → 本地事务回滚，账面一致（常态）；
-- 远程成功但本地提交失败 → 会多出一笔库存。共库拆分的固有缺口，靠
-  「在库量 = 该库存记录所有流水 `qty_change` 之和」对账发现，用盘点/冲销修正；
+- 远程成功但本地提交失败 → 会多出一笔库存。共库拆分的固有缺口，V1.1 提供
+  `scripts/reconcile.mjs` 对账 **+ `/internal/inventory/reconcile-adjust` 冲销端点**修正；
+- 对账口径是**增量**的：比对 `qty_on_hand` 与「该库存最近一条流水的 `qty_after`」。
+  不是 `on_hand = Σ 全量流水`——seed 库存有期初量却无期初流水，按绝对值算会报假差异；
 - 生产环境应改为事务消息（RocketMQ）或本地消息表，本版保留这个缺口并显式记录。
 
 ## 启动（Windows Git Bash）
 
 ```bash
-# 0. 依赖：MySQL(3306) 已灌 V1.0 seed；Nacos 单机模式（脚本检测，没起会自动拉起）
-#    字典表必须初始化（幂等，中文种子要显式 utf8mb4，否则 ERROR 1366 且字典接口返回空数组
-#    → 每个带字典的页面弹「请求失败」）：
-mysql -uroot -proot --default-character-set=utf8mb4 --database=wms_warehouse < db/dict.sql
+# 0. 一键建库（空库可跑、重复跑不报错；显式 utf8mb4，中文种子不会 ERROR 1366）
+#    顺序：5 个 init_*.sql + dict.sql + 2 个 V1.0 增量脚本，末尾做表数量/生成列/字典体检
+bash scripts/db-init.sh
+#    DB_PASS=xxx DB_USER=xxx DB_NAME=xxx 可覆盖；--with-legacy-seed 才导入生成器随机数据
+#    Nacos 单机模式由 cloud-up.sh 检测，没起会自动拉起
 # 1. 打包。注意先停服务：正在运行的 java 进程会锁住 target/*.jar，
 #    Windows 下 spring-boot repackage 会因无法 rename 成 .original 直接失败
 bash scripts/cloud-down.sh --with-web
@@ -128,6 +136,35 @@ node scripts/e2e-cloud.mjs --keep   # 保留结果，便于人工查库
 5. 全局一致性：每条流水 `qty_after - qty_before = qty_change`、按业务键「账面变化 = 流水合计」、
    `qty_available` 生成列恒等式、三张单据终态。
 
+## V1.1 可信闭环（2026-11-08）
+
+本版不加业务功能，把 V1.0 的「能跑通」升级为「不可绕过、可证明、可重建」。完整需求/设计/验证证据见
+`docs/requirements/WMS-V1.1-可信闭环-需求.md`、`docs/design/WMS-V1.1-可信闭环-设计.md`。
+
+**前后端双层只读**：4 个业务页的 `status` / `qty*` / `version` / 承运信息等控件置 `disabled`，
+同步删掉对应的 `rules.required`，提交前用 `src/utils/readonly.js` 剔除受保护字段；
+后端在 `wms-common` 用全局 `RequestBodyAdvice` 对 4 类资源根路径的 POST/PUT
+「携带受保护字段即拒绝」（`code:40001`）。主数据与业务子路径放行。
+
+**脚本一览**
+
+| 脚本 | 用途 |
+|---|---|
+| `scripts/db-init.sh` | 一键建库（空库/重复跑均通过），含 `sys_role_menu.deleted` 兼容列与菜单去重 |
+| `scripts/e2e-cloud.mjs` | V1.0 全部断言 + 100/150 并发防超卖，共 **134/134**；`E2E_REPORT_FILE` 可导出 JSON 报告 |
+| `scripts/reconcile.mjs` | 增量对账；`--selftest` 自包含验证造差异→冲销→归零→清理，`--fix` 可批量修正 |
+| `scripts/ui-check-pages.mjs` | 实机打开 4 页，抓 console/网络错误并断言只读控件与按钮收敛 |
+| `scripts/verify.sh` | 一条命令串起编译→库体检→e2e→对账→前端 build→UI→报告；`--negative-test` 负向验证 |
+
+```bash
+bash scripts/verify.sh --skip-build --with-ui --negative-test   # 服务在跑时的完整门禁
+bash scripts/verify.sh                                          # 停服后可顺带验证编译
+```
+
+**凭据**：`application.yml` 的 `${DB_PASSWORD}` 与 Java 的 `${app.internal.token}` 无默认值，
+裸跑 `java -jar` 会明确报 `Could not resolve placeholder`；只有 `cloud-up.sh` 注入本地开发值。
+生产部署请用环境变量覆盖。
+
 ## 前端 V1.0 业务闭环（S7）
 
 前端在兄弟工程 `wms_warehouse-web`，代理已指向本网关 8100。4 个生成页只在页头与表格操作列
@@ -142,11 +179,53 @@ node scripts/e2e-cloud.mjs --keep   # 保留结果，便于人工查库
 | 库存 | 恒等式提示面板、查看流水、效期状态列、刷新 |
 
 `npm run build` 通过；无头浏览器实测 4 个页面均正常渲染（0 运行时错误），点击「收货」能打开
-收货登记弹窗。已知边界：生成器明细 `/page` 的 DTO 没有按单据 ID 过滤的字段，弹窗拉取全量
-明细后在前端按 `orderId` 筛选（最多 10 页 × 200 行），后续可补后端按单查询端点。
+收货登记弹窗。~~V1.0 已知边界：明细按 10 页 × 200 行拉取会静默截断~~ —— **V1.1 已修**：
+新增 `by-order/{orderId}` / `by-stocktake/{stocktakeId}` 三个端点，`wms_biz.js` 一次取全量，
+不再有行数上限。
+
+## V2.0 生产可用（2026-12-26）
+
+一条业务功能都不加，补齐架构债：事务消息、库存独立库、死信重放、链路/健康可观测、
+备份恢复演练、CI 门禁、迁移版本化、鉴权收紧。需求与边界见
+`docs/requirements/WMS-V2.0-生产可用-需求.md`，实施记录见 `docs/plans/WMS-V2.0-实现计划.md`。
+
+| 能力 | 位置 | 要点 |
+|---|---|---|
+| F-01 事务消息 | wms-common `common.mq.*`、wms-inbound/outbound 业务实现 | `TransactionMQProducer.sendMessageInTransaction` 三段式：半消息 → 本地事务（单据 + 台账同事务）→ COMMIT/ROLLBACK；库存侧 `InventoryEventApplier` 按 eventId 幂等落库，复用 `InventoryCoreService`/`InventoryAllocationService` |
+| F-02 库存独立库 | `wms_inventory` schema、`docs/sql/V2.0__wms_inventory_split.sql` | 库存域 7 表 + request_log 副本 + `wms_mq_consume_log`；wms-inventory 双数据源 `master`/`inv`（`@DS("inv")`）；主库旧库存表已下掉 |
+| F-03 重试/死信/重放 | `InventoryEventConsumer`、`InternalOpsController` | 消费失败 `RECONSUME_LATER` 重投，超 `max-retry` 落 `wms_mq_dead_letter`；`GET /internal/mq/messages`、`POST /internal/mq/replay/{eventId}`（幂等，已消费返回「无需重放」） |
+| F-04 可观测 | `GatewayTraceFilter` / `TraceIdFilter`、`/actuator/wms-health`、`/internal/monitor/metrics` | 网关生成/透传 `X-Trace-Id`，MDC 贯穿 Feign 与 MQ；健康聚合看库存库、MQ 消费端与积压/死信 |
+| F-05 备份恢复 | `scripts/db-backup.sh` `db-restore.sh` `backup-drill.sh` | 双库一份 dump + SHA256SUMS；演练（备份→破坏→对账报差异→恢复→0 差异）带夹具可重复跑 |
+| F-06 CI 门禁 | `ci/verify-pipeline.yml`、`scripts/verify.sh --ci` | 建库→编译→起服务→e2e→对账→前端构建→备份演练→负向验证；任一环失败非零退出 |
+| F-07 迁移版本化 | `scripts/db-migrate.sh`、`schema_version` | `V*.sql` 按文件名顺序执行并记版本，重跑 0 变更；`db-init.sh` 末尾自动执行 |
+| F-08 鉴权与角色 | `GatewayAuthFilter`、`InternalAuthFilter`、`InternalAuthSigner`、`PermissionChecker` | 网关统一校验 token 并透传 `X-User-Name`；服务间调用 HMAC-SHA256 签名（5 分钟窗口 + nonce 唯一键防重放）；映射缺失读写都拒绝（仅显式白名单放行） |
+
+**RocketMQ（V2.0 新增外部依赖）**：`cloud-up.sh` 自动拉起 NameServer(9876)/Broker(10911)
+（默认 `ROCKETMQ_HOME=/d/tool/rocketmq-5.3.1`、数据目录 `ROCKETMQ_DATA=/d/tool/rocketmq-data`），
+启动后预创建 `WMS_INVENTORY_EVENT` 主题；`MQ_ENABLED=false` 可在无 broker 环境整套回落 Feign；
+`cloud-down.sh --with-mq` 一并停止。broker 消息不是数据源——最终一致由台账 + 对账兜底。
+
+```bash
+bash scripts/verify.sh --ci --skip-build --with-ui   # 完整门禁（需服务与前端 dev 在跑）
+bash scripts/backup-drill.sh                         # 单独做一次备份→破坏→恢复演练
+```
+
+最近一次实测（2026-12-26）：e2e **259/259**（V1.0~V1.2 全部保留 + V2.0 新增 54 条）、
+`reconcile.mjs --selftest` 与全库对账 0 差异、`verify.sh --ci --skip-build --with-ui`
+12 个环节全绿（含 UI 7/7 页、备份演练、负向验证，269s）、`npm run build` 通过。
 
 ## 更新记录
 
+- 2026-12-26 V2.0 生产可用：
+  - 事务消息改造入库上架 / 出库拣货 / 波次拣货任务确认（`inventorySync` 增量字段），库存域独立库 `wms_inventory`；
+  - 迁移版本化（`V2.0__wms_inventory_split` + 数据搬迁 + 清旧表）、`schema_version`、双库备份与演练；
+  - 网关统一鉴权 + `X-Trace-Id` 透传，服务间 HMAC 签名 + nonce 防重放，权限映射缺失 GET 不再放行；
+  - `/actuator/wms-health`、`/internal/monitor/metrics`，`verify.sh --ci` 与 `ci/verify-pipeline.yml`；
+  - e2e 新增 V2.0 段 54 条断言（共 259/259），一套脚本覆盖 V1.0~V2.0。
+- 2026-11-08 V1.1 可信闭环（全栈流水线 S0~S9，用户确认「先不提交」）：
+  - 前后端双层字段只读 + 库存/盘点页操作收敛 + 明细按单查询端点
+  - 并发验收（100/150 并发，e2e 134/134）、增量对账与幂等冲销、一键建库、安全默认值、门禁化
+  - 实机证据：`docs/evidence/v1.1/` 4 张截图；`verify.sh --with-ui --negative-test` 9 环节全绿
 - 2026-11-07 V1.0 端到端验证 + 前端接入：
   - 新增 `scripts/cloud-up.sh` / `cloud-down.sh` / `e2e-cloud.mjs`，e2e 连跑两次 118/118 通过，
     覆盖三条闭环、FEFO、幂等回放、流水恒等式与网关/内部接口边界；

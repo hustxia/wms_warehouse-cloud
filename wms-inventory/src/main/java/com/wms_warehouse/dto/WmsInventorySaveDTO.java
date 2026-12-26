@@ -40,16 +40,15 @@ public class WmsInventorySaveDTO implements Serializable {
     private String batchNo;
     private LocalDate productionDate;
     private LocalDate expiryDate;
-    @NotNull(message = "在库数量不能为空")
+    // V1.1 F-03：数量/版本由 InventoryCoreService 唯一入口写入，qty_available 是生成列。
+    // 全部去掉 @NotNull：通用 CRUD 剔除这些字段后要靠 DB 默认值（qty_* DEFAULT 0、
+    // version DEFAULT 0、updated_at ON UPDATE CURRENT_TIMESTAMP）落地。
+    // 若保留 @NotNull，前端一剔除字段就会被 @Valid 拦死，只读规则反而让页面不可用。
     private BigDecimal qtyOnHand;
-    @NotNull(message = "已分配数量不能为空")
     private BigDecimal qtyAllocated;
-    @NotNull(message = "锁定数量不能为空")
     private BigDecimal qtyLocked;
     private BigDecimal qtyAvailable;
-    @NotNull(message = "乐观锁版本号不能为空")
     private Integer version;
-    @NotNull(message = "更新时间不能为空")
     private LocalDateTime updatedAt;
     // <gen:end key="dto-fields">
     // ===== 以下为手写区：写在 gen:end 之后的内容，重新生成不会被覆盖 =====

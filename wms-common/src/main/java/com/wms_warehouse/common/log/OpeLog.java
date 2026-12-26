@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
-import java.time.LocalDateTime;
 
 /**
  * 操作日志。只记写操作，查询不入库。
@@ -53,6 +52,4 @@ public class OpeLog extends BaseEntity {
     private String city;
 
     private Long costMs;
-
-    private LocalDateTime operTime;
 }

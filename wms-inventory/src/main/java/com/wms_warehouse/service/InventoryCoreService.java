@@ -2,6 +2,7 @@ package com.wms_warehouse.service;
 
 import com.wms_warehouse.common.api.InventoryKey;
 import com.wms_warehouse.entity.WmsInventory;
+import com.wms_warehouse.entity.WmsInventoryTxn;
 
 import java.math.BigDecimal;
 
@@ -61,4 +62,21 @@ public interface InventoryCoreService {
 
     /** 解冻。 */
     void unlock(Long inventoryId, BigDecimal qty, String lockType, String refNo);
+
+    /**
+     * V1.1 F-08 对账冲销：把账面在库量校正到 {@code targetOnHand}，并写一条 ADJUST 流水。
+     *
+     * <p><b>为什么不能拿「on_hand = Σ 全量流水」当对账口径</b>：seed 库存自带期初量，
+     * 却没有对应的期初流水，干净库上就会报假差异。真正的恒等式是增量的：
+     * 最近一条流水的 {@code qty_after} 必须等于当前 {@code qty_on_hand}。
+     * 一旦有人绕过本服务直接改库（或跨服务远程提交成功、本地事务失败），
+     * 这个等式就断，对账脚本据此报差异。
+     *
+     * <p>本方法写一条 {@code qty_change = target - before}、{@code qty_before/after = before/target}
+     * 的流水，既满足「每条流水前后台量差 = qty_change」，也让最新流水重新与账面吻合。
+     *
+     * @return 本次写入的 ADJUST 流水（含 id，供冲销端点返回给运维）
+     */
+    WmsInventoryTxn reconcileAdjust(Long inventoryId, BigDecimal targetOnHand,
+                                    String refNo, String remark);
 }

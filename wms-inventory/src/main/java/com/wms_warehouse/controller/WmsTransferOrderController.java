@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.wms_warehouse.dto.WmsTransferOrderPageDTO;
 import com.wms_warehouse.dto.WmsTransferOrderSaveDTO;
+import com.wms_warehouse.dto.biz.TransferExecuteRequest;
+import com.wms_warehouse.service.WmsTransferBizService;
 import com.wms_warehouse.service.WmsTransferOrderService;
 import com.wms_warehouse.entity.WmsTransferOrder;
 import com.wms_warehouse.vo.WmsTransferOrderVO;
@@ -181,4 +183,30 @@ public Result<Void> delete(@PathVariable("id") Long id) {
         return value.isEmpty() ? null : value;
     }
     // ===== 以下为手写区：自定义接口写在这里，重新生成不会被覆盖 =====
+
+    @Autowired
+    private WmsTransferBizService wmsTransferBizService;
+
+    @Operation(summary = "执行同仓移库（一出一入两条 TRANSFER 流水，幂等）")
+    @Log(title = "移库单", type = "UPDATE")
+    @PostMapping("/{id}/execute")
+    public Result<java.util.Map<String, Object>> execute(@PathVariable("id") Long id,
+                                                          @Valid @RequestBody TransferExecuteRequest request) {
+        return Result.ok(wmsTransferBizService.execute(id, request.getRequestId()));
+    }
+
+    @Operation(summary = "移库单打印数据（头 + 明细）")
+    @GetMapping("/{id}/print")
+    public Result<java.util.Map<String, Object>> print(@PathVariable("id") Long id) {
+        WmsTransferOrder order = wmsTransferOrderService.getById(id);
+        if (order == null) {
+            throw new com.wms_warehouse.common.exception.BusinessException(
+                    com.wms_warehouse.common.result.BizCode.NOT_FOUND, "移库单不存在：" + id);
+        }
+        java.util.Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("docType", "TRANSFER");
+        result.put("header", order);
+        result.put("items", java.util.List.of(order));
+        return Result.ok(result);
+    }
 }

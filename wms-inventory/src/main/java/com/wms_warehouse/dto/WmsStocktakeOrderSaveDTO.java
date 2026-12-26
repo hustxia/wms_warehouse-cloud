@@ -33,10 +33,11 @@ public class WmsStocktakeOrderSaveDTO implements Serializable {
     private Long zoneId;
     @Size(max = 32, message = "类型长度不能超过32")
     private String stocktakeType;
-    @NotBlank(message = "状态不能为空") @Size(max = 32, message = "状态长度不能超过32")
+    // V1.1 F-03：状态与确认时间由盘点业务端点写入，通用 CRUD 不接受也不强制必填。
+    @Size(max = 32, message = "状态长度不能超过32")
     private String status;
     private Long createdBy;
-    @NotNull(message = "创建时间不能为空")
+    // 审计时间由 DB 默认值填充（NOT_NULL 策略下 null 不进 SQL）
     private LocalDateTime createdAt;
     private LocalDateTime confirmedAt;
     // <gen:end key="dto-fields">
