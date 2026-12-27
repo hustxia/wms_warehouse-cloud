@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>WMS V3.2 效果图 · 预警中心与站内通知</title>
+<style>
+:root{--app-primary:#e1251b;--app-primary-soft:rgba(225,37,27,.09);--bg:#f5f7fb;--line:#edf0f6;--text:#1f2937;--sub:#8a94a6;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;}
+body{background:var(--bg);color:var(--text);font-size:13px;}
+.layout{display:flex;min-height:100vh;}
+.sider{width:232px;background:#fff;border-right:1px solid var(--line);padding:0 10px;flex:0 0 232px;}
+.brand{display:flex;align-items:center;gap:10px;height:60px;border-bottom:1px solid #f0f3f9;}
+.brand-mark{width:34px;height:34px;line-height:34px;text-align:center;border-radius:10px;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--app-primary),#ff6a3d);}
+.brand-name{font-size:14px;font-weight:700;}.brand-sub{font-size:10px;color:#a5aec4;letter-spacing:2px;}
+.menu-group{margin:14px 8px 6px;font-size:12px;color:var(--sub);}
+.menu-item{padding:9px 12px;border-radius:8px;color:#4b5563;margin-bottom:2px;}
+.menu-item.active{background:var(--app-primary-soft);color:var(--app-primary);font-weight:600;}
+.main{flex:1;padding:16px 20px;min-width:0;}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
+.crumb{font-size:16px;font-weight:700;}.crumb span{font-size:12px;color:var(--sub);font-weight:400;margin-left:10px;}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px;}
+.card h3{font-size:14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;}
+.card h3 small{color:var(--sub);font-weight:400;}
+.btn{border:none;border-radius:8px;padding:8px 14px;background:var(--app-primary);color:#fff;cursor:pointer;}
+.btn.ghost{background:#fff;color:#4b5563;border:1px solid #e2e7f0;}
+.btn.soft{background:var(--app-primary-soft);color:var(--app-primary);}
+table{width:100%;border-collapse:collapse;}
+th{background:#fafbfe;color:var(--sub);font-weight:500;text-align:left;padding:10px;border-bottom:1px solid var(--line);white-space:nowrap;}
+td{padding:11px 10px;border-bottom:1px solid #f4f6fb;}
+.tag{display:inline-block;padding:2px 9px;border-radius:6px;font-size:12px;}
+.t-blue{background:#eef4ff;color:#3b6fd4;}.t-green{background:#e9f9ef;color:#1a9e54;}.t-red{background:var(--app-primary-soft);color:var(--app-primary);}
+.t-orange{background:#fff4e6;color:#d97b12;}.t-gray{background:#f1f3f8;color:#8a94a6;}
+.link{color:var(--app-primary);margin-right:12px;cursor:pointer;white-space:nowrap;}
+.cols{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start;}
+.switch{display:inline-block;width:34px;height:18px;border-radius:10px;background:#1a9e54;position:relative;vertical-align:middle;}
+.switch:after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;background:#fff;border-radius:50%;}
+.switch.off{background:#d3d9e4;}.switch.off:after{left:2px;right:auto;}
+.notice{background:var(--app-primary-soft);border-radius:8px;padding:10px 12px;color:var(--app-primary);margin-bottom:12px;}
+.msg{display:flex;gap:10px;padding:12px 4px;border-bottom:1px solid #f4f6fb;}
+.msg .dot{width:8px;height:8px;border-radius:50%;background:var(--app-primary);margin-top:6px;flex:0 0 8px;}
+.msg.read .dot{background:#e2e7f0;}
+.msg b{font-size:13px;}.msg p{color:var(--sub);margin-top:4px;font-size:12px;}
+.msg time{margin-left:auto;color:var(--sub);font-size:12px;white-space:nowrap;}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">织</div><div><div class="brand-name">织仓 WMS</div><div class="brand-sub">WAREHOUSE</div></div></div>
+    <div class="menu-group">入库管理</div>
+    <div class="menu-item">入库单</div><div class="menu-item">预约收货</div><div class="menu-item">月台管理</div>
+    <div class="menu-group">出库管理</div>
+    <div class="menu-item">出库单</div><div class="menu-item">订单池</div><div class="menu-item">打包称重</div><div class="menu-item">集货装车</div>
+    <div class="menu-group">运营闭环（V3.2）</div>
+    <div class="menu-item">异常单与审批</div><div class="menu-item">库存调整单</div><div class="menu-item active">预警中心</div><div class="menu-item">盘点计划</div><div class="menu-item">运营看板</div>
+  </aside>
+  <main class="main">
+    <div class="topbar"><div class="crumb">预警中心<span>缺货 / 超储 / 任务超时 / 临期，规则可配、事件去重、站内信送达</span></div>
+      <div><button class="btn">立即扫描</button> <button class="btn soft">＋ 新增规则</button></div></div>
+
+    <div class="card">
+      <h3>预警规则<small>定时扫描默认关闭（app.alert.scan-enabled=false），手动扫描供值班与验收使用</small></h3>
+      <table>
+        <thead><tr><th>规则编码</th><th>名称</th><th>类型</th><th>作用范围</th><th>阈值</th><th>接收人</th><th>启用</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>AL-OUT-001</td><td>SKU1001 缺货预警</td><td><span class="tag t-red">缺货</span></td><td>仓库1001 / SKU1001</td><td>可用量 &lt; 10</td><td>admin, manager1</td><td><span class="switch"></span></td><td><span class="link">编辑</span><span class="link">扫描</span></td></tr>
+          <tr><td>AL-OVER-001</td><td>仓库超储预警</td><td><span class="tag t-orange">超储</span></td><td>仓库1001 / 全部SKU</td><td>在库 &gt; 1000</td><td>admin</td><td><span class="switch"></span></td><td><span class="link">编辑</span><span class="link">扫描</span></td></tr>
+          <tr><td>AL-TIMEOUT-001</td><td>任务超时预警</td><td><span class="tag t-blue">超时</span></td><td>仓库1001 / 任务池</td><td>超 60 分钟</td><td>admin</td><td><span class="switch"></span></td><td><span class="link">编辑</span><span class="link">扫描</span></td></tr>
+          <tr><td>AL-EXPIRY-001</td><td>临期预警(30天)</td><td><span class="tag t-green">临期</span></td><td>仓库1001 / 全部批次</td><td>剩余 &lt; 30 天</td><td>admin</td><td><span class="switch off"></span></td><td><span class="link">编辑</span><span class="link">扫描</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="cols">
+      <div class="card">
+        <h3>预警事件<small>同规则同业务键未恢复期间只一条事件，不重复通知</small></h3>
+        <div class="notice">扫描结果：OUT_OF_STOCK 命中 1（新增 0，已有事件仅刷新 last_seen_at）；TASK_TIMEOUT 命中 2（新增 2，发通知 2）。</div>
+        <table>
+          <thead><tr><th>事件编号</th><th>类型</th><th>标题</th><th>级别</th><th>通知次数</th><th>最近命中</th><th>状态</th><th>操作</th></tr></thead>
+          <tbody>
+            <tr><td>AE-E2E-0002</td><td><span class="tag t-blue">超时</span></td><td>拣货任务 POOL-PK-1002 超时</td><td><span class="tag t-orange">WARN</span></td><td>1</td><td>12-26 11:00</td><td><span class="tag t-red">未处理</span></td><td><span class="link">确认</span><span class="link">恢复</span></td></tr>
+            <tr><td>AE-E2E-0003</td><td><span class="tag t-blue">超时</span></td><td>上架任务 POOL-PW-1001 超时</td><td><span class="tag t-orange">WARN</span></td><td>1</td><td>12-26 11:00</td><td><span class="tag t-red">未处理</span></td><td><span class="link">确认</span></td></tr>
+            <tr><td>AE-DEMO-0001</td><td><span class="tag t-red">缺货</span></td><td>SKU1001 可用量不足</td><td><span class="tag t-orange">WARN</span></td><td>1</td><td>12-26 11:00</td><td><span class="tag t-blue">已确认</span></td><td><span class="link">恢复</span></td></tr>
+            <tr><td>AE-E2E-0004</td><td><span class="tag t-green">临期</span></td><td>批次 EXP-E2E 剩余 3 天</td><td><span class="tag t-red">CRITICAL</span></td><td>2</td><td>12-26 11:00</td><td><span class="tag t-gray">已恢复</span></td><td><span class="link">详情</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>站内通知 · admin<small>未读 2 条　<span class="link">全部已读</span></small></h3>
+        <div class="msg"><span class="dot"></span><div><b>拣货任务 POOL-PK-1002 超时</b><p>任务超过 60 分钟未完成，请调度处理（任务看板可重分配或回收）</p></div><time>11:00</time></div>
+        <div class="msg"><span class="dot"></span><div><b>SKU1001 可用量不足</b><p>可用量 6 低于阈值 10，请及时补货</p></div><time>10:30</time></div>
+        <div class="msg read"><span class="dot"></span><div><b>盘点差异已关闭</b><p>EX-DEMO-0002 盘点盘亏已核销关闭</p></div><time>12-21</time></div>
+        <div class="msg read"><span class="dot"></span><div><b>异常单待审批</b><p>EX-E2E-0001 收货短少 4 件已提交，请仓储主管审批</p></div><time>12-26</time></div>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

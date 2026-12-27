@@ -65,6 +65,16 @@ const PAGES = [
   { name: '拣货任务表', path: '/wms_warehouse/outbound/wms_pick_task/list', minDisabled: 0,
     dir: 'v1.2', expectButtons: ['打印'],
     dialogs: [{ click: '打印', title: '拣货任务单', minRows: 1 }] },
+  // ---- V3.1 新增：PDA 移动端 390px 视口 ----
+  { name: 'PDA扫码作业', path: '/pda', width: 390, height: 844, dir: 'v3.1',
+    expectText: ['织仓 PDA', '待抢任务'], expectButtons: ['同步待作业'] },
+  // ---- V3.2 新增：运营看板 + 报表统一导出 ----
+  { name: '运营看板', path: '/v32/dashboard', dir: 'v3.2',
+    expectText: ['运营看板', '库存看板', '作业进度看板', '异常预警看板'],
+    expectButtons: ['刷新'] },
+  { name: '运营报表', path: '/v32/reports', dir: 'v3.2',
+    expectText: ['运营报表与统一导出', '库位利用率', '缺货报表'],
+    expectButtons: ['导出 CSV', '查询'] },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -216,6 +226,8 @@ async function main() {
       console: consoleErrors.length, page: pageErrors.length,
       net: failedRequests.length, http: httpErrors.length,
     };
+    await send('Emulation.setDeviceMetricsOverride',
+      { width: page.width || 1440, height: page.height || 1000, deviceScaleFactor: 1, mobile: !!page.width });
     const url = opts.app.replace(/\/+$/, '') + '/#' + page.path;
     await send('Page.navigate', { url });
     await sleep(opts.wait);
@@ -241,7 +253,8 @@ async function main() {
           hasDeleteButton: buttons.some(t => t === '删除'),
           buttons,
           rowCount: document.querySelectorAll('.el-table__row').length,
-          alert: text.includes('由业务端点写入')
+          alert: text.includes('由业务端点写入'),
+          hasExpectedText: ${JSON.stringify(page.expectText || [])}.every(t => text.includes(t))
         });
       })()`, returnByValue: true,
     });
@@ -262,6 +275,7 @@ async function main() {
     }
     if (page.forbidText) checks.push([!p.hasForbiddenText, `不存在「${page.forbidText}」入口`]);
     if (page.forbidDelete) checks.push([!p.hasDeleteButton, '库存页无「删除」按钮']);
+    if (page.expectText) checks.push([p.hasExpectedText, `包含关键文案 ${page.expectText.join(' / ')}`]);
 
     // 只读弹窗：打印 / 效期预警 / 经营报表
     for (const dlg of (page.dialogs || [])) {

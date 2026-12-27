@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>WMS V3.2 效果图 · 运营看板 / 订单池 / 任务调度 / 盘点计划</title>
+<style>
+:root{--app-primary:#e1251b;--app-primary-soft:rgba(225,37,27,.09);--bg:#f5f7fb;--line:#edf0f6;--text:#1f2937;--sub:#8a94a6;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;}
+body{background:var(--bg);color:var(--text);font-size:13px;}
+.layout{display:flex;min-height:100vh;}
+.sider{width:232px;background:#fff;border-right:1px solid var(--line);padding:0 10px;flex:0 0 232px;}
+.brand{display:flex;align-items:center;gap:10px;height:60px;border-bottom:1px solid #f0f3f9;}
+.brand-mark{width:34px;height:34px;line-height:34px;text-align:center;border-radius:10px;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--app-primary),#ff6a3d);}
+.brand-name{font-size:14px;font-weight:700;}.brand-sub{font-size:10px;color:#a5aec4;letter-spacing:2px;}
+.menu-group{margin:14px 8px 6px;font-size:12px;color:var(--sub);}
+.menu-item{padding:9px 12px;border-radius:8px;color:#4b5563;margin-bottom:2px;}
+.menu-item.active{background:var(--app-primary-soft);color:var(--app-primary);font-weight:600;}
+.main{flex:1;padding:16px 20px;min-width:0;}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
+.crumb{font-size:16px;font-weight:700;}.crumb span{font-size:12px;color:var(--sub);font-weight:400;margin-left:10px;}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px;}
+.card h3{font-size:14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;}
+.card h3 small{color:var(--sub);font-weight:400;}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px;}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;}
+.kpi .k-label{color:var(--sub);font-size:12px;}
+.kpi .k-num{font-size:28px;font-weight:700;margin:8px 0 4px;}
+.kpi .k-sub{font-size:12px;color:var(--sub);}
+.kpi.hot .k-num{color:var(--app-primary);}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;}
+.btn{border:none;border-radius:8px;padding:8px 14px;background:var(--app-primary);color:#fff;cursor:pointer;}
+.btn.ghost{background:#fff;color:#4b5563;border:1px solid #e2e7f0;}
+.btn.soft{background:var(--app-primary-soft);color:var(--app-primary);}
+table{width:100%;border-collapse:collapse;}
+th{background:#fafbfe;color:var(--sub);font-weight:500;text-align:left;padding:10px;border-bottom:1px solid var(--line);white-space:nowrap;}
+td{padding:11px 10px;border-bottom:1px solid #f4f6fb;}
+.tag{display:inline-block;padding:2px 9px;border-radius:6px;font-size:12px;}
+.t-blue{background:#eef4ff;color:#3b6fd4;}.t-green{background:#e9f9ef;color:#1a9e54;}.t-red{background:var(--app-primary-soft);color:var(--app-primary);}
+.t-orange{background:#fff4e6;color:#d97b12;}.t-gray{background:#f1f3f8;color:#8a94a6;}
+.link{color:var(--app-primary);margin-right:12px;cursor:pointer;white-space:nowrap;}
+.bar-row{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.bar-row b{width:56px;font-weight:400;color:var(--sub);flex:0 0 56px;}
+.bar{flex:1;height:10px;background:#f1f3f8;border-radius:6px;overflow:hidden;}
+.bar i{display:block;height:100%;background:var(--app-primary);border-radius:6px;}
+.bar i.g{background:#1a9e54;}.bar i.b{background:#3b6fd4;}.bar i.o{background:#d97b12;}
+.bar-row span{width:64px;text-align:right;color:var(--sub);}
+.hours{display:flex;align-items:flex-end;gap:8px;height:110px;padding-top:8px;}
+.hours div{flex:1;text-align:center;color:var(--sub);font-size:11px;}
+.hours i{display:block;background:var(--app-primary-soft);border-top:2px solid var(--app-primary);border-radius:4px 4px 0 0;margin-bottom:6px;}
+.hours i.b{background:#eef4ff;border-top-color:#3b6fd4;}
+.tabs{display:flex;gap:8px;margin-bottom:12px;}
+.tabs span{padding:6px 14px;border-radius:8px;background:#f1f3f8;color:var(--sub);}
+.tabs span.on{background:var(--app-primary);color:#fff;}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">织</div><div><div class="brand-name">织仓 WMS</div><div class="brand-sub">WAREHOUSE</div></div></div>
+    <div class="menu-group">入库管理</div>
+    <div class="menu-item">入库单</div><div class="menu-item">预约收货</div><div class="menu-item">月台管理</div>
+    <div class="menu-group">出库管理</div>
+    <div class="menu-item">出库单</div><div class="menu-item">订单池</div><div class="menu-item">打包称重</div><div class="menu-item">集货装车</div>
+    <div class="menu-group">运营闭环（V3.2）</div>
+    <div class="menu-item">异常单与审批</div><div class="menu-item">库存调整单</div><div class="menu-item">预警中心</div><div class="menu-item">盘点计划</div><div class="menu-item active">运营看板</div>
+  </aside>
+  <main class="main">
+    <div class="topbar"><div class="crumb">运营看板<span>只读聚合，60s 轮询；数量口径一律取库存与流水，不从单据反推</span></div>
+      <div><button class="btn ghost">刷新</button> <button class="btn ghost">导出 CSV</button></div></div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="k-label">在库总量 / 可用</div><div class="k-num">1,284</div><div class="k-sub">可用 1,102 · 冻结 46 · 已分配 136</div></div>
+      <div class="kpi"><div class="k-label">今日入库 / 出库（件）</div><div class="k-num">320 / 265</div><div class="k-sub">取 wms_inventory_txn 当日流水</div></div>
+      <div class="kpi"><div class="k-label">任务完成率（任务池）</div><div class="k-num">78%</div><div class="k-sub">DONE 18 / 共 23 · 超时 2</div></div>
+      <div class="kpi hot"><div class="k-label">未关闭异常 / 未读预警</div><div class="k-num">3 / 4</div><div class="k-sub">收货差异 1 · 拣货 1 · 上架 1</div></div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>库存看板<small>临期分布与库存结构</small></h3>
+        <div class="bar-row"><b>正常</b><div class="bar"><i class="g" style="width:78%"></i></div><span>1,002</span></div>
+        <div class="bar-row"><b>临期30天</b><div class="bar"><i class="o" style="width:14%"></i></div><span>180</span></div>
+        <div class="bar-row"><b>已过期</b><div class="bar"><i style="width:4%"></i></div><span>56</span></div>
+        <div class="bar-row"><b>冻结</b><div class="bar"><i class="b" style="width:4%"></i></div><span>46</span></div>
+      </div>
+      <div class="card">
+        <h3>入库 / 出库实时看板<small>按小时吞吐（红=入 蓝=出）</small></h3>
+        <div class="hours">
+          <div><i style="height:30px"></i><i class="b" style="height:20px"></i>08时</div>
+          <div><i style="height:55px"></i><i class="b" style="height:34px"></i>09时</div>
+          <div><i style="height:72px"></i><i class="b" style="height:48px"></i>10时</div>
+          <div><i style="height:40px"></i><i class="b" style="height:60px"></i>11时</div>
+          <div><i style="height:22px"></i><i class="b" style="height:26px"></i>12时</div>
+          <div><i style="height:64px"></i><i class="b" style="height:52px"></i>13时</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>订单池<small>按优先级降序；不改既有波次合并条件</small></h3>
+        <div class="tabs"><span class="on">待分配 6</span><span>已分配 4</span><span>缺货池 2</span></div>
+        <table>
+          <thead><tr><th>出库单号</th><th>客户</th><th>优先级</th><th>创建时间</th><th>操作</th></tr></thead>
+          <tbody>
+            <tr><td>OB20261226002</td><td>上海浦东门店</td><td><span class="tag t-red">90 加急</span></td><td>12-26 09:12</td><td><span class="link">调整优先级</span></td></tr>
+            <tr><td>OB20261226004</td><td>杭州西湖门店</td><td><span class="tag t-orange">50 普通</span></td><td>12-26 10:03</td><td><span class="link">调整优先级</span></td></tr>
+            <tr><td>OB20261226005</td><td>苏州工业园</td><td><span class="tag t-gray">0 低</span></td><td>12-26 10:40</td><td><span class="link">调整优先级</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>任务看板与调度<small>重分配 / 超时回收（条件 UPDATE）</small></h3>
+        <div class="bar-row"><b>待领取</b><div class="bar"><i class="o" style="width:22%"></i></div><span>5</span></div>
+        <div class="bar-row"><b>已指派</b><div class="bar"><i class="b" style="width:30%"></i></div><span>7</span></div>
+        <div class="bar-row"><b>已完成</b><div class="bar"><i class="g" style="width:48%"></i></div><span>11</span></div>
+        <table>
+          <thead><tr><th>人员</th><th>任务数</th><th>完成</th><th>差错</th><th>操作</th></tr></thead>
+          <tbody>
+            <tr><td>operator1</td><td>12</td><td>9</td><td>1</td><td><span class="link">重分配</span></td></tr>
+            <tr><td>manager1</td><td>6</td><td>6</td><td>0</td><td><span class="link">重分配</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>盘点计划<small>周期生成盘点单；盲盘 PDA 不返回账面数量；动态盘点只冻结涉及库位/批次</small></h3>
+      <table>
+        <thead><tr><th>计划编号</th><th>名称</th><th>周期</th><th>盲盘</th><th>动态</th><th>负责人</th><th>下次执行</th><th>最近盘点单</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>PL-DEMO-0001</td><td>A 区每周盲盘</td><td>每周一</td><td><span class="tag t-red">盲盘</span></td><td>—</td><td>manager1</td><td>2026-12-28</td><td>ST-E2E-0001</td><td><span class="link">生成盘点单</span><span class="link">编辑</span></td></tr>
+          <tr><td>PL-DEMO-0002</td><td>全仓月度动态盘点</td><td>每月1日</td><td>—</td><td><span class="tag t-blue">动态</span></td><td>manager1</td><td>2027-01-01</td><td>—</td><td><span class="link">生成盘点单</span><span class="link">编辑</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+</body>
+</html>

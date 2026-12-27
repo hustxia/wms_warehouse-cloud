@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>WMS V3.2 效果图 · 异常单与审批 / 库存调整单</title>
+<style>
+:root{--app-primary:#e1251b;--app-primary-soft:rgba(225,37,27,.09);--bg:#f5f7fb;--line:#edf0f6;--text:#1f2937;--sub:#8a94a6;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;}
+body{background:var(--bg);color:var(--text);font-size:13px;}
+.layout{display:flex;min-height:100vh;}
+.sider{width:232px;background:#fff;border-right:1px solid var(--line);padding:0 10px;flex:0 0 232px;}
+.brand{display:flex;align-items:center;gap:10px;height:60px;border-bottom:1px solid #f0f3f9;}
+.brand-mark{width:34px;height:34px;line-height:34px;text-align:center;border-radius:10px;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--app-primary),#ff6a3d);}
+.brand-name{font-size:14px;font-weight:700;}
+.brand-sub{font-size:10px;color:#a5aec4;letter-spacing:2px;}
+.menu-group{margin:14px 8px 6px;font-size:12px;color:var(--sub);}
+.menu-item{padding:9px 12px;border-radius:8px;color:#4b5563;margin-bottom:2px;}
+.menu-item.active{background:var(--app-primary-soft);color:var(--app-primary);font-weight:600;}
+.main{flex:1;padding:16px 20px;min-width:0;}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
+.crumb{font-size:16px;font-weight:700;}
+.crumb span{font-size:12px;color:var(--sub);font-weight:400;margin-left:10px;}
+.bell{position:relative;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 12px;}
+.bell i{position:absolute;top:-6px;right:-6px;background:var(--app-primary);color:#fff;font-style:normal;font-size:11px;border-radius:10px;padding:1px 6px;}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px;}
+.card h3{font-size:14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;}
+.card h3 small{color:var(--sub);font-weight:400;}
+.filter{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
+.input,.select{border:1px solid #e2e7f0;border-radius:8px;padding:7px 10px;color:var(--sub);background:#fff;min-width:150px;}
+.btn{border:none;border-radius:8px;padding:8px 14px;background:var(--app-primary);color:#fff;cursor:pointer;}
+.btn.ghost{background:#fff;color:#4b5563;border:1px solid #e2e7f0;}
+.btn.soft{background:var(--app-primary-soft);color:var(--app-primary);}
+table{width:100%;border-collapse:collapse;}
+th{background:#fafbfe;color:var(--sub);font-weight:500;text-align:left;padding:10px;border-bottom:1px solid var(--line);white-space:nowrap;}
+td{padding:11px 10px;border-bottom:1px solid #f4f6fb;}
+.tag{display:inline-block;padding:2px 9px;border-radius:6px;font-size:12px;}
+.t-blue{background:#eef4ff;color:#3b6fd4;}.t-green{background:#e9f9ef;color:#1a9e54;}.t-red{background:var(--app-primary-soft);color:var(--app-primary);}
+.t-orange{background:#fff4e6;color:#d97b12;}.t-gray{background:#f1f3f8;color:#8a94a6;}.t-purple{background:#f3efff;color:#7a5af5;}
+.link{color:var(--app-primary);margin-right:12px;cursor:pointer;white-space:nowrap;}
+.cols{display:grid;grid-template-columns:1.6fr 1fr;gap:16px;align-items:start;}
+.timeline{list-style:none;}
+.timeline li{position:relative;padding:0 0 14px 18px;border-left:2px solid #f0f3f9;}
+.timeline li:before{content:"";position:absolute;left:-5px;top:3px;width:8px;height:8px;border-radius:50%;background:var(--app-primary);}
+.timeline .t-meta{color:var(--sub);font-size:12px;margin-top:3px;}
+.kv{display:flex;gap:8px;margin-bottom:8px;}.kv b{width:76px;color:var(--sub);font-weight:400;flex:0 0 76px;}
+.notice{background:var(--app-primary-soft);border-radius:8px;padding:10px 12px;color:var(--app-primary);margin-bottom:12px;}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">织</div><div><div class="brand-name">织仓 WMS</div><div class="brand-sub">WAREHOUSE</div></div></div>
+    <div class="menu-group">入库管理</div>
+    <div class="menu-item">入库单</div><div class="menu-item">预约收货</div><div class="menu-item">月台管理</div>
+    <div class="menu-group">出库管理</div>
+    <div class="menu-item">出库单</div><div class="menu-item">订单池</div><div class="menu-item">打包称重</div><div class="menu-item">集货装车</div>
+    <div class="menu-group">运营闭环（V3.2）</div>
+    <div class="menu-item active">异常单与审批</div><div class="menu-item">库存调整单</div><div class="menu-item">预警中心</div><div class="menu-item">盘点计划</div><div class="menu-item">运营看板</div>
+  </aside>
+  <main class="main">
+    <div class="topbar">
+      <div class="crumb">异常单与审批<span>登记 → 定责 → 审批 → 关闭，全程留痕（sys_flow_def 流程 wms_exception）</span></div>
+      <div class="bell">🔔 站内通知<i>3</i></div>
+    </div>
+
+    <div class="card">
+      <div class="filter">
+        <div class="select">异常类型：全部 ▾</div>
+        <div class="select">状态：全部 ▾</div>
+        <div class="select">审批状态：全部 ▾</div>
+        <div class="input">异常单号 / 关联单号 / 标题</div>
+        <button class="btn">查询</button><button class="btn ghost">重置</button>
+        <span style="flex:1"></span><button class="btn soft">＋ 登记异常</button><button class="btn ghost">导出 CSV</button>
+      </div>
+      <table>
+        <thead><tr><th>异常单号</th><th>类型</th><th>关联单据</th><th>标题</th><th>责任人</th><th>业务状态</th><th>审批状态</th><th>优先级</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>EX-E2E-0001</td><td><span class="tag t-blue">收货差异</span></td><td>IB20261226001</td><td>收货短少 4 件</td><td>manager1</td><td><span class="tag t-purple">审批中</span></td><td><span class="tag t-orange">待审(1)</span></td><td>高</td><td><span class="link">详情</span><span class="link">审批</span></td></tr>
+          <tr><td>EX-DEMO-0001</td><td><span class="tag t-blue">收货差异</span></td><td>IB-DEMO-0001</td><td>收货数量短少</td><td>—</td><td><span class="tag t-red">待处理</span></td><td><span class="tag t-gray">草稿(0)</span></td><td>高</td><td><span class="link">定责</span><span class="link">提交审批</span></td></tr>
+          <tr><td>EX-E2E-0002</td><td><span class="tag t-orange">拣货异常</span></td><td>OB20261226002</td><td>库位批次不符短拣</td><td>operator1</td><td><span class="tag t-blue">已定责</span></td><td><span class="tag t-gray">草稿(0)</span></td><td>中</td><td><span class="link">提交审批</span><span class="link">详情</span></td></tr>
+          <tr><td>EX-E2E-0003</td><td><span class="tag t-purple">上架异常</span></td><td>IB20261226003</td><td>推荐库位已满</td><td>manager1</td><td><span class="tag t-red">待处理</span></td><td><span class="tag t-red">已驳回(3)</span></td><td>低</td><td><span class="link">重新定责</span><span class="link">关闭</span></td></tr>
+          <tr><td>EX-DEMO-0002</td><td><span class="tag t-green">盘点差异</span></td><td>ST-DEMO-0001</td><td>盘点盘亏已核销</td><td>manager1</td><td><span class="tag t-gray">已关闭</span></td><td><span class="tag t-green">已通过(2)</span></td><td>低</td><td><span class="link">详情</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="cols">
+      <div class="card">
+        <h3>异常详情 · EX-E2E-0001<small>收货差异 / 关联 IB20261226001</small></h3>
+        <div class="notice">当前节点「仓储主管审批」（roleCode=warehouse_manager）。operator1 无该角色，点「审批通过」将返回 403。</div>
+        <div class="kv"><b>异常标题</b><span>收货短少 4 件</span></div>
+        <div class="kv"><b>异常描述</b><span>预约到货 100 件，实收 96 件，短少 4 件，已拍照留证</span></div>
+        <div class="kv"><b>原因码</b><span>SHORTAGE 供应商短装</span></div>
+        <div class="kv"><b>责任人</b><span>manager1（仓储主管李姐）</span></div>
+        <div style="margin:12px 0"><button class="btn">审批通过</button> <button class="btn ghost">驳回</button> <button class="btn ghost">关闭异常</button></div>
+        <h3>处理与审批日志</h3>
+        <ul class="timeline">
+          <li>提交审批<div class="t-meta">operator1 · 2026-12-26 10:20 · 状态 已定责 → 审批中，approval_status 0→1</div></li>
+          <li>定责：责任人 manager1，原因码 SHORTAGE<div class="t-meta">operator1 · 2026-12-26 10:12 · 待处理 → 已定责</div></li>
+          <li>登记异常：收货短少 4 件<div class="t-meta">operator1 · 2026-12-26 10:05 · requestId=ex-e2e-0001</div></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>库存调整单<small>审批通过才允许执行</small></h3>
+        <table>
+          <thead><tr><th>调整单号</th><th>方向</th><th>数量</th><th>状态</th><th>操作</th></tr></thead>
+          <tbody>
+            <tr><td>ADJ-DEMO-0001</td><td><span class="tag t-green">盘盈</span></td><td>2</td><td><span class="tag t-gray">草稿</span></td><td><span class="link">提交审批</span></td></tr>
+            <tr><td>ADJ-E2E-0003</td><td><span class="tag t-red">盘亏</span></td><td>1</td><td><span class="tag t-blue">已审批</span></td><td><span class="link">执行调整</span></td></tr>
+            <tr><td>ADJ-E2E-0004</td><td><span class="tag t-green">盘盈</span></td><td>5</td><td><span class="tag t-green">已执行</span></td><td><span class="link">流水</span></td></tr>
+            <tr><td>ADJ-DEMO-0002</td><td><span class="tag t-red">盘亏</span></td><td>1</td><td><span class="tag t-red">已驳回</span></td><td><span class="link">详情</span></td></tr>
+          </tbody>
+        </table>
+        <div class="notice" style="margin-top:12px">执行顺序：先库存调整 + 流水（requestId 幂等），成功后回写调整单 EXECUTED；重复执行不重复调账，reconcile 0 差异。</div>
+        <div class="kv"><b>调整对象</b><span>仓库 1001 / SKU1001 / 库位 A-01-01 / 批次 B20260101</span></div>
+        <div class="kv"><b>调整结果</b><span>qty_before=6 → qty_after=11（qty_change=+5），流水号 TXN-E2E-0004</span></div>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

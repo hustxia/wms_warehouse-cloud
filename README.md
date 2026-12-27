@@ -13,7 +13,8 @@
 | wms-master | 8142 | 基础资料 | wms_warehouse/zone/location/owner/sku |
 | wms-inbound | 8143 | 入库作业 | wms_inbound_order(+item)/receipt_record/putaway_task |
 | wms-outbound | 8144 | 出库作业 | wms_outbound_order(+item)/pick_task/wave/shipment |
-| wms-inventory | 8145 | 库存中心 | wms_inventory/lock/txn/allocation/stocktake_*/transfer_order |
+| wms-inventory | 8145 | 库存中心 + V3.2 异常/调整/预警/看板 | wms_inventory/lock/txn/allocation/stocktake_*/transfer_order（+异常/调整/预警/盘点计划/看板，V3.2） |
+| wms-pda | 8146 | 条码/PDA 作业 + 任务池/绩效/看板（V3.1/V3.2） | wms_barcode_rule/label_template/task_pool/pda_check_record |
 | wms-gateway | 8100 | 统一入口，按路径前缀路由（lb://服务名） | - |
 
 ## 鉴权设计（拆分零改造的关键）
@@ -25,7 +26,7 @@
 
 ## 业务闭环（V1.0，2026-11-07 从单体迁移）
 
-> 版本路线图：[`docs/WMS-版本路线图.md`](./docs/WMS-版本路线图.md)（V1.0 基线 → V1.1 可信闭环 → V1.2 作业补全 → V2.0 生产可用）。
+> 版本路线图：[`docs/WMS-版本路线图.md`](./docs/WMS-版本路线图.md)（V1.0 基线 → V1.1 可信闭环 → V1.2 作业补全 → V2.0 生产可用 → V3.1 条码与 PDA 在线作业）。
 
 单据从「能录入」变成「有因果」：收货 → 上架 → 分配 → 拣货 → 发运，盘点的冻结 → 实盘 → 调整。
 代码按**归属**拆到各服务，库存的写入口只存在于 wms-inventory 一个进程内。
@@ -214,8 +215,71 @@ bash scripts/backup-drill.sh                         # 单独做一次备份→�
 `reconcile.mjs --selftest` 与全库对账 0 差异、`verify.sh --ci --skip-build --with-ui`
 12 个环节全绿（含 UI 7/7 页、备份演练、负向验证，269s）、`npm run build` 通过。
 
+## V3.1 条码与 PDA 在线作业（2026-12-26）
+
+在 V2.0 生产可用基线上新增 `wms-pda`（8146）与 `/pda/**` 移动端 Web/PWA 作业入口，扫码枪键盘输入、回车触发；
+需求与边界见 `docs/requirements/WMS-V3.1-条码与PDA作业-需求.md`，实现计划见 `docs/plans/WMS-V3.1-实现计划.md`。
+
+| 能力 | 位置 | 要点 |
+|---|---|---|
+| F-01 条码规则 | `wms-pda` `/pda/barcode/*` | `prefix + [yyyyMMdd] + seq + [checkDigit]`；MOD10(Luhn)/MOD37 校验位；单行条件 `UPDATE` 原子递增流水号 |
+| F-02 标签模板 | `/pda/label/*` | SKU/库位/批次 3 套种子模板，HTML 模板渲染与浏览器打印 |
+| F-03 扫码防错 | `/pda/scan/verify` | SKU / 库位 / 批次 / 数量四重校验，任一不符返回 `40001` 且零业务写入 |
+| F-04 任务池 | `/pda/tasks/*`、`wms_task_pool` | `uk(task_type,task_id)` 绑定原任务；`WHERE status='POOL'` 条件更新保证抢单互斥；指派/释放同步回写原任务 `assignee_id` |
+| F-05~F-08 PDA 作业 | `/pda/receive` `putaway` `pick` `check` `ship` | PDA 只读主数据做防错，所有库存/单据写操作经 V2.0 HMAC 签名 Feign 调 `wms-inbound`/`wms-outbound`；`requestId` 幂等回放前置；复核 `PASSED` 才允许发运 |
+
+新增迁移 `docs/sql/V3.1__pda_barcode_taskpool.sql`（4 张表：`wms_barcode_rule`、`wms_label_template`、`wms_task_pool`、`wms_pda_check_record`），
+`db-migrate.sh` 自动执行并在 `schema_version` 记账；网关新增 `/pda/** → lb://wms-pda`，`PermissionChecker` 全量注册 `/pda/**` 权限点。
+
+```bash
+bash scripts/cloud-up.sh --with-web    # 起 7 服务（含 wms-pda 8146）+ 前端 9040
+bash scripts/verify.sh --ci --skip-build --with-ui   # 完整门禁（8 页 UI + 备份演练 + 负向验证）
+```
+
+最近一次实测（2026-12-26）：e2e **424/424**（V1.0~V2.0 保留 259 + V3.1 新增 165，连跑两次均通过）、
+`reconcile.mjs --selftest` 与全库对账 0 差异、`verify.sh --ci --skip-build --with-ui` **13 环节全绿**（602s，UI 8/8 页 13 张截图含 PDA 390px 视口）、前端 `npm run build` 通过。
+
+## V3.2 现场节点与运营闭环（2026-12-27）
+
+在 V3.1 PDA 在线作业之上补齐现场节点、异常审批、预警通知、盘点增强、报表导出与实时看板。
+需求与边界见 `docs/requirements/WMS-V3.2-现场节点与运营闭环-需求.md`，设计与验证记录见 `docs/design/WMS-V3.2-现场节点与运营闭环-设计.md`。
+
+| 能力 | 位置 | 要点 |
+|---|---|---|
+| F-01/F-02 月台与预约 | `wms-inbound` `/wms_dock/*`、`/wms_receipt_appointment/*` | 月台 `FREE/OCCUPIED/DISABLED`；预约 `BOOKED→ARRIVED→RECEIVING→DONE/CANCELLED`；到货登记条件 UPDATE 占台，同单重复预约/月台冲突均 `40001` |
+| F-03/F-04 打包装车 | `wms-outbound` `/wms_package/*`、`/wms_load_order/*` | 理论重量=`wms_sku.weight`×数量（空值兜底 1kg）；偏差超 5% 落 `WEIGHT_MISMATCH` 禁止贴标/装车；集货→封签→发运复用 `ship` 端点写 `wms_shipment` |
+| F-05/F-06 订单池与调度 | `/wms_outbound_order/pools`、`/{id}/priority`；`wms-pda` `/pda/tasks/{board,reassign,reclaim,performance}` | 三池（待分配/已分配/缺货）裸数组返回 + `counts`；优先级调整写 `sys_oper_log`；重分配/超时回收条件 UPDATE 并同步原任务 |
+| F-07/F-08 异常单与调整单 | `wms-inventory` `/wms_exception_order/*`、`/wms_inventory_adjust/*` | 状态机 `OPEN→ASSIGNED→IN_APPROVAL→RESOLVED→CLOSED`（驳回回 `OPEN`）；审批经 `wms-system` `BuiltinFlowService`，节点 `roleCode=warehouse_manager`；调整单审批通过后才可执行，执行经 `InventoryCoreService` 写 `wms_inventory_txn` |
+| F-09 预警与通知 | `wms-inventory` `/wms_alert_rule/*`、`/wms_alert/scan`、`/wms_alert_event/*`；`wms-system` `/notify/*` | 规则类型 `OUT_OF_STOCK/OVER_STOCK/TASK_TIMEOUT/EXPIRY`；事件去重键防刷屏，恢复后重开可再通知；站内信未读计数/已读/全部已读，前端头部铃铛 60s 轮询 |
+| F-10 盘点增强 | `wms-inventory` `/wms_stocktake_plan/*`、`wms-pda` `/pda/stocktake/scan` | 计划周期 `DAILY/WEEKLY/MONTHLY/ONCE`；首次生成盘点单并冻结（盲盘类型 `BLIND`），未终态不重复生成；盲盘响应不含账面/差异字段；盈亏只统计已录实盘明细 |
+| F-11 报表与导出 | `wms-inventory` `/wms_inventory/reports/{location-utilization,shortage,exception,stocktake}`、`wms-pda` `/pda/reports/{performance,pick-efficiency}`、`wms-outbound` `/wms_outbound_order/reports/fulfillment` + 各 `/export` | 统一 `CsvExport`：UTF-8 BOM、CRLF、≤10000 行、`X-Export-Total/Limit/Truncated` 响应头；导出复用页面同一查询方法保证同口径 |
+| F-12 看板 | `wms-inventory` `/wms_dashboard/{inventory,progress,inbound,outbound,exception-alert}`；`wms-pda` `/pda/dashboard/{tasks,exception-alert}` | 只读聚合（在库/临期、波次与任务完成率、当日 24 小时吞吐、异常/预警/未读）；前端 60s 轮询 |
+
+新增迁移 `docs/sql/V3.2__site_exception_alert.sql`（12 张新表）+ `docs/sql/V3.2.1__shipping_label_templates.sql`（面单/装箱单模板种子、`wms_dock.current_appointment_id`），
+`db-migrate.sh` 自动执行并记账；网关新增 `/wms_dock/** /wms_receipt_appointment/** /wms_package/** /wms_load_order/** /wms_exception_order/** /wms_inventory_adjust/** /wms_alert*/** /wms_stocktake_plan/** /wms_dashboard/** /notify/**` 路由及对应权限点（`wms:report:list`、`wms:dashboard:list` 等）。
+
+```bash
+bash scripts/cloud-up.sh --with-web    # 起 Nacos + MQ + 7 服务 + 前端 9040
+bash scripts/verify.sh --ci --skip-build --with-ui   # 13 环节门禁（含 UI 10 页 + 备份演练 + 负向验证）
+```
+
+最近一次实测（2026-12-27）：e2e **814/814**（V1.0~V2.0 259 + V3.1 165 + V3.2 390）、`reconcile.mjs` 0 差异、
+`verify.sh --ci --skip-build --with-ui` **13 环节全绿**（UI 10/10 页 15 张截图含 V3.2 运营看板/报表）、前端 `npm run build` 通过。
+
 ## 更新记录
 
+- 2026-12-27 V3.2 现场节点与运营闭环：
+  - 新增月台/预约、打包/称重/贴标、集货/装车、订单池、任务调度、异常单、库存调整单、预警中心、站内通知、盘点计划、7 张报表+统一 CSV 导出、5+2 个看板端点；
+  - 新增迁移 `V3.2__site_exception_alert.sql` + `V3.2.1__shipping_label_templates.sql`，网关路由与权限点同步注册；
+  - 前端新增 `/v32` 9 个页面、头部通知铃铛未读、`/pda` 盲盘页签；`wms_v32.js` 统一 API 封装与 CSV 下载；
+  - 修复审批流水缺 id、旧表 `update_by` 写用户名、看板 SQL 占位符/列名、调整单幂等顺序、盘点盈亏统计口径、`el-progress` 百分比类型等 9 个缺陷（见设计文档 S8 缺陷表）；
+  - e2e 新增 V3.2 段 390 条断言（共 814/814），`verify.sh --ci` 13 环节全绿，UI 走查 10/10。
+
+- 2026-12-26 V3.1 条码与 PDA 在线作业：
+  - 新增 `wms-pda`（8146）与 V3.1 4 张表迁移、网关路由与 `/pda/**` 权限注册；前端 `/pda` 移动端 PWA 页面；
+  - 条码规则（MOD10/MOD37）、标签模板、扫码四重防错、任务池抢单/指派/释放、收货/上架/拣货/复核/发运；
+  - 修复 `sys_user.status` 不存在的 500、幂等回放被防错误拦、e2e reset 对 PDA 自增库存与发货单的残留清理；
+  - e2e 新增 165 条断言（共 424/424），`verify.sh --ci` 13 环节全绿。
 - 2026-12-26 V2.0 生产可用：
   - 事务消息改造入库上架 / 出库拣货 / 波次拣货任务确认（`inventorySync` 增量字段），库存域独立库 `wms_inventory`；
   - 迁移版本化（`V2.0__wms_inventory_split` + 数据搬迁 + 清旧表）、`schema_version`、双库备份与演练；

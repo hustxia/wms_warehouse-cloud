@@ -19,6 +19,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WEB_DIR="${WEB_DIR:-$ROOT/../wms_warehouse-web}"
 GATEWAY="${GATEWAY_URL:-http://127.0.0.1:8100}"
 INVENTORY_URL="${INVENTORY_URL:-http://127.0.0.1:8145}"
+PDA_URL="${PDA_URL:-http://127.0.0.1:8146}"
 SKIP_BUILD=0
 NEGATIVE=0
 WITH_UI=0
@@ -89,7 +90,7 @@ else
         exit 1
       fi
       rm -f "$build_log"
-      pass "mvn clean package 7 模块 BUILD SUCCESS"
+      pass "mvn clean package 8 模块 BUILD SUCCESS"
     else
       tail -60 "$build_log" >&2
       rm -f "$build_log"
@@ -151,6 +152,13 @@ if [ "${MQ_ENABLED:-true}" = "true" ]; then
 fi
 pass "wms-health 全 UP：数据源可用、恒等式 0 偏离、MQ 消费端就绪"
 
+pda_health="$(curl -s --max-time 5 "$PDA_URL/internal/health" || true)"
+echo "  $pda_health"
+echo "$pda_health" | grep -q '"service":"wms-pda"' && echo "$pda_health" | grep -q '"status":"UP"' && echo "$pda_health" | grep -q '"db":"UP"' || {
+  echo "  wms-pda 8146 健康检查非 UP" >&2; exit 1;
+}
+pass "wms-pda 8146 健康 UP（V3.1 条码与 PDA 作业服务）"
+
 section "5/9 网关可达 + 鉴权边界（F-08）"
 code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$GATEWAY/wms_inbound_order/1001" || echo 000)
 echo "  探测 $GATEWAY/wms_inbound_order/1001 -> HTTP $code"
@@ -162,7 +170,7 @@ echo "  探测 $GATEWAY/wms_inbound_order/1001 -> HTTP $code"
 [ "$code" = "401" ] || { echo "  无 token 应被网关拒绝 401，实际 $code（网关统一鉴权未生效）" >&2; exit 1; }
 pass "网关可达，且无 token 访问非白名单端点返回 401"
 
-section "6/9 e2e（V1.0~V1.2 回归 + V2.0 事务消息/独立库/签名/可观测）"
+section "6/9 e2e（V1.0~V2.0 回归 + V3.1 条码/PDA/任务池/防错）"
 mkdir -p "$WEB_DIR/public"
 # e2e 把并发结果写成前端 public/ 下的报告，库存页只读取、不自行推导
 ( cd "$ROOT" && E2E_REPORT_FILE="$WEB_DIR/public/wms-verify-report.json" node scripts/e2e-cloud.mjs )
@@ -181,7 +189,7 @@ section "8/9 前端构建"
 pass "前端 build 成功"
 
 if [ "$WITH_UI" = "1" ]; then
-  section "8.5 UI 实机走查（7 个业务页 / 只读控件 / 只读业务弹窗）"
+  section "8.5 UI 实机走查（8 个业务页含 PDA 390px / 只读控件 / 只读业务弹窗）"
   ui_code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:9040/" || echo 000)
   [ "$ui_code" = "200" ] || { echo "  前端 dev server 9040 不可达，请先跑 cloud-up.sh --with-web" >&2; exit 1; }
   ui_token="verify-ui-$$-$(date +%s)"
@@ -192,7 +200,7 @@ if [ "$WITH_UI" = "1" ]; then
   ( cd "$ROOT" && TOKEN="$ui_token" node scripts/ui-check-pages.mjs ) || ui_rc=$?
   "$MYSQL_BIN" "${MYSQL_ARGS[@]}" -e "DELETE FROM sys_session WHERE token='$ui_token';"
   [ "$ui_rc" = "0" ] || { echo "  UI 实机走查失败（rc=$ui_rc）" >&2; exit 1; }
-  pass "7/7 业务页 console 零 error，只读控件与打印/效期/报表弹窗生效"
+  pass "8/8 业务页 console 零 error，含 PDA 390px 视口与只读控件/打印/效期/报表弹窗"
 fi
 
 if [ "$BACKUP" = "1" ]; then
