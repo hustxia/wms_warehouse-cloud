@@ -1,29 +1,204 @@
-# wms_warehouse-cloud — WMS 仓储微服务版（V8）
+# wms_warehouse-cloud · 开源 WMS 仓储管理系统（Spring Cloud 微服务版）
 
-由单体 `wms_warehouse-server`（代码生成器产物，21 张业务表）拆分而来。
-技术栈：Spring Boot 3.2.5 + Spring Cloud 2023.0.3 + Spring Cloud Alibaba 2023.0.1.3
-（Nacos 注册中心 + Spring Cloud Gateway + OpenFeign），数据库与单体共用 `wms_warehouse` 库。
+> **不是 CRUD 演示，而是能自证正确的 WMS。**
+> 库存唯一写入口 · FEFO 批次分配 · RocketMQ 事务消息 · 服务间 HMAC 签名 · 拣货/PDA 扫码防错 · 异常审批与预警 · 运营看板，
+> 全部由 **814 条端到端断言 + 13 环节质量门禁**守着——改坏了会红，不是"看起来能跑"。
 
-## 模块
+[![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://openjdk.org/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg)](https://spring.io/projects/spring-boot)
+[![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg)](https://spring.io/projects/spring-cloud)
+[![Nacos](https://img.shields.io/badge/Nacos-注册中心%2B配置-1f7fd6.svg)](https://nacos.io/)
+[![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1%20事务消息-d77310.svg)](https://rocketmq.apache.org/)
+[![MySQL](https://img.shields.io/badge/MySQL-8.0-4479a1.svg)](https://www.mysql.com/)
+[![Vue](https://img.shields.io/badge/Vue-2.7-42b883.svg)](https://vuejs.org/)
+[![e2e](https://img.shields.io/badge/e2e-814%2F814%20passing-brightgreen.svg)](#质量门禁可以说可验证的底气)
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](./LICENSE)
 
-| 模块 | 端口 | 职责 | 业务表 |
+> 由单体 `wms_warehouse-server` 按业务域拆分而来：8 个模块、21+ 张业务表，从 V1.0 到 V3.2 持续演进，
+> 每一步都留下需求、设计、迁移与实机验证证据。
+
+## 为什么值得看
+
+| 你可能踩过的坑 | 这个项目怎么处理 |
+|---|---|
+| 多个服务各写库存，账实不符查不出来 | 库存**只有一个写入口** `InventoryCoreService`，每次变更必落 `wms_inventory_txn`，对账脚本可增量比对并冲销 |
+| Feign 调库存成功、本地事务回滚，多出一笔库存 | 入库上架 / 出库拣货 / 波次确认改 **RocketMQ 事务消息**（半消息→本地事务→投递），死信可幂等重放，`reconcile.mjs` 兜底 |
+| 服务间接口裸奔，网关挡住就以为安全 | 网关统一校验 token + 透传，`/internal/**` 走 **HMAC-SHA256 签名 + nonce 防重放**，`PermissionChecker` 映射缺失读写都拒绝（fail-closed） |
+| 单据状态能跳步、按钮能绕过 | 状态机 + **前后端双层只读**（前端剔除受保护字段，后端 `RequestBodyAdvice` 拒绝携带），越级流转直接 `40001` |
+| 上了 PDA 就开始裸写库存 | PDA 只读主数据做防错，写操作全部走签名内部接口；SKU/库位/批次/数量**四重校验**，不符零写入 |
+| 测试靠手点，回归靠运气 | 一套 `e2e-cloud.mjs` + `verify.sh --ci`：**814/814** 断言、并发防超卖、负向验证、备份恢复演练，任一环失败非零退出 |
+
+## 界面速览
+
+| V3.2 运营看板（60s 轮询） | V3.2 现场节点（月台/预约） |
+|---|---|
+| ![运营看板](docs/evidence/v3.2/运营看板.png) | ![现场节点](docs/evidence/v3.2/S4-现场节点.png) |
+
+| V3.1 PDA 扫码作业（390px 视口） | 入库单（收货 → 上架闭环） |
+|---|---|
+| ![PDA 扫码作业](docs/evidence/v3.1/PDA扫码作业.png) | ![入库单](docs/evidence/v1.1/入库单.png) |
+
+| 库存中心（恒等式 + 效期） | V3.2 运营报表（CSV 导出） |
+|---|---|
+| ![库存](docs/evidence/v1.1/库存.png) | ![运营报表](docs/evidence/v3.2/运营报表.png) |
+
+| V3.2 异常与审批（内置流程） | 波次合并（拆拣货任务） |
+|---|---|
+| ![异常与审批](docs/evidence/v3.2/S4-异常与审批.png) | ![波次表](docs/evidence/v1.2/波次表.png) |
+
+> 全部实机截图：`docs/evidence/v1.1/`（4 张）、`docs/evidence/v1.2/`（8 张，含打印弹窗）、`docs/evidence/v3.1/`、`docs/evidence/v3.2/`（4 张）；交互效果图见 `docs/design/ui/*.html`。
+
+## 核心亮点
+
+| 亮点 | 实现 | 价值 |
+|---|---|---|
+| **库存唯一写入口** | `InventoryCoreService` 六个方法（increase/decrease/allocate/releaseAllocate/lock/unlock）独占库存写入，每次必落流水 | 杜绝多服务并发改库存导致账实不符 |
+| **FEFO 批次分配** | `InventoryAllocationService` 按效期正序切片，分配→拣货→占用释放全链路 | 先到期先出，降低临期损耗 |
+| **不可绕过的业务闭环** | 状态机 + 双层只读 + `wms_request_log` 幂等键 + 100/150 并发防超卖 | 既防误改也防绕过 |
+| **生产可用（V2.0）** | 事务消息 · 库存域独立库 `wms_inventory` · 死信重放 · `X-Trace-Id` 全链路 · `/actuator/wms-health` · 备份恢复演练 · 网关鉴权 + HMAC 签名 | 从"演示可跑"到"可观测、可恢复、可防重放" |
+| **条码与 PDA 在线作业（V3.1）** | 条码规则（MOD10/MOD37）· 标签模板 · 扫码四重防错 · 任务池抢单互斥 · 收货/上架/拣货/复核/发运 | 扫码枪即插即用，PDA 双端作业与后台同一套库存口径 |
+| **现场节点与运营闭环（V3.2）** | 月台与预约收货 · 打包称重（偏差 5% 拦截）· 集货装车 · 订单三池 · 任务调度 · 异常单/调整单审批 · 预警与站内通知 · 盘点计划 · 7 张报表 + 统一 CSV · 5+2 看板 | 覆盖仓内真实作业节点，异常有闭环、指标能上墙 |
+| **可证明的增量对账** | `scripts/reconcile.mjs` + `/internal/inventory/reconcile-adjust` 冲销端点 | 显式承认远程提交缺口并给出修正手段，而非假装没有 |
+| **一套脚本跑完质量门禁** | `verify.sh --ci`：建库→编译→起服务→e2e→对账→前端构建→UI 走查→备份演练→负向验证 | 新人 clone 后一条命令即可判断"是不是好的" |
+
+## 功能全景
+
+| 模块 | 端口 | 职责 | 主要表 |
 |---|---|---|---|
-| wms-common | - | 公共基座：Result/BaseEntity/TokenStore/AuthContextFilter/日志切面/数据权限 | - |
-| wms-system | 8141 | 登录鉴权（sys_user/sys_session/验证码）、字典、操作/登录日志、内置流程 | sys_* |
-| wms-master | 8142 | 基础资料 | wms_warehouse/zone/location/owner/sku |
-| wms-inbound | 8143 | 入库作业 | wms_inbound_order(+item)/receipt_record/putaway_task |
-| wms-outbound | 8144 | 出库作业 | wms_outbound_order(+item)/pick_task/wave/shipment |
-| wms-inventory | 8145 | 库存中心 + V3.2 异常/调整/预警/看板 | wms_inventory/lock/txn/allocation/stocktake_*/transfer_order（+异常/调整/预警/盘点计划/看板，V3.2） |
-| wms-pda | 8146 | 条码/PDA 作业 + 任务池/绩效/看板（V3.1/V3.2） | wms_barcode_rule/label_template/task_pool/pda_check_record |
-| wms-gateway | 8100 | 统一入口，按路径前缀路由（lb://服务名） | - |
+| `wms-common` | - | 公共基座：Result/BaseEntity/TokenStore/AuthContextFilter/日志切面/数据权限/状态机/幂等/HMAC 签名/MQ 台账/CSV 导出 | - |
+| `wms-system` | 8141 | 登录鉴权（图形验证码）、字典、操作/登录日志、内置审批流、站内通知 | `sys_*`、`notify_*`(V3.2) |
+| `wms-master` | 8142 | 基础资料：仓库/库区/库位/货主/SKU | `wms_warehouse/zone/location/owner/sku` |
+| `wms-inbound` | 8143 | 入库：收货→上架；月台与预约收货（V3.2） | `wms_inbound_order(+item)/receipt_record/putaway_task`、`wms_dock`/`wms_receipt_appointment` |
+| `wms-outbound` | 8144 | 出库：分配→拣货→发运；波次、打包称重、集货装车、订单三池（V3.2） | `wms_outbound_order(+item)/pick_task/wave/shipment`、`wms_package`/`wms_load_order` |
+| `wms-inventory` | 8145 | 库存中心：唯一写入口、FEFO、盘点；异常单/调整单/预警/盘点计划/报表/看板（V3.2） | `wms_inventory/lock/txn/allocation/stocktake_*/transfer_order` + 12 张 V3.2 表 |
+| `wms-pda` | 8146 | 条码/PDA 作业 + 任务池/绩效/看板（V3.1/V3.2） | `wms_barcode_rule/label_template/task_pool/pda_check_record` |
+| `wms-gateway` | 8100 | 统一入口，按路径前缀路由（`lb://服务名`）、统一鉴权、TraceId | - |
 
-## 鉴权设计（拆分零改造的关键）
+前端：Vue 2.7 + Element UI（兄弟工程 `wms_warehouse-web`，代理指向网关 8100），含 `/pda` 移动端 PWA 与 `/v32` 9 个运营页面；本仓库历史中的 `wms-web/` 为早期快照。
 
-单体鉴权是 **DB 会话式**：`/auth/login` 签发 token 写 `sys_session`，
-各请求由 `AuthContextFilter` + `TokenStore`（内存缓存 60s + 回源查库）校验。
-拆分后所有服务共库，`sys_session` 谁都能查 → **网关不鉴权、各业务服务本地校验**，
-公共鉴权代码原样下沉 wms-common，一行没改。
+## 架构总览
 
+```mermaid
+flowchart TB
+  WEB[wms-web · Vue 2.7 · 9040<br/>PC 后台 + /pda 移动端 + /v32 运营] --> GW[wms-gateway · 8100<br/>统一鉴权 / TraceId]
+
+  subgraph SRV["Spring Cloud 微服务（Nacos 注册发现）"]
+    SYS[wms-system 8141<br/>鉴权/字典/日志/审批流/通知]
+    MST[wms-master 8142<br/>仓库/库区/库位/SKU]
+    INB[wms-inbound 8143<br/>收货→上架 / 月台预约]
+    OUT[wms-outbound 8144<br/>分配→拣货→发运 / 打包装车]
+    INV[wms-inventory 8145<br/>库存唯一入口 / FEFO / 盘点 / 报表看板]
+    PDA[wms-pda 8146<br/>条码 / 任务池 / PDA 作业]
+  end
+
+  GW --> SYS & MST & INB & OUT & INV & PDA
+  INB -- "Feign /internal/**（HMAC 签名）" --> INV
+  OUT -- "Feign /internal/**（HMAC 签名）" --> INV
+  PDA -- "Feign /internal/**（HMAC 签名）" --> INB & OUT & INV
+  INB & OUT & PDA -- "Feign /internal/master/**" --> MST
+  INB & OUT -. "事务消息" .-> MQ[(RocketMQ 5.3.1<br/>WMS_INVENTORY_EVENT)]
+  MQ -. "消费/幂等落库" .-> INV
+  SRV --> DB[(MySQL 8 · wms_warehouse<br/>业务表 + sys_* + MQ 台账)]
+  INV --> INVDB[(MySQL 8 · wms_inventory<br/>库存域 7 表 + 消费幂等)]
+```
+
+## 快速开始（Windows Git Bash / Linux 均可）
+
+前置：JDK 21、Maven 3.9+、MySQL 8、Node 18+；Nacos 与 RocketMQ 单机由脚本自动拉起（`ROCKETMQ_HOME` 可指定，`MQ_ENABLED=false` 可整套回落 Feign）。
+
+```bash
+# 0. 一键建库：5 个 init_*.sql + 字典 + docs/sql/V*.sql 版本化迁移（schema_version 记账，重跑 0 变更）
+bash scripts/db-init.sh
+
+# 1. 打包（先停服务：运行中的 java 会锁住 target/*.jar）
+bash scripts/cloud-down.sh --with-web
+mvn package -DskipTests
+
+# 2. 一键启动 Nacos + RocketMQ + 7 个服务 + 前端 dev server
+bash scripts/cloud-up.sh --with-web          # http://127.0.0.1:9040
+
+# 3. 停止
+bash scripts/cloud-down.sh --with-web                          # 停服务 + 前端，保留 Nacos/MQ
+bash scripts/cloud-down.sh --with-nacos --with-mq --with-web   # 全停
+bash scripts/cloud-down.sh --only 8143 8144 8145               # 只停指定端口
+```
+
+登录：`admin / admin123`（与单体同一套种子数据）。
+
+三个实测踩过的坑，脚本已内置处理：
+
+- **别用对话里的后台任务托管环境**：会话结束进程被回收，页面会突然全部"请求失败"。把 `cloud-up.sh --with-web` 放在自己的终端前台保活，重复执行会检测端口并跳过。
+- **`SERVER_PORT` 环境变量**会被 Spring Boot 宽松绑定成 `server.port` 并抢端口，脚本给每个进程显式传 `--server.port`。
+- **多网卡机器**必须加 `--spring.cloud.nacos.discovery.ip=127.0.0.1`，否则网关按虚拟网卡地址转发必然 503。
+
+## 质量门禁（"可以说可验证"的底气）
+
+```bash
+bash scripts/verify.sh --ci --skip-build --with-ui   # 13 环节门禁（服务与前端在跑时）
+node scripts/e2e-cloud.mjs                          # 单独跑 e2e，默认恢复 seed 现场，可反复执行
+bash scripts/backup-drill.sh                        # 备份 → 破坏 → 对账报差异 → 恢复 → 0 差异
+bash scripts/reconcile.mjs                          # 增量对账（--selftest 自包含验证冲销链路）
+```
+
+| 版本 | e2e 断言 | `verify.sh` 环节 | 备注 |
+|---|---|---|---|
+| V1.0 | 118/118 | - | 三条业务闭环 + FEFO + 幂等回放 + 流水恒等式 |
+| V1.1 | 134/134 | 9 环节 | 双层只读、100/150 并发防超卖、增量对账与冲销 |
+| V1.2 | 205/205 | 9 环节 | 移库/波次/拣货任务确认、报表与效期、四类单据打印 |
+| V2.0 | 259/259 | 12 环节 | 事务消息、独立库、死信重放、可观测、备份演练、CI |
+| V3.1 | 424/424 | 13 环节 | 条码/标签/扫码防错/任务池/PDA 收货上架拣货复核发运 |
+| **V3.2** | **814/814** | **13 环节全绿**（UI 10/10 页 15 张截图） | 月台预约、打包称重、订单池、异常审批、预警通知、盘点计划、报表 CSV、看板 |
+
+覆盖内容（节选）：网关路由 + 401/403 边界 + `/internal/**` 不路由；收货 → 重复提交回放 → 越级上架拦截 → 上架加库存/落流水；
+FEFO 分配按数据库效期正序核对切片 → 取消分配 → 重新分配 → 拣货扣减 → 发运 → 重复发运回放；
+盘点快照 → 冻结 → 实盘 → 先解冻再调整；每条流水 `qty_after - qty_before = qty_change`、`qty_available` 生成列恒等式；
+100 并发全成功、150 并发成功 100 / 拒绝 50 且原因均为「库存不足」；HMAC 签名重放/篡改/过期全部 403。
+
+## 关键设计
+
+### 鉴权：拆分零改造的关键
+
+单体鉴权是 **DB 会话式**：`/auth/login` 签发 token 写 `sys_session`，各请求由 `AuthContextFilter` + `TokenStore`（内存缓存 60s + 回源查库）校验。
+拆分后所有服务共库、`sys_session` 谁都能查 → **网关不鉴权、各业务服务本地校验**，公共鉴权代码原样下沉 `wms-common`，一行没改。
+V2.0 起进一步收紧：网关 `GatewayAuthFilter` 统一校验 Bearer 并透传 `X-User-Name`；`/internal/**` 需 `X-Internal-Caller/Timestamp/Nonce/Signature`（HMAC-SHA256，5 分钟窗口，nonce 落唯一键防重放）；`PermissionChecker` 映射缺失读写都拒绝。
+
+### 内部接口（网关不路由，仅内网可达）
+
+| 接口 | 提供方 | 消费方 |
+|---|---|---|
+| `POST /internal/inventory/{increase,decrease,allocate,release-allocate,lock,unlock}` | wms-inventory | 入库、出库、PDA |
+| `POST /internal/inventory/{allocate-item,pick-item,release-order}` | wms-inventory | 出库 |
+| `POST /internal/inventory/{reconcile-adjust,fefo-candidates}` | wms-inventory | 对账冲销 / 只读排查 |
+| `GET /internal/master/{location,sku,zone}/**` | wms-master | 入库、库存、PDA |
+| `POST /internal/flow/**` | wms-system | 异常单/调整单审批 |
+| `GET /internal/mq/messages`、`POST /internal/mq/replay/{eventId}` | wms-inventory | 死信排查与幂等重放 |
+
+### 一致性边界（必须知道的取舍）
+
+入库/出库的本地事务只覆盖自己的表，库存写入是一次**远程提交**，没有 XA：
+
+- 远程失败 → 本地事务回滚，账面一致（常态）；
+- 远程成功但本地提交失败 → 会多出一笔库存。V2.0 起改为 **RocketMQ 事务消息**（半消息 → `executeLocalTransaction` 内单据 + 台账同事务 → COMMIT 后投递），接口响应带 `inventorySync` 表示有界等待内是否已确认；`wms_mq_message` 只作台账/监控/重放，broker 不是数据源；
+- 兜底仍是 `scripts/reconcile.mjs`（**增量**口径：比对 `qty_on_hand` 与该库存最近一条流水的 `qty_after`，不是 `Σ 全量流水`，否则有期初量的 seed 库存会报假差异）+ `/internal/inventory/reconcile-adjust` 冲销。
+
+### 幂等与状态机
+
+`wms_request_log` 幂等键在多个服务共用一张表，重复提交直接回放上次结果；`DocStateMachine` 用一套流转表覆盖入库/出库/盘点/移库/波次/拣货任务，非法流转返回 `40001` 且不产生任何写入。
+
+## 版本演进
+
+| 版本 | 日期 | 主题 | 关键交付 |
+|---|---|---|---|
+| V1.0 | 2026-11-07 | 单体拆分 + 业务闭环 | 库存唯一入口、FEFO、盘点闭环、内部接口白名单 |
+| V1.1 | 2026-11-08 | 可信闭环 | 前后端双层只读、并发防超卖、增量对账 + 冲销、一键建库、安全默认值 |
+| V1.2 | 2026-12-25 | 作业补全 | 同仓移库、波次合并拆拣货任务、5 个报表/效期端点、四类单据打印（零 DDL） |
+| V2.0 | 2026-12-26 | 生产可用 | 事务消息、库存独立库、死信重放、`X-Trace-Id`、健康聚合、备份演练、CI 门禁、迁移版本化、网关鉴权 + HMAC |
+| V3.1 | 2026-12-26 | 条码与 PDA 在线作业 | `wms-pda`（8146）、条码规则/标签模板/扫码四重防错/任务池、PDA 收货上架拣货复核发运、390px PWA |
+| V3.2 | 2026-12-27 | 现场节点与运营闭环 | 月台与预约、打包称重与集货装车、订单三池、任务调度、异常单/调整单审批、预警与站内通知、盘点计划与盲盘、7 张报表 + 统一 CSV、5+2 看板 |
+
+## 实现细节（按版本）
+
+> 以下为实现细节、取舍说明与历史记录，按版本顺序排列；只关心上手的读者可以跳过直接看「文档导航」。
 ## 业务闭环（V1.0，2026-11-07 从单体迁移）
 
 > 版本路线图：[`docs/WMS-版本路线图.md`](./docs/WMS-版本路线图.md)（V1.0 基线 → V1.1 可信闭环 → V1.2 作业补全 → V2.0 生产可用 → V3.1 条码与 PDA 在线作业）。
@@ -42,87 +217,7 @@
 | 出库闭环 | wms-outbound `WmsOutboundBizService` | 分配/拣货/发运/取消分配，经 Feign 调库存服务 |
 | 主数据内部查询 | wms-master `InternalMasterController` | 库位是否存在、SKU 是否批次管理/保质期 |
 
-### 内部接口（网关不路由，仅内网可达）
-
-| 接口 | 提供方 | 消费方 |
-|---|---|---|
-| `POST /internal/inventory/increase` `/decrease` `/allocate` `/release-allocate` `/lock` `/unlock` | wms-inventory | 入库、出库 |
-| `POST /internal/inventory/allocate-item` `/pick-item` `/release-order` | wms-inventory | 出库 |
-| `POST /internal/inventory/fefo-candidates` | wms-inventory | 只读排查用（看某 SKU 的候选批次与可用量） |
-| `GET /internal/master/location/{id}` `/sku/{id}` `/zone/{id}/locations` | wms-master | 入库、库存 |
-
-`/internal/**` 已加入 `AuthContextFilter` 白名单（服务间调用没有用户 token），
-入口再校验请求头 `X-Internal-Token`，值取配置 `app.internal.token`。
-**V1.1 起该配置与 `DB_PASSWORD` 都不带默认值**——公开仓库里不再存明文口令/令牌，
-缺配置启动即失败；本地开发值由 `scripts/cloud-up.sh` 显式注入（`APP_INTERNAL_TOKEN` /
-`DB_PASSWORD`，可用环境变量覆盖）。网关路由表里没有 `/internal`，外部打不进来；
-生产环境应换成 mTLS 或签名。
-
-### 一致性边界（必须知道的取舍）
-
-入库/出库的本地事务只覆盖自己的表，库存写入是一次**独立的远程提交**，没有 XA：
-
-- 远程失败 → 本地事务回滚，账面一致（常态）；
-- 远程成功但本地提交失败 → 会多出一笔库存。共库拆分的固有缺口，V1.1 提供
-  `scripts/reconcile.mjs` 对账 **+ `/internal/inventory/reconcile-adjust` 冲销端点**修正；
-- 对账口径是**增量**的：比对 `qty_on_hand` 与「该库存最近一条流水的 `qty_after`」。
-  不是 `on_hand = Σ 全量流水`——seed 库存有期初量却无期初流水，按绝对值算会报假差异；
-- 生产环境应改为事务消息（RocketMQ）或本地消息表，本版保留这个缺口并显式记录。
-
-## 启动（Windows Git Bash）
-
-```bash
-# 0. 一键建库（空库可跑、重复跑不报错；显式 utf8mb4，中文种子不会 ERROR 1366）
-#    顺序：5 个 init_*.sql + dict.sql + 2 个 V1.0 增量脚本，末尾做表数量/生成列/字典体检
-bash scripts/db-init.sh
-#    DB_PASS=xxx DB_USER=xxx DB_NAME=xxx 可覆盖；--with-legacy-seed 才导入生成器随机数据
-#    Nacos 单机模式由 cloud-up.sh 检测，没起会自动拉起
-# 1. 打包。注意先停服务：正在运行的 java 进程会锁住 target/*.jar，
-#    Windows 下 spring-boot repackage 会因无法 rename 成 .original 直接失败
-bash scripts/cloud-down.sh --with-web
-mvn package -DskipTests
-# 2. 一键启动 Nacos + 6 个服务 + 前端 dev server（在你自己开的 Git Bash 里前台跑）
-bash scripts/cloud-up.sh --with-web            # http://127.0.0.1:9040
-# 3. 停止
-bash scripts/cloud-down.sh --with-web         # 停 6 服务 + 前端，留着 Nacos
-bash scripts/cloud-down.sh --with-nacos --with-web   # 全停
-bash scripts/cloud-down.sh --only 8143 8144 8145    # 重启打包前只停指定端口
-```
-
-**重要：不要用对话里的后台任务托管这套环境。** 会话/对话结束时后台进程会被宿主回收，
-页面会突然全部「请求失败」（代理连不上 8100，axios 无 HTTP 响应）。
-把 `cloud-up.sh --with-web` 放在你自己的终端里前台保活即可；`cloud-up.sh` 会检测
-已监听端口并跳过，重复执行不会起第二份。
-
-### 页面请求失败快速排查
-
-| 现象 | 检查 |
-|---|---|
-| 全部列表空 + 「无法连接后端网关（8100）」 | `netstat -ano \| grep -E ':8100\|:9040'`，没监听就跑 `bash scripts/cloud-up.sh --with-web` |
-| 登录后就跳回登录页 / 401 | `sys_session` 里的 token 过期，重新登录 admin / admin123 |
-| 首页「后端连通检测」失败 | 网关需有 `/health` 路由（已配），wms-system 需有 `HealthController`（已加）；直连 8141/health 与经 8100/health 各打一次对照 |
-| 单个页面 404 | 前端 api 的 `/api/demo` 前缀由 `vue.config.js` 的 `pathRewrite` 剥掉，网关按 `/wms_xxx/**` 路由；对照 `wms-gateway/application.yml` |
-| **带字典的页面**弹「请求失败」但接口 HTTP 200 | 看响应体是不是裸数组 `[...]`（无 `code`）。`SysDictController` 必须 `Result.ok(...)`，且 `sys_dict_data` 表要存在（灌 `db/dict.sql`）。已修，见坑库《spring-boot-3》字典只读接口条目 |
-| HTTP 200 但 `code:500 服务异常` | 先看后端日志 `Caused by`；注意生成器分页是 **POST** `/page`，用 GET 探测会撞 `GET /{id}` 报 `For input string: "page"` 的假 500 |
-| 网关 503 但直连服务正常 | Nacos 注册 IP/端口不对，启动参数必须带 `--spring.cloud.nacos.discovery.ip=127.0.0.1` |
-
-`cloud-up.sh` 显式处理了两个运行时坑（都是实测踩过的）：
-
-- 每个进程单独设 `SERVER_PORT` 并加 `--server.port`：宿主注入的 `SERVER_PORT` 会被 Spring Boot
-  宽松绑定成 `server.port`，优先级高于配置，Nacos/各服务会去抢桌面端已占用的端口而启动失败；
-- `--spring.cloud.nacos.discovery.ip=127.0.0.1`：多网卡机器注册到虚拟网卡 IP 时，网关按注册
-  地址转发必然 503。启动后可查 `nacos/v1/ns/instance/list` 核对注册 ip/port。
-
-登录：admin / admin123（与单体同一套种子数据）。
-
-## 端到端验证
-
-```bash
-node scripts/e2e-cloud.mjs          # 默认跑完把 seed 现场恢复，可反复运行
-node scripts/e2e-cloud.mjs --keep   # 保留结果，便于人工查库
-```
-
-需要覆盖时可用环境变量：`GATEWAY_URL` / `INVENTORY_URL` / `MYSQL_BIN` / `DB_USER` / `DB_PASS` / `DB_NAME`。
+### 端到端脚本口径
 
 脚本只操作 V1.0 seed 的 1001 号入库单/出库单与 3 行库存，开跑前把这几行重置回初始值，
 其余演示数据不碰；登录接口的验证码是图形算术题，自动化不可解，因此按集成测试同构方式
@@ -183,6 +278,36 @@ bash scripts/verify.sh                                          # 停服后可�
 收货登记弹窗。~~V1.0 已知边界：明细按 10 页 × 200 行拉取会静默截断~~ —— **V1.1 已修**：
 新增 `by-order/{orderId}` / `by-stocktake/{stocktakeId}` 三个端点，`wms_biz.js` 一次取全量，
 不再有行数上限。
+
+## V1.2 作业补全（2026-12-25）
+
+本版把路线图 §3 的 P1 作业域从「只有表结构」补齐为「有因果、走唯一入口」，**零 DDL**（沿用 21 张业务表，
+`wms_inventory_txn.txn_type` 早就预留了 `TRANSFER`）。需求与实施落定见
+`docs/requirements/WMS-V1.2-作业补全-需求.md`、`docs/plans/WMS-V1.2-实现计划.md`。
+
+| 能力 | 端点 | 关键约束 |
+|---|---|---|
+| 同仓移库 | `POST /wms_transfer_order/{id}/execute`（+ 手写区 `GET /{id}/print`） | 状态 `CREATED→DOING→DONE`；一次动作写「转出 `-qty` + 转入 `+qty`」两条 `TRANSFER` 流水；校验来源可用量（`在库-已分配-锁定`）、同仓不同库位；`requestId` 幂等 |
+| 波次合并 | `POST /wms_wave/generate` | 按仓库（可加承运商）合并 `ALLOCATED` 出库单 → 生成波次 `WV*` → 按 `wms_allocation` 切片拆 `wms_pick_task` → 出库单转 `PICKING` |
+| 拣货任务确认 | `POST /wms_pick_task/{id}/confirm` | 经 `InventoryCoreService` 扣减在库量；任务 `→DONE` 写 `pickedQty/finishedAt`；全拣则出库单 `PICKED`、波次无剩余任务则 `DONE`；幂等不重复扣减 |
+| 报表与效期 | `GET /wms_inventory/reports/{summary,aging,turnover,slow-moving,expiry-alerts}` | 收发存按「仓库×SKU」**从 `wms_inventory_txn` 聚合**（与对账同源，响应带 `caliber` 口径说明）；库龄 5 桶；效期按 `idx_expiry` 出临期/过期；`days<=0` 拒绝 |
+| 单据打印 | 各单据 `GET /{id}/print`（入库/出库/盘点移库） | 返回 `{docType, header, items}`；不存在返回 `40400`；前端四类单据页与拣货任务均有打印弹窗 |
+
+**前端接入**：`src/api/wms_biz.js` 增 10 个端点；新增 `BizTransferActions.vue`（执行移库/打印）、
+`BizPickTaskActions.vue`（确认拣货/打印）、`BizWavePanel.vue`（波次合并面板）、`BizDocPrint.vue`
+（入库/出库/盘点通用打印），`BizInventoryPanel.vue` 增「效期预警」「经营报表」两个弹窗。
+
+**状态机**：`DocStateMachine` 增 `TRANSFER` / `WAVE` / `PICK_TASK` 三张转移表；`PICK_TASK` 允许
+`PENDING/ASSIGNED` 直接 `→DONE`（本版无独立指派环节，PDA 指派留待 V3.0）。
+
+**顺带修掉两个既有缺陷（V1.1 遗留）**
+
+1. `sys_oper_log` 没有 `oper_time` 列而 `OpeLog` 实体带 `operTime` → 每次写操作日志 INSERT 失败（被切面吞成 WARN，表现为操作日志表永远为空）。改为落 `create_time`，查询/清理改用 `CreateTime`。
+2. 根 pom 未继承 `spring-boot-starter-parent`、无 `-parameters`，控制器里不写名字的 `@RequestParam` 反射取不到参数名 → 运行期 500。新端点全部显式命名，并补齐 `OpeLogController` / `FlowController`。
+
+**验证证据**：e2e **205/205**；`reconcile.mjs` 0 差异；`verify.sh --skip-build --with-ui --negative-test`
+9 环节全绿；UI 实机走查 **7/7** 页（console 0 error、无 JS 异常、无 HTTP≥400），截图 12 张，
+其中 V1.2 8 张落 `docs/evidence/v1.2/`。
 
 ## V2.0 生产可用（2026-12-26）
 
@@ -309,3 +434,56 @@ bash scripts/verify.sh --ci --skip-build --with-ui   # 13 环节门禁（含 UI 
   - 各服务 `@MapperScan` 增加 `com.wms_warehouse.common.idempotent`
 - 2026-11-05 V8.0 拆分完成：单体零跨域引用（controller/service 均单域依赖），
   按域整体搬迁 + OpeLog/OpeLogMapper 下沉 wms-common + MapperScan 加扫 common.log 包。
+
+## 文档导航
+
+| 目录 | 内容 |
+|---|---|
+| `docs/WMS-版本路线图.md` | 版本路线图与优先级取舍 |
+| `docs/requirements/` | V1.1 / V1.2 / V2.0 / V3.1 / V3.2 需求（含边界与非目标） |
+| `docs/plans/` | 各版本实现计划与落地步骤 |
+| `docs/design/` | 设计文档（状态机、一致性、缺陷表） |
+| `docs/design/ui/` | V1.1 与 V3.1 / V3.2 交互效果图（可直接浏览器打开） |
+| `docs/sql/` | `V2.0__wms_inventory_split.sql`、`V3.1__pda_barcode_taskpool.sql`、`V3.2__site_exception_alert.sql`、`V3.2.1__shipping_label_templates.sql` |
+| `docs/evidence/` | 每个版本的实机截图证据 |
+| `scripts/` | 建库/迁移/备份/恢复/演练/启动/停止/e2e/对账/UI 走查/门禁 |
+| `ci/verify-pipeline.yml` | CI 流水线定义（无 git remote 的环境可直接作为 Jenkins/GitLab 模板） |
+
+## 技术栈
+
+| 层 | 选型 |
+|---|---|
+| 语言/运行时 | Java 21 |
+| 框架 | Spring Boot 3.2.5、Spring Cloud 2023.0.3、Spring Cloud Alibaba 2023.0.1.3（Nacos） |
+| 网关/调用 | Spring Cloud Gateway、OpenFeign（含 HMAC 签名拦截器） |
+| 消息 | RocketMQ 5.3.1（事务消息、死信、幂等消费） |
+| 持久层 | MyBatis-Plus、MySQL 8（`wms_warehouse` 主库 + `wms_inventory` 库存库，双数据源 `@DS`） |
+| 前端 | Vue 2.7.16、Element UI 2.15、axios |
+| 验证 | 自研 e2e（Node）+ 无头浏览器 UI 走查 + 对账脚本 + `verify.sh --ci` |
+
+## 排错速查
+
+| 现象 | 检查 |
+|---|---|
+| 全部列表空 + 「无法连接后端网关（8100）」 | `netstat -ano \| grep -E ':8100\|:9040'`，没监听就跑 `bash scripts/cloud-up.sh --with-web` |
+| 登录后跳回登录页 / 401 | `sys_session` token 过期，重新登录 `admin / admin123` |
+| 首页「后端连通检测」失败 | 网关需有 `/health` 路由（已配），wms-system 需有 `HealthController`（已加）；直连 8141/health 与经 8100/health 各打一次对照 |
+| 单个页面 404 | 前端 api 的 `/api/demo` 前缀由 `vue.config.js` 的 `pathRewrite` 剥掉，网关按 `/wms_xxx/**` 路由；对照 `wms-gateway/application.yml` |
+| 带字典的页面弹「请求失败」但 HTTP 200 | 看响应体是否裸数组 `[...]`（无 `code`）：只读接口必须 `Result.ok(...)`，且 `sys_dict_data` 存在 |
+| HTTP 200 但 `code:500` | 看后端日志 `Caused by`；生成器分页是 **POST** `/page`，用 GET 探测会撞 `GET /{id}` 报假 500 |
+| 网关 503 但直连服务正常 | Nacos 注册 IP/端口不对，确认启动参数带 `--spring.cloud.nacos.discovery.ip=127.0.0.1` |
+| `Could not resolve placeholder` | `DB_PASSWORD` / `app.internal.token` 无默认值，须由 `cloud-up.sh` 或环境变量注入（公开仓库不存明文口令） |
+
+## 贡献与反馈
+
+- 提交前请跑 `bash scripts/verify.sh --ci --skip-build --with-ui`，保证门禁全绿；
+- Issue / PR 模板见 `.github/`，贡献约定见 [CONTRIBUTING.md](.github/CONTRIBUTING.md)；
+- 发现的坑欢迎补充到 `docs/`，这个项目的每个"取舍"都有对应的记录。
+
+## 许可证
+
+[Apache License 2.0](./LICENSE)
+
+---
+
+**如果这个项目帮你少踩一个坑，点个 ⭐ Star 是最好的鼓励**，也方便你下次找到它。
