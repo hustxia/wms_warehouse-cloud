@@ -161,9 +161,10 @@ start_service wms-master    8142
 start_service wms-inbound   8143
 start_service wms-outbound  8144
 start_service wms-inventory 8145
+start_service wms-pda       8146
 start_service wms-gateway   8100
 
-echo "等待 6 个服务注册到 Nacos ..."
+echo "等待 7 个服务注册到 Nacos ..."
 count=0
 for i in $(seq 1 90); do
   # 服务还没注册时 grep -o 无匹配返回 1；pipefail + set -e 会把整个脚本杀掉
@@ -172,7 +173,7 @@ for i in $(seq 1 90); do
     | grep -o 'wms-[a-z]*' | sort -u | wc -l; } || true )
   count=${count:-0}
   # 不能用 `[ ... ] && break`：条件为假时整个列表返回 1，set -e 同样会退出
-  if [ "$count" -ge 6 ]; then
+  if [ "$count" -ge 7 ]; then
     break
   fi
   sleep 1

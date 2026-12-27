@@ -187,8 +187,9 @@ public class BuiltinFlowService implements FlowService {
         }
         String operName = UserContext.getUsername();
         jdbcTemplate.update(
-                "INSERT INTO sys_flow_task(flow_code, biz_table, biz_id, from_status, to_status, action, "
-                        + "comment, oper_user_id, oper_name) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO sys_flow_task(id, flow_code, biz_table, biz_id, from_status, to_status, action, "
+                        + "comment, oper_user_id, oper_name) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                com.baomidou.mybatisplus.core.toolkit.IdWorker.getId(),
                 def.code, def.tableName, bizId, from, to, action, comment,
                 UserContext.getUserId(), StringUtils.hasText(operName) ? operName : "system");
     }

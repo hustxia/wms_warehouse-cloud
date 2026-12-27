@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -69,6 +70,16 @@ public class TokenStore {
                 Timestamp.valueOf(newExpire), token);
         cache.put(token, new Entry(username, now.plusSeconds(CACHE_TTL_SECONDS)));
         return username;
+    }
+
+    /** 按用户名取用户ID（V3.2 审批角色校验需要 UserContext.userId） */
+    public Long userIdOf(String username) {
+        if (username == null || username.isBlank()) {
+            return null;
+        }
+        List<Long> rows = jdbcTemplate.queryForList(
+                "SELECT id FROM sys_user WHERE username = ? AND deleted = 0 LIMIT 1", Long.class, username);
+        return rows.isEmpty() ? null : rows.get(0);
     }
 
     public void remove(String token) {

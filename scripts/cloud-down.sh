@@ -8,7 +8,7 @@
 #   bash scripts/cloud-down.sh --only 8143 8144 8145  # 只停指定端口
 set -uo pipefail
 
-PORTS=(8100 8141 8142 8143 8144 8145)
+PORTS=(8100 8141 8142 8143 8144 8145 8146)
 EXTRA=()
 if [ "${1:-}" = "--only" ]; then
   shift

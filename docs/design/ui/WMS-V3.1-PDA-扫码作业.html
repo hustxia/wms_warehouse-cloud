@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>WMS V3.1 · PDA 扫码作业效果图</title>
+<style>
+:root{
+  --app-primary:#e1251b;
+  --app-primary-soft:rgba(225,37,27,.10);
+  --ink:#18202c;
+  --ink-2:#4b5768;
+  --ink-3:#8590a0;
+  --line:#e4e8ef;
+  --paper:#f4f6f8;
+  --surface:#ffffff;
+  --ok:#0f8a5f;
+  --ok-soft:#e7f7f0;
+  --warn:#c96a00;
+  --warn-soft:#fff3e3;
+  --bad:#c62f25;
+  --bad-soft:#fdeceb;
+  --radius:10px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#e9edf2;color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei','Segoe UI',sans-serif;
+  -webkit-font-smoothing:antialiased}
+.deck{display:flex;gap:26px;flex-wrap:wrap;justify-content:center;padding:28px 18px 44px}
+.deck-note{width:100%;max-width:1240px;margin:0 auto 4px;display:flex;flex-wrap:wrap;gap:12px;align-items:baseline}
+.deck-note h1{font-size:20px;margin:0;letter-spacing:-.02em}
+.deck-note p{margin:0;color:var(--ink-2);font-size:13px}
+.phone{width:390px;min-height:760px;background:var(--paper);border-radius:22px;
+  box-shadow:0 18px 44px rgba(24,32,44,.16),0 0 0 7px #1b2430;overflow:hidden;position:relative}
+.cap{font-size:12px;color:var(--ink-2);text-align:center;margin:0 0 8px;font-weight:600;letter-spacing:.04em}
+
+/* 顶栏：工业终端感——深石板底 + 朱红细条，不做渐变 */
+.top{background:#1b2430;color:#fff;padding:14px 16px 12px;position:relative}
+.top:after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--app-primary)}
+.top-row{display:flex;align-items:center;justify-content:space-between}
+.brand{font-size:15px;font-weight:700;letter-spacing:.02em}
+.brand small{display:block;font-size:10px;color:#9aa8bb;font-weight:500;margin-top:2px;letter-spacing:.08em}
+.who{font-size:11px;background:#2c3848;border:1px solid #3d4c60;border-radius:20px;padding:4px 9px;color:#dbe3ee}
+.tabs{display:flex;gap:4px;margin-top:12px}
+.tab{flex:1;text-align:center;font-size:12px;padding:7px 4px;border-radius:7px;color:#a9b6c8;background:#253140}
+.tab.on{background:var(--app-primary);color:#fff;font-weight:700}
+
+.body{padding:14px}
+/* 扫码输入条：PDA 主角，占据视觉最高层级 */
+.scan box,.scan{display:block;background:var(--surface);border:2px solid var(--app-primary);
+  border-radius:var(--radius);padding:10px 12px;box-shadow:0 0 0 4px var(--app-primary-soft)}
+.scan-label{font-size:11px;color:var(--app-primary);font-weight:700;letter-spacing:.06em;
+  display:flex;align-items:center;justify-content:space-between}
+.scan-label .ready{font-size:10px;color:var(--ok);background:var(--ok-soft);padding:2px 7px;border-radius:20px}
+.scan-value{font-size:15px;font-weight:700;letter-spacing:.03em;margin-top:7px;font-variant-numeric:tabular-nums}
+.scan-value .cursor{display:inline-block;width:2px;height:17px;background:var(--app-primary);vertical-align:-3px;margin-left:2px}
+.scan-hint{font-size:11px;color:var(--ink-3);margin-top:5px}
+
+.kicker{font-size:11px;font-weight:700;color:var(--ink-3);letter-spacing:.08em;margin:16px 0 8px;
+  display:flex;justify-content:space-between;align-items:center}
+.kicker b{color:var(--app-primary)}
+
+/* 任务卡：左侧色条表状态，不用万物皆卡片 */
+.task{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--ink-3);
+  border-radius:8px;padding:11px 12px;margin-bottom:9px}
+.task.pool{border-left-color:var(--warn)}
+.task.mine{border-left-color:var(--app-primary)}
+.task.done{border-left-color:var(--ok)}
+.task-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.task-no{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.pill{font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap}
+.pill.pool{background:var(--warn-soft);color:var(--warn)}
+.pill.mine{background:var(--app-primary-soft);color:var(--app-primary)}
+.pill.done{background:var(--ok-soft);color:var(--ok)}
+.task-meta{margin-top:7px;font-size:12px;color:var(--ink-2);line-height:1.65}
+.task-meta strong{color:var(--ink);font-weight:600}
+.qty{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink)}
+.task-foot{display:flex;gap:8px;margin-top:9px}
+.btn{border:0;border-radius:7px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;background:#eef1f6;color:var(--ink-2)}
+.btn.primary{background:var(--app-primary);color:#fff;flex:1}
+.btn.ghost{background:#fff;border:1px solid var(--line);color:var(--ink-2)}
+
+/* 作业表单：大按钮、粗分隔，适合戴手套点按 */
+.doc{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:10px}
+.doc-row{display:flex;justify-content:space-between;align-items:baseline;padding:6px 0;border-bottom:1px dashed var(--line);font-size:12px}
+.doc-row:last-child{border-bottom:0}
+.doc-row span{color:var(--ink-3)}
+.doc-row b{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.field{margin-bottom:10px}
+.field label{display:block;font-size:11px;font-weight:700;color:var(--ink-2);margin-bottom:5px;letter-spacing:.04em}
+.field .val{background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:10px 11px;
+  font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;display:flex;justify-content:space-between;align-items:center}
+.field .val.ok{border-color:var(--ok);background:var(--ok-soft)}
+.field .val.bad{border-color:var(--bad);background:var(--bad-soft)}
+.field .val em{font-style:normal;font-size:11px;font-weight:700}
+.field .val.ok em{color:var(--ok)}
+.field .val.bad em{color:var(--bad)}
+.submit{width:100%;border:0;border-radius:9px;background:var(--app-primary);color:#fff;
+  font-size:15px;font-weight:800;padding:14px;letter-spacing:.04em;margin-top:4px}
+.submit:disabled{background:#b9c2cf}
+
+.alert{border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.6;margin-top:10px}
+.alert.bad{background:var(--bad-soft);border-left:4px solid var(--bad);color:#8f221b}
+.alert.ok{background:var(--ok-soft);border-left:4px solid var(--ok);color:#0a6646}
+.alert b{display:block;font-size:12px;margin-bottom:2px}
+
+/* 标签预览：真实打印比例 */
+.label{background:#fff;border:2px dashed #9aa6b6;border-radius:6px;padding:14px 12px;margin-top:10px}
+.label .l-name{font-size:16px;font-weight:800}
+.label .l-code{font-size:12px;color:var(--ink-2);margin-top:4px;font-variant-numeric:tabular-nums}
+.bars{height:34px;margin-top:9px;background:repeating-linear-gradient(90deg,#18202c 0 2px,#fff 2px 4px,#18202c 4px 5px,#fff 5px 8px,#18202c 8px 11px,#fff 11px 13px)}
+.label .l-foot{font-size:10px;color:var(--ink-3);margin-top:5px;text-align:center;letter-spacing:.14em;font-variant-numeric:tabular-nums}
+
+.bottom{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);
+  display:flex;padding:8px 6px 10px}
+.bottom div{flex:1;text-align:center;font-size:10px;color:var(--ink-3);font-weight:600}
+.bottom div.on{color:var(--app-primary)}
+.bottom div .ic{display:block;font-size:16px;line-height:1.2;margin-bottom:2px}
+</style>
+</head>
+<body>
+<div class="deck">
+  <div class="deck-note">
+    <h1>WMS V3.1 · PDA 扫码作业效果图</h1>
+    <p>390px 手持终端视口 · 工业实用风 · 沿用项目主色 <code>--app-primary: #e1251b</code> 与 ElementUI 卡片语法 · 扫码枪回车即提交</p>
+  </div>
+
+  <!-- 屏 1：任务池与抢单 -->
+  <div>
+    <p class="cap">① 任务池 · 抢单 / 指派</p>
+    <div class="phone">
+      <div class="top">
+        <div class="top-row"><div class="brand">织仓 PDA<small>WAREHOUSE HANDHELD</small></div><div class="who">admin · 1号仓</div></div>
+        <div class="tabs"><div class="tab on">任务池</div><div class="tab">收货</div><div class="tab">上架</div><div class="tab">拣货</div></div>
+      </div>
+      <div class="body">
+        <div class="kicker"><span>待抢任务</span><b>6 条</b></div>
+        <div class="task pool">
+          <div class="task-head"><span class="task-no">POOL-PK-1001 · 拣货</span><span class="pill pool">待抢</span></div>
+          <div class="task-meta">出库单 <strong>OB-DEMO-0001</strong> · 库位 <strong>A-01-01</strong><br>SKU-1001 纯棉T恤 白色 L · 批次 B20280101</div>
+          <div class="task-foot"><span class="qty">8 件</span><button class="btn primary">抢单开始</button></div>
+        </div>
+        <div class="task mine">
+          <div class="task-head"><span class="task-no">POOL-PW-1001 · 上架</span><span class="pill mine">已指派给我</span></div>
+          <div class="task-meta">入库单 <strong>IB-DEMO-0001</strong> · 目标库位 <strong>A-01-01</strong><br>SKU-1001 纯棉T恤 白色 L · 批次 B20280101</div>
+          <div class="task-foot"><span class="qty">20 件</span><button class="btn primary">去上架</button><button class="btn ghost">释放</button></div>
+        </div>
+        <div class="task done">
+          <div class="task-head"><span class="task-no">POOL-PK-1000 · 拣货</span><span class="pill done">已完成</span></div>
+          <div class="task-meta">出库单 OB-DEMO-0001 · admin · 10:42 完成</div>
+        </div>
+        <div class="kicker"><span>作业进度</span><b>POOL 4 / DOING 1 / DONE 1</b></div>
+      </div>
+      <div class="bottom"><div class="on"><span class="ic">▤</span>任务池</div><div><span class="ic">▣</span>收货</div><div><span class="ic">↥</span>上架</div><div><span class="ic">↦</span>拣货</div><div><span class="ic">✓</span>复核</div></div>
+    </div>
+  </div>
+
+  <!-- 屏 2：扫码收货（校验通过） -->
+  <div>
+    <p class="cap">② 扫码收货 · 防错通过</p>
+    <div class="phone">
+      <div class="top">
+        <div class="top-row"><div class="brand">扫码收货<small>RECEIVE · IB-DEMO-0001</small></div><div class="who">admin</div></div>
+        <div class="tabs"><div class="tab">任务池</div><div class="tab on">收货</div><div class="tab">上架</div><div class="tab">拣货</div></div>
+      </div>
+      <div class="body">
+        <div class="scan">
+          <div class="scan-label"><span>扫描 SKU 条码（回车确认）</span><span class="ready">● 枪已就绪</span></div>
+          <div class="scan-value">6900000000011<span class="cursor"></span></div>
+          <div class="scan-hint">已匹配：SKU-1001 纯棉T恤 白色 L</div>
+        </div>
+        <div class="kicker"><span>单据明细</span><b>第 1 / 3 行</b></div>
+        <div class="doc">
+          <div class="doc-row"><span>SKU</span><b>SKU-1001 · 纯棉T恤 白色 L</b></div>
+          <div class="doc-row"><span>计划 / 已收</span><b>20 / 0 件</b></div>
+          <div class="doc-row"><span>批次</span><b>B20280101</b></div>
+        </div>
+        <div class="field"><label>库位码（扫描后回车）</label><div class="val ok">A-01-01 <em>✓ 库位匹配</em></div></div>
+        <div class="field"><label>批次码（扫描后回车）</label><div class="val ok">B20280101 <em>✓ 批次匹配</em></div></div>
+        <div class="field"><label>实收数量</label><div class="val">20 件 <em>≤ 剩余 20</em></div></div>
+        <div class="alert ok"><b>四重校验通过</b>SKU / 库位 / 批次 / 数量均符合单据，提交后经 V2.0 事务消息同步库存。</div>
+        <button class="submit">确认收货 · 20 件</button>
+      </div>
+      <div class="bottom"><div><span class="ic">▤</span>任务池</div><div class="on"><span class="ic">▣</span>收货</div><div><span class="ic">↥</span>上架</div><div><span class="ic">↦</span>拣货</div><div><span class="ic">✓</span>复核</div></div>
+    </div>
+  </div>
+
+  <!-- 屏 3：拣货防错拦截 -->
+  <div>
+    <p class="cap">③ 扫码拣货 · 扫错库位当场拦截</p>
+    <div class="phone">
+      <div class="top">
+        <div class="top-row"><div class="brand">扫码拣货<small>PICK · POOL-PK-1001</small></div><div class="who">admin</div></div>
+        <div class="tabs"><div class="tab">任务池</div><div class="tab">收货</div><div class="tab">上架</div><div class="tab on">拣货</div></div>
+      </div>
+      <div class="body">
+        <div class="scan">
+          <div class="scan-label"><span>扫描目标库位码</span><span class="ready">● 枪已就绪</span></div>
+          <div class="scan-value">A-02-09<span class="cursor"></span></div>
+          <div class="scan-hint">任务要求库位：A-01-01</div>
+        </div>
+        <div class="field"><label>库位校验</label><div class="val bad">A-02-09 <em>✕ 库位不符</em></div></div>
+        <div class="alert bad"><b>拦截：库位不符</b>当前任务库位为 A-01-01，扫到 A-02-09。请重新扫描正确库位，本次未写入任何库存或单据。</div>
+        <div class="kicker"><span>任务明细</span><b>待拣 8 件</b></div>
+        <div class="doc">
+          <div class="doc-row"><span>出库单</span><b>OB-DEMO-0001</b></div>
+          <div class="doc-row"><span>库位 / 批次</span><b>A-01-01 / B20280101</b></div>
+          <div class="doc-row"><span>SKU</span><b>SKU-1001 · 纯棉T恤 白色 L</b></div>
+          <div class="doc-row"><span>任务量 / 已拣</span><b>8 / 0 件</b></div>
+        </div>
+        <button class="submit" disabled>修正扫码后可确认</button>
+      </div>
+      <div class="bottom"><div><span class="ic">▤</span>任务池</div><div><span class="ic">▣</span>收货</div><div><span class="ic">↥</span>上架</div><div class="on"><span class="ic">↦</span>拣货</div><div><span class="ic">✓</span>复核</div></div>
+    </div>
+  </div>
+
+  <!-- 屏 4：标签模板与复核 -->
+  <div>
+    <p class="cap">④ 标签打印预览 · 复核发运</p>
+    <div class="phone">
+      <div class="top">
+        <div class="top-row"><div class="brand">标签 / 复核<small>LABEL &amp; CHECK</small></div><div class="who">admin</div></div>
+        <div class="tabs"><div class="tab">标签模板</div><div class="tab on">复核发运</div></div>
+      </div>
+      <div class="body">
+        <div class="kicker"><span>SKU 商品标签 · 60×40mm</span><b>TPL-SKU</b></div>
+        <div class="label">
+          <div class="l-name">纯棉T恤 白色 L</div>
+          <div class="l-code">SKU-1001 · 规格 L / 单位 件</div>
+          <div class="bars"></div>
+          <div class="l-foot">6900000000011</div>
+        </div>
+        <div class="kicker"><span>复核扫描</span><b>2 / 3 行</b></div>
+        <div class="doc">
+          <div class="doc-row"><span>OB-DEMO-0001</span><b>已拣 20 件</b></div>
+          <div class="doc-row"><span>已核对</span><b>SKU-1001 × 8 ✓ · SKU-1002 × 12 ✓</b></div>
+        </div>
+        <div class="alert ok"><b>复核通过后可发运</b>未通过时 /pda/ship 拒绝提交；承运商与运单号在发运时录入。</div>
+        <button class="submit">复核完成 · 去发运</button>
+      </div>
+      <div class="bottom"><div><span class="ic">▤</span>任务池</div><div><span class="ic">▣</span>收货</div><div><span class="ic">↥</span>上架</div><div><span class="ic">↦</span>拣货</div><div class="on"><span class="ic">✓</span>复核</div></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

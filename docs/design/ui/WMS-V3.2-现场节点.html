@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>WMS V3.2 效果图 · 现场节点（预约月台 / 打包称重 / 集货装车）</title>
+<style>
+:root{--app-primary:#e1251b;--app-primary-soft:rgba(225,37,27,.09);--bg:#f5f7fb;--line:#edf0f6;--text:#1f2937;--sub:#8a94a6;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;}
+body{background:var(--bg);color:var(--text);font-size:13px;}
+.layout{display:flex;min-height:100vh;}
+.sider{width:232px;background:#fff;border-right:1px solid var(--line);padding:0 10px;flex:0 0 232px;}
+.brand{display:flex;align-items:center;gap:10px;height:60px;border-bottom:1px solid #f0f3f9;}
+.brand-mark{width:34px;height:34px;line-height:34px;text-align:center;border-radius:10px;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--app-primary),#ff6a3d);}
+.brand-name{font-size:14px;font-weight:700;}.brand-sub{font-size:10px;color:#a5aec4;letter-spacing:2px;}
+.menu-group{margin:14px 8px 6px;font-size:12px;color:var(--sub);}
+.menu-item{padding:9px 12px;border-radius:8px;color:#4b5563;margin-bottom:2px;}
+.menu-item.active{background:var(--app-primary-soft);color:var(--app-primary);font-weight:600;}
+.main{flex:1;padding:16px 20px;min-width:0;}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
+.crumb{font-size:16px;font-weight:700;}.crumb span{font-size:12px;color:var(--sub);font-weight:400;margin-left:10px;}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px;}
+.card h3{font-size:14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;}
+.card h3 small{color:var(--sub);font-weight:400;}
+.docks{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px;}
+.dock{border:1px solid var(--line);border-radius:10px;padding:12px;}
+.dock b{font-size:15px;}.dock .d-sub{color:var(--sub);font-size:12px;margin:4px 0 8px;}
+.dock.free{border-top:3px solid #1a9e54;}.dock.busy{border-top:3px solid var(--app-primary);}
+.btn{border:none;border-radius:8px;padding:8px 14px;background:var(--app-primary);color:#fff;cursor:pointer;}
+.btn.ghost{background:#fff;color:#4b5563;border:1px solid #e2e7f0;}
+.btn.soft{background:var(--app-primary-soft);color:var(--app-primary);}
+table{width:100%;border-collapse:collapse;}
+th{background:#fafbfe;color:var(--sub);font-weight:500;text-align:left;padding:10px;border-bottom:1px solid var(--line);white-space:nowrap;}
+td{padding:11px 10px;border-bottom:1px solid #f4f6fb;}
+.tag{display:inline-block;padding:2px 9px;border-radius:6px;font-size:12px;}
+.t-blue{background:#eef4ff;color:#3b6fd4;}.t-green{background:#e9f9ef;color:#1a9e54;}.t-red{background:var(--app-primary-soft);color:var(--app-primary);}
+.t-orange{background:#fff4e6;color:#d97b12;}.t-gray{background:#f1f3f8;color:#8a94a6;}.t-purple{background:#f3efff;color:#7a5af5;}
+.link{color:var(--app-primary);margin-right:12px;cursor:pointer;white-space:nowrap;}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;}
+.notice{background:var(--app-primary-soft);border-radius:8px;padding:10px 12px;color:var(--app-primary);margin-bottom:12px;}
+.label{border:1px dashed #d6dbe8;border-radius:8px;padding:12px;width:250px;background:#fff;}
+.label b{font-size:14px;}.label div{margin-top:4px;color:#4b5563;}
+.barcode{font-family:"Consolas",monospace;letter-spacing:2px;background:repeating-linear-gradient(90deg,#1f2937 0 2px,#fff 2px 4px);height:34px;margin:8px 0 2px;}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">织</div><div><div class="brand-name">织仓 WMS</div><div class="brand-sub">WAREHOUSE</div></div></div>
+    <div class="menu-group">入库管理</div>
+    <div class="menu-item">入库单</div><div class="menu-item active">预约收货</div><div class="menu-item">月台管理</div>
+    <div class="menu-group">出库管理</div>
+    <div class="menu-item">出库单</div><div class="menu-item">订单池</div><div class="menu-item">打包称重</div><div class="menu-item">集货装车</div>
+    <div class="menu-group">运营闭环（V3.2）</div>
+    <div class="menu-item">异常单与审批</div><div class="menu-item">库存调整单</div><div class="menu-item">预警中心</div><div class="menu-item">盘点计划</div><div class="menu-item">运营看板</div>
+  </aside>
+  <main class="main">
+    <div class="topbar"><div class="crumb">现场节点<span>预约 → 到货(占月台) → 收货 → 复核 → 打包称重 → 集货装车 → 发运</span></div>
+      <div><button class="btn soft">＋ 新建预约</button> <button class="btn ghost">导出 CSV</button></div></div>
+
+    <div class="card">
+      <h3>月台实时占用<small>到货登记即条件 UPDATE 占月台，并发仅 1 次成功</small></h3>
+      <div class="docks">
+        <div class="dock busy"><b>D001 收货月台1</b><div class="d-sub">收货 · 仓库 1001</div><span class="tag t-red">占用中</span><div class="d-sub" style="margin-top:6px">AP-E2E-0001 · 沪A12345</div></div>
+        <div class="dock free"><b>D002 收货月台2</b><div class="d-sub">收货 · 仓库 1001</div><span class="tag t-green">空闲</span><div class="d-sub" style="margin-top:6px">可用于到货登记</div></div>
+        <div class="dock free"><b>D003 发货月台1</b><div class="d-sub">发货 · 仓库 1001</div><span class="tag t-green">空闲</span><div class="d-sub" style="margin-top:6px">装车发运可用</div></div>
+        <div class="dock busy"><b>D004 收发共用</b><div class="d-sub">收发 · 仓库 1001</div><span class="tag t-gray">已停用</span><div class="d-sub" style="margin-top:6px">占用中不可停用</div></div>
+      </div>
+      <table>
+        <thead><tr><th>预约单号</th><th>入库单</th><th>车牌</th><th>预计到货</th><th>实际到货</th><th>月台</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>AP-E2E-0001</td><td>IB20261226001</td><td>沪A12345</td><td>12-26 09:00</td><td>12-26 09:12</td><td>D001</td><td><span class="tag t-blue">已到货</span></td><td><span class="link">开始收货</span><span class="link">取消</span></td></tr>
+          <tr><td>AP-E2E-0002</td><td>IB20261226002</td><td>苏B67890</td><td>12-26 14:00</td><td>—</td><td>未分配</td><td><span class="tag t-orange">已预约</span></td><td><span class="link">到货登记</span><span class="link">取消</span></td></tr>
+          <tr><td>AP-DEMO-0001</td><td>IB-DEMO-0001</td><td>沪A12345</td><td>12-20 09:00</td><td>12-20 09:12</td><td>D001</td><td><span class="tag t-green">已完成</span></td><td><span class="link">详情</span></td></tr>
+          <tr><td>AP-DEMO-0002</td><td>IB-DEMO-0002</td><td>苏B67890</td><td>12-21 14:00</td><td>—</td><td>—</td><td><span class="tag t-gray">已取消</span></td><td><span class="link">详情</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="cols">
+      <div class="card">
+        <h3>打包称重<small>理论重量 = Σ SKU.weight × 数量，偏差 &gt; 5% 拦截</small></h3>
+        <table>
+          <thead><tr><th>箱号</th><th>出库单</th><th>理论/实测(kg)</th><th>偏差</th><th>状态</th><th>操作</th></tr></thead>
+          <tbody>
+            <tr><td>PK-E2E-0001</td><td>OB20261226002</td><td>12.500 / 12.400</td><td><span class="tag t-green">0.8%</span></td><td><span class="tag t-green">已打包</span></td><td><span class="link">面单</span><span class="link">装箱单</span></td></tr>
+            <tr><td>PK-E2E-0002</td><td>OB20261226002</td><td>8.000 / 9.100</td><td><span class="tag t-red">13.8%</span></td><td><span class="tag t-red">称重异常</span></td><td><span class="link">重新称重</span><span class="link">登记异常</span></td></tr>
+            <tr><td>PK-DEMO-0001</td><td>OB-DEMO-0001</td><td>12.500 / 12.400</td><td><span class="tag t-green">0.8%</span></td><td><span class="tag t-green">已打包</span></td><td><span class="link">面单</span></td></tr>
+          </tbody>
+        </table>
+        <div class="notice" style="margin-top:12px">称重异常（WEIGHT_MISMATCH）的包裹不能打包、不能装车；复核未通过（wms_pda_check_record ≠ PASSED）的出库单不能进入集货。</div>
+        <div class="label"><b>SKU1001 织仓标准件</b><div>箱号：PK-E2E-0001　运单：SF20261226001</div><div>承运商：顺丰速运　收件：上海浦东 张经理</div><div class="barcode"></div><div style="text-align:center;color:var(--sub)">PK-E2E-0001</div></div>
+      </div>
+      <div class="card">
+        <h3>集货装车 · LD-E2E-0001<small>LOADING → SEALED → SHIPPED</small></h3>
+        <table>
+          <thead><tr><th>出库单</th><th>包裹</th><th>集货位</th><th>复核</th><th>装车时间</th></tr></thead>
+          <tbody>
+            <tr><td>OB20261226002</td><td>PK-E2E-0001</td><td>STAGE-A01</td><td><span class="tag t-green">PASSED</span></td><td>12-26 16:10</td></tr>
+            <tr><td>OB20261226003</td><td>PK-E2E-0003</td><td>STAGE-A01</td><td><span class="tag t-green">PASSED</span></td><td>12-26 16:18</td></tr>
+          </tbody>
+        </table>
+        <div style="margin:12px 0"><button class="btn soft">＋ 集货加入</button> <button class="btn">封签 SEAL-E2E-001</button> <button class="btn ghost">装车发运</button></div>
+        <table>
+          <thead><tr><th>装车单号</th><th>承运商/车牌</th><th>封签号</th><th>状态</th><th>发运结果</th></tr></thead>
+          <tbody>
+            <tr><td>LD-E2E-0001</td><td>顺丰速运 · 沪C88888</td><td>SEAL-E2E-001</td><td><span class="tag t-blue">已封签</span></td><td>待发运</td></tr>
+            <tr><td>LD-DEMO-0001</td><td>顺丰速运 · 沪C88888</td><td>SEAL-DEMO-001</td><td><span class="tag t-green">已发运</span></td><td>2 单 SHIPPED，wms_shipment 已落行</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

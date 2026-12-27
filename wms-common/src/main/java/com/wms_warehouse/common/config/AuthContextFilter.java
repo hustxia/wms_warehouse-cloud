@@ -87,6 +87,8 @@ public class AuthContextFilter extends OncePerRequestFilter {
                 return;
             }
             UserContext.setUsername(username);
+            // V3.2 F-08：审批节点 roleCode 校验依赖 UserContext.userId，不能只填 username
+            UserContext.setUserId(tokenStore.userIdOf(username));
             try {
                 filterChain.doFilter(request, response);
             } finally {
