@@ -17,6 +17,10 @@
 > 由单体 `wms_warehouse-server` 按业务域拆分而来：8 个模块、21+ 张业务表，从 V1.0 到 V3.2 持续演进，
 > 每一步都留下需求、设计、迁移与实机验证证据。
 
+> **English**: wms_warehouse-cloud — an open-source WMS built as Spring Cloud microservices (Spring Boot 3.2.5, Spring Cloud 2023, Nacos, OpenFeign, RocketMQ 5, MySQL 8, Vue). It covers receiving and put-away, FEFO batch allocation, a single inventory write entry, stocktaking, picking and PDA scanning, backed by RocketMQ transactional messages, HMAC-signed internal APIs and 814 end-to-end assertions enforced by CI.
+
+<!-- 搜索关键词：WMS 仓储管理系统 仓库管理 库存管理 微服务 Spring Cloud Nacos RocketMQ 事务消息 FEFO 批次 盘点 PDA 拣货 Java 21 Spring Boot 3 毕业设计 warehouse management system inventory logistics microservices spring boot java -->
+
 ## 为什么值得看
 
 | 你可能踩过的坑 | 这个项目怎么处理 |
@@ -487,3 +491,16 @@ bash scripts/verify.sh --ci --skip-build --with-ui   # 13 环节门禁（含 UI 
 ---
 
 **如果这个项目帮你少踩一个坑，点个 ⭐ Star 是最好的鼓励**，也方便你下次找到它。
+
+<!-- TRAFFIC-BOOST:START -->
+
+## 相关项目与全仓导航
+
+| 分组 | 仓库 |
+|---|---|
+| 代码生成与 AI 工程 | [majiang-codegen](https://github.com/hustxia/majiang-codegen) · [majiang-codegen-mcp](https://github.com/hustxia/majiang-codegen-mcp) · [codegen-from-scratch](https://github.com/hustxia/codegen-from-scratch) · [agent_skill_hub](https://github.com/hustxia/agent_skill_hub) · [agent_fleet_console](https://github.com/hustxia/agent_fleet_console) |
+| 企业业务系统 | [erp_system](https://github.com/hustxia/erp_system) · [supplier_procurement](https://github.com/hustxia/supplier_procurement) · [wms_warehouse-cloud](https://github.com/hustxia/wms_warehouse-cloud) · [property_management](https://github.com/hustxia/property_management) · [village_affairs](https://github.com/hustxia/village_affairs) · [hotel](https://github.com/hustxia/hotel) · [flow_orchestrator](https://github.com/hustxia/flow_orchestrator) · [Joy-Collection-Mall](https://github.com/hustxia/Joy-Collection-Mall) |
+| 开源中文书 | [Java-backend](https://github.com/hustxia/Java-backend) · [Anti-fraud-Guide](https://github.com/hustxia/Anti-fraud-Guide) · [love-studies](https://github.com/hustxia/love-studies) · [life-stop-loss-handbook](https://github.com/hustxia/life-stop-loss-handbook) |
+
+> 全部开源项目导航见作者主页：<https://github.com/hustxia> · 参与贡献见 [CONTRIBUTING](.github/CONTRIBUTING.md)
+<!-- TRAFFIC-BOOST:END -->
