@@ -31,9 +31,25 @@ public class V32ReportController {
         return Result.ok(reportService.locationUtilization(warehouseId));
     }
 
+    @GetMapping("/wms_inventory/reports/location-utilization/zone")
+    public Result<Map<String, Object>> locationUtilizationByZone(
+            @RequestParam(value = "warehouseId", required = false) Long warehouseId) {
+        return Result.ok(reportService.locationUtilizationByZone(warehouseId));
+    }
+
     @GetMapping("/wms_inventory/reports/location-utilization/export")
     public ResponseEntity<byte[]> locationUtilizationExport(
-            @RequestParam(value = "warehouseId", required = false) Long warehouseId) {
+            @RequestParam(value = "warehouseId", required = false) Long warehouseId,
+            @RequestParam(value = "dimension", required = false, defaultValue = "location") String dimension) {
+        if ("zone".equalsIgnoreCase(dimension)) {
+            Map<String, Object> data = reportService.locationUtilizationByZone(warehouseId);
+            return CsvExport.response("库区利用率.csv",
+                    List.of("库区ID", "库区编码", "库区名称", "库位数", "使用数", "满库数", "空库数",
+                            "容量未配置数", "容量合计", "在库合计", "利用率"),
+                    List.of("zoneId", "zoneCode", "zoneName", "locationCount", "usedCount", "fullCount", "idleCount",
+                            "noCapacityCount", "capacitySum", "onHandSum", "utilizationRate"),
+                    rows(data));
+        }
         Map<String, Object> data = reportService.locationUtilization(warehouseId);
         return CsvExport.response("库位利用率.csv",
                 List.of("库位ID", "库位编码", "仓库ID", "库区ID", "库位类型", "最大容量", "在库量", "已分配", "已锁定",

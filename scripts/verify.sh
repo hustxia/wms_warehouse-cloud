@@ -170,12 +170,16 @@ echo "  探测 $GATEWAY/wms_inbound_order/1001 -> HTTP $code"
 [ "$code" = "401" ] || { echo "  无 token 应被网关拒绝 401，实际 $code（网关统一鉴权未生效）" >&2; exit 1; }
 pass "网关可达，且无 token 访问非白名单端点返回 401"
 
-section "6/9 e2e（V1.0~V2.0 回归 + V3.1 条码/PDA/任务池/防错）"
+section "6/9 e2e（V1.0~V3.3 全量回归：库存核心 / 现场节点闭环 / 条码与 PDA / 集成与初始化）"
 mkdir -p "$WEB_DIR/public"
 # e2e 把并发结果写成前端 public/ 下的报告，库存页只读取、不自行推导
 ( cd "$ROOT" && E2E_REPORT_FILE="$WEB_DIR/public/wms-verify-report.json" node scripts/e2e-cloud.mjs )
 [ -f "$WEB_DIR/public/wms-verify-report.json" ] || { echo "  验收报告未生成" >&2; exit 1; }
 pass "e2e 全部断言通过（含 100 / 150 并发），报告已写入前端 public/"
+
+section "6.5/9 e2e（V4.0 规模化与协同智能：F-01~F-10 与 500 并发防超卖）"
+( cd "$ROOT" && node scripts/e2e-v40.mjs )
+pass "V4.0 全量断言通过（三货主隔离 / outbox / 离线补传 / 追溯 / 账单 / 建议 / 限流 / 质检 / 500 并发）"
 
 section "7/9 对账与冲销"
 ( cd "$ROOT" && node scripts/reconcile.mjs --selftest )
@@ -189,7 +193,7 @@ section "8/9 前端构建"
 pass "前端 build 成功"
 
 if [ "$WITH_UI" = "1" ]; then
-  section "8.5 UI 实机走查（8 个业务页含 PDA 390px / 只读控件 / 只读业务弹窗）"
+  section "8.5 UI 实机走查（全量业务页：含 PDA 390px / 只读控件 / 只读业务弹窗 / V3.3 集成页）"
   ui_code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:9040/" || echo 000)
   [ "$ui_code" = "200" ] || { echo "  前端 dev server 9040 不可达，请先跑 cloud-up.sh --with-web" >&2; exit 1; }
   ui_token="verify-ui-$$-$(date +%s)"
@@ -200,7 +204,7 @@ if [ "$WITH_UI" = "1" ]; then
   ( cd "$ROOT" && TOKEN="$ui_token" node scripts/ui-check-pages.mjs ) || ui_rc=$?
   "$MYSQL_BIN" "${MYSQL_ARGS[@]}" -e "DELETE FROM sys_session WHERE token='$ui_token';"
   [ "$ui_rc" = "0" ] || { echo "  UI 实机走查失败（rc=$ui_rc）" >&2; exit 1; }
-  pass "8/8 业务页 console 零 error，含 PDA 390px 视口与只读控件/打印/效期/报表弹窗"
+  pass "全部业务页 console 零 error，含 PDA 390px 视口与只读控件/打印/效期/报表/集成页"
 fi
 
 if [ "$BACKUP" = "1" ]; then
