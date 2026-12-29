@@ -81,6 +81,24 @@ public class InternalMasterController {
         return Result.ok(info);
     }
 
+    @Operation(summary = "按编码查 SKU（V3.3 开放接口按外部编码下单）")
+    @GetMapping("/sku/by-code/{skuCode}")
+    public Result<SkuInfo> skuByCode(@RequestHeader(value = TOKEN_HEADER, required = false) String token,
+                                     @PathVariable("skuCode") String skuCode) {
+        checkToken(token);
+        WmsSku sku = skuService.getOne(new LambdaQueryWrapper<WmsSku>()
+                .eq(WmsSku::getSkuCode, skuCode).last("LIMIT 1"));
+        if (sku == null) {
+            throw new BusinessException(BizCode.NOT_FOUND, "SKU 编码不存在：" + skuCode);
+        }
+        SkuInfo info = new SkuInfo();
+        info.setId(sku.getId());
+        info.setSkuCode(sku.getSkuCode());
+        info.setIsBatch(sku.getIsBatch());
+        info.setShelfLife(sku.getShelfLife());
+        return Result.ok(info);
+    }
+
     @Operation(summary = "按库区查库位 ID 列表（盘点按库区取快照范围）")
     @GetMapping("/zone/{zoneId}/locations")
     public Result<List<Long>> zoneLocations(@RequestHeader(value = TOKEN_HEADER, required = false) String token,

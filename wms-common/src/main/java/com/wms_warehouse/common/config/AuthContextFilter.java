@@ -56,7 +56,10 @@ public class AuthContextFilter extends OncePerRequestFilter {
             "/shop",
             // 服务间内部端点（V1.0 业务闭环）：网关不路由 /internal/**，只在内网可达；
             // 端点自身校验 X-Internal-Token，不依赖登录态——后台任务/补偿调用没有用户 token
-            "/internal"
+            "/internal",
+            // V3.3 F-01 开放接口：外部系统没有登录态，走应用密钥 HMAC 签名（OpenApiVerifier），
+            // 不走 PermissionChecker 的登录用户权限点；网关侧同名白名单同步放行
+            "/open"
     );
 
     private final ObjectMapper objectMapper = new ObjectMapper();

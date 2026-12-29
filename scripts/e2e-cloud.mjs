@@ -21,6 +21,8 @@ import { writeFileSync } from 'node:fs';
 
 const GATEWAY = process.env.GATEWAY_URL || 'http://127.0.0.1:8100';
 const INVENTORY_DIRECT = process.env.INVENTORY_URL || 'http://127.0.0.1:8145';
+// V3.3：内部回传投递只在内网（网关不路由 /internal/**），e2e 直连出库服务
+const OUTBOUND_DIRECT = process.env.OUTBOUND_URL || 'http://127.0.0.1:8144';
 const MYSQL_BIN = process.env.MYSQL_BIN || 'C:/Program Files/MySQL/MySQL Server 8.0/bin/mysql.exe';
 const DB_USER = process.env.DB_USER || 'root';
 const DB_PASS = process.env.DB_PASS || 'root';
@@ -84,8 +86,13 @@ function assert(cond, msg) {
   }
 }
 function eq(actual, expected, msg) {
-  assert(Math.abs(Number(actual) - Number(expected)) < 1e-6,
-    `${msg}（期望 ${expected}，实际 ${actual}）`);
+  // 数值按 1e-6 容差比较（金额/数量）；非数值（状态串、密钥、编码）按严格字符串比较。
+  // 不能用纯 Number() 比较：字符串会被转成 NaN，NaN !== NaN 导致「期望与实际一模一样却失败」。
+  const na = Number(actual);
+  const ne = Number(expected);
+  const numeric = !Number.isNaN(na) && !Number.isNaN(ne);
+  const pass = numeric ? Math.abs(na - ne) < 1e-6 : String(actual) === String(expected);
+  assert(pass, `${msg}（期望 ${expected}，实际 ${actual}）`);
 }
 function ok(cond, msg) {
   assert(!!cond, msg);
@@ -176,6 +183,164 @@ async function csvExport(path) {
   const buf = Buffer.from(await res.arrayBuffer());
   return { status: res.status, headers: res.headers, buf, text: buf.toString('utf8') };
 }
+
+// ===================== V3.3 集成与初始化：开放接口 / 打印 / Excel 导入 =====================
+/** 开放接口签名头：HMAC-SHA256(appSecret, appCode + "\n" + timestamp + "\n" + nonce) */
+function openHeaders(appCode, appSecret, opts = {}) {
+  const ts = String(opts.timestamp ?? Date.now());
+  const nonce = opts.nonce ?? `e2e-${RUN}-n-${randomBytes(8).toString('hex')}`;
+  const sig = opts.signature
+    ?? createHmac('sha256', appSecret).update(`${appCode}\n${ts}\n${nonce}`).digest('hex');
+  return {
+    'Content-Type': 'application/json',
+    'X-Open-App': appCode,
+    'X-Open-Timestamp': ts,
+    'X-Open-Nonce': nonce,
+    'X-Open-Signature': sig,
+  };
+}
+async function openCall(method, path, body, appCode, appSecret, opts = {}) {
+  const headers = opts.rawHeaders ?? openHeaders(appCode, appSecret, opts);
+  return raw(method, GATEWAY + path, body, headers);
+}
+async function openApi(method, path, body, appCode, appSecret, label, opts = {}) {
+  const r = await openCall(method, path, body, appCode, appSecret, opts);
+  assert(r.status === 200, `${label} HTTP ${r.status}：${r.text.slice(0, 300)}`);
+  assert(r.json && r.json.code === 200, `${label} 业务码非 200：${r.text.slice(0, 300)}`);
+  return r.json.data;
+}
+async function openRejected(method, path, body, appCode, appSecret, label, expectMsg, opts = {}) {
+  const r = await openCall(method, path, body, appCode, appSecret, opts);
+  assert(r.status === 200, `${label} 应返回 HTTP 200（业务错误走 body.code），实际 ${r.status}：${r.text.slice(0, 200)}`);
+  assert(r.json && r.json.code !== 200, `${label} 应被拒绝，实际 ${r.text.slice(0, 200)}`);
+  if (expectMsg) {
+    assert(String(r.json.msg || '').includes(expectMsg),
+      `${label} 拒绝文案应含「${expectMsg}」，实际「${r.json.msg}」`);
+  }
+  return r.json;
+}
+/** 登录态端点的业务拒绝（HTTP 200 + body.code ≠ 200） */
+async function apiRejected(method, path, body, label, expectMsg) {
+  const r = await raw(method, GATEWAY + path, body, HEADERS);
+  assert(r.status === 200, `${label} 应返回 HTTP 200（业务错误走 body.code），实际 ${r.status}：${r.text.slice(0, 200)}`);
+  assert(r.json && r.json.code !== 200, `${label} 应被拒绝，实际 ${r.text.slice(0, 200)}`);
+  if (expectMsg) {
+    assert(String(r.json.msg || '').includes(expectMsg),
+      `${label} 拒绝文案应含「${expectMsg}」，实际「${r.json.msg}」`);
+  }
+  return r.json;
+}
+
+// ---- F-04 夹具：e2e 自己造 xlsx（不依赖任何三方包；stored zip = 不压缩，POI 可正常解析） ----
+const CRC_TABLE = (() => {
+  const t = new Int32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c;
+  }
+  return t;
+})();
+function crc32(buf) {
+  let crc = -1;
+  for (let i = 0; i < buf.length; i++) crc = (crc >>> 8) ^ CRC_TABLE[(crc ^ buf[i]) & 0xFF];
+  return (crc ^ -1) >>> 0;
+}
+function zipStored(entries) {
+  const chunks = []; const central = []; let offset = 0;
+  for (const { name, data } of entries) {
+    const nameBuf = Buffer.from(name, 'utf8');
+    const crc = crc32(data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(0x0800, 6);
+    local.writeUInt16LE(0, 8); local.writeUInt16LE(0, 10); local.writeUInt16LE(0, 12);
+    local.writeUInt32LE(crc, 14); local.writeUInt32LE(data.length, 18); local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26); local.writeUInt16LE(0, 28);
+    chunks.push(local, nameBuf, data);
+    const cd = Buffer.alloc(46);
+    cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(20, 4); cd.writeUInt16LE(20, 6);
+    cd.writeUInt16LE(0x0800, 8); cd.writeUInt16LE(0, 10); cd.writeUInt16LE(0, 12); cd.writeUInt16LE(0, 14);
+    cd.writeUInt32LE(crc, 16); cd.writeUInt32LE(data.length, 20); cd.writeUInt32LE(data.length, 24);
+    cd.writeUInt16LE(nameBuf.length, 28); cd.writeUInt16LE(0, 30); cd.writeUInt16LE(0, 32);
+    cd.writeUInt16LE(0, 34); cd.writeUInt16LE(0, 36); cd.writeUInt32LE(0, 38); cd.writeUInt32LE(offset, 42);
+    central.push(cd, nameBuf);
+    offset += 30 + nameBuf.length + data.length;
+  }
+  const centralBuf = Buffer.concat(central);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0); eocd.writeUInt16LE(0, 4); eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(entries.length, 8); eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(centralBuf.length, 12); eocd.writeUInt32LE(offset, 16); eocd.writeUInt16LE(0, 20);
+  return Buffer.concat([...chunks, centralBuf, eocd]);
+}
+function xmlEsc(v) {
+  return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+/** rows: 二维数组（第一行为表头）；空串/ null 写成空单元格 */
+function buildXlsx(rows) {
+  const colName = (i) => {
+    let s = ''; let n = i + 1;
+    while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+    return s;
+  };
+  const rowXml = rows.map((row, r) => {
+    const cells = row.map((v, c) => {
+      if (v === null || v === undefined || v === '') return '';
+      return `<c r="${colName(c)}${r + 1}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+    }).join('');
+    return `<row r="${r + 1}">${cells}</row>`;
+  }).join('');
+  return zipStored([
+    { name: '[Content_Types].xml', data: Buffer.from('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+      + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+      + '<Default Extension="xml" ContentType="application/xml"/>'
+      + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+      + '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+      + '</Types>', 'utf8') },
+    { name: '_rels/.rels', data: Buffer.from('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+      + '</Relationships>', 'utf8') },
+    { name: 'xl/workbook.xml', data: Buffer.from('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+      + 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+      + '<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>', 'utf8') },
+    { name: 'xl/_rels/workbook.xml.rels', data: Buffer.from('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+      + '</Relationships>', 'utf8') },
+    { name: 'xl/worksheets/sheet1.xml', data: Buffer.from('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+      + `<sheetData>${rowXml}</sheetData></worksheet>`, 'utf8') },
+  ]);
+}
+async function uploadFile(path, masterType, buffer, fileName) {
+  const fd = new FormData();
+  fd.append('masterType', masterType);
+  fd.append('file', new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), fileName);
+  const res = await fetch(GATEWAY + path, { method: 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body: fd });
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* 非 JSON 保留原文 */ }
+  return { status: res.status, json, text };
+}
+async function uploadApi(path, masterType, buffer, fileName, label) {
+  const r = await uploadFile(path, masterType, buffer, fileName);
+  assert(r.status === 200, `${label} HTTP ${r.status}：${r.text.slice(0, 300)}`);
+  assert(r.json && r.json.code === 200, `${label} 业务码非 200：${r.text.slice(0, 300)}`);
+  return r.json.data;
+}
+async function uploadRejected(path, masterType, buffer, fileName, label, expectMsg) {
+  const r = await uploadFile(path, masterType, buffer, fileName);
+  assert(r.status === 200, `${label} 应返回 HTTP 200（业务错误走 body.code），实际 ${r.status}：${r.text.slice(0, 200)}`);
+  assert(r.json && r.json.code !== 200, `${label} 应被拒绝，实际 ${r.text.slice(0, 200)}`);
+  if (expectMsg) {
+    assert(String(r.json.msg || '').includes(expectMsg), `${label} 拒绝文案应含「${expectMsg}」，实际「${r.json.msg}」`);
+  }
+  return r.json;
+}
+
 function inventoryRow(id) {
   return sqlObjects(`SELECT id, warehouse_id, owner_id, sku_id, location_id, batch_no,
       qty_on_hand, qty_allocated, qty_locked, qty_available
@@ -258,6 +423,28 @@ function reset(withSession = true) {
     DELETE FROM wms_pda_check_record WHERE request_id LIKE 'e2e-v32-%';
     DELETE FROM wms_receipt_appointment WHERE request_id LIKE 'e2e-%' OR inbound_order_id IN (90003, 90005);
     DELETE FROM wms_dock WHERE dock_code LIKE 'E2E-DOCK-%';
+    -- V3.3 集成与初始化夹具清理（只删本脚本写入）
+    DELETE FROM wms_inventory_txn WHERE ref_order_no IN (SELECT order_no FROM wms_outbound_order WHERE ref_no LIKE 'E2E-OPEN-%');
+    DELETE FROM wms_allocation WHERE order_id IN (SELECT id FROM wms_outbound_order WHERE ref_no LIKE 'E2E-OPEN-%');
+    DELETE FROM wms_pick_task WHERE order_id IN (SELECT id FROM wms_outbound_order WHERE ref_no LIKE 'E2E-OPEN-%');
+    DELETE FROM wms_shipment WHERE order_id IN (SELECT id FROM wms_outbound_order WHERE ref_no LIKE 'E2E-OPEN-%');
+    DELETE FROM wms_outbound_order_item WHERE order_id IN (SELECT id FROM wms_outbound_order WHERE ref_no LIKE 'E2E-OPEN-%');
+    DELETE FROM wms_outbound_order WHERE ref_no LIKE 'E2E-OPEN-%';
+    DELETE FROM wms_open_callback_task WHERE app_code LIKE 'E2E-%' OR ext_order_no LIKE 'E2E-%' OR (app_code='APP-DEMO' AND wms_doc_id=1001);
+    UPDATE wms_open_order_map SET ext_status='CREATED' WHERE app_code='APP-DEMO' AND ext_order_no='EXT-DEMO-0001';
+    DELETE FROM wms_open_order_map WHERE app_code LIKE 'E2E-%' OR ext_order_no LIKE 'E2E-%';
+    DELETE FROM wms_open_app WHERE app_code LIKE 'E2E-%';
+    DELETE FROM wms_print_job WHERE request_id LIKE 'e2e-%' OR printer_code LIKE 'E2E-%' OR template_code LIKE 'E2E-%';
+    DELETE FROM wms_printer WHERE printer_code LIKE 'E2E-%';
+    DELETE FROM wms_import_row_result WHERE batch_id IN (SELECT id FROM wms_import_batch WHERE file_name LIKE 'E2E-%');
+    DELETE FROM wms_import_batch WHERE file_name LIKE 'E2E-%';
+    DELETE FROM wms_location WHERE location_code LIKE 'E2E-IMP-%';
+    DELETE FROM wms_zone WHERE zone_code LIKE 'E2E-IMP-%';
+    DELETE FROM wms_warehouse WHERE warehouse_code LIKE 'E2E-IMP-%';
+    DELETE FROM wms_owner WHERE owner_code LIKE 'E2E-IMP-%';
+    DELETE FROM wms_sku WHERE sku_code LIKE 'E2E-%';
+    DELETE FROM wms_inventory WHERE id = 91011 OR batch_no LIKE 'OPEN-E2E-%';
+    DELETE FROM wms_request_log WHERE request_id LIKE 'open-nonce:e2e-%' OR request_id LIKE 'open-alloc-e2e-%' OR request_id LIKE 'open-cancel-e2e-%';
     DELETE FROM wms_task_pool WHERE pool_no LIKE 'POOL-V32-%';
     DELETE FROM wms_pick_task WHERE id IN (900071, 900072) OR order_id = 90007;
     DELETE FROM wms_shipment WHERE order_id = 90006;
@@ -990,7 +1177,10 @@ async function main() {
       const g = await api('POST', '/pda/barcode/generate', { ruleCode: code }, `生成 ${code}`);
       ok(String(g.barcode).startsWith(prefix), `${code} 生成码应以 ${prefix} 开头：${g.barcode}`);
       ok(Number(g.seq) > 0, `${code} 流水号应为正数`);
-      const p = await api('POST', '/pda/barcode/parse', { barcode: g.barcode }, `解析 ${code}`);
+      const pr = await raw('POST', `${GATEWAY}/pda/barcode/parse`, { barcode: g.barcode });
+      assert(pr.json && pr.json.code === 200,
+        `${code} 解析失败（码=${g.barcode} 长度=${String(g.barcode).length}）：${pr.text.slice(0, 160)}`);
+      const p = pr.json.data;
       eq(p.checkDigitValid === true ? 1 : 0, 1, `${code} 校验位应有效`);
       eq(p.docType === docType ? 1 : 0, 1, `${code} 解析 docType 应一致`);
       const tampered = g.barcode.slice(0, -1) + (g.barcode.slice(-1) === '0' ? '1' : '0');
@@ -1845,6 +2035,887 @@ async function main() {
     eq(Number(pdTasks.summary.taskTotal), taskDb, 'PDA 任务看板总数与库一致');
     const pdEa = await api('GET', `/pda/dashboard/exception-alert?warehouseId=${V32_WH}`);
     ok(Number(pdEa.summary.exceptionTotal) >= 1 && Number(pdEa.summary.openAlerts) >= 1, 'PDA 异常预警看板应有数据');
+  });
+
+
+  // =====================================================================
+  // V3.3 集成与初始化：F-01 开放接口 / F-02 状态回传 / F-03 打印 / F-04 导入 / F-05 库位利用率
+  // =====================================================================
+  console.log('\n[V3.3 集成与初始化]');
+
+  const V33_WH = 1001;
+  const V33_SKU_ID = 91021;
+  const V33_SKU_CODE = `E2E-SKU-${RUN}`;
+  const V33_INV_ID = 91011;
+  const V33_TPL = `E2E-TPL33-${RUN}`;
+  const V33_APP = `E2E-APP-${RUN}`;
+  const V33_APP_SECRET = `sk-e2e-${RUN}-secret`;
+  const V33_PUSH_APP = `E2E-PUSH-${RUN}`;
+  const V33_PUSH_SECRET = `sk-e2e-push-${RUN}`;
+  const V33_OFF_APP = `E2E-OFF-${RUN}`;
+  const V33_OFF_SECRET = `sk-e2e-off-${RUN}`;
+  const APP_DEMO = 'APP-DEMO';
+  const APP_DEMO_SECRET = 'sk-demo-secret';
+  const IMP = `E2E-IMP-${RUN}`;
+  const printerCode = `E2E-PRT-${RUN}`;
+  let v33Secret = V33_APP_SECRET;
+  let v33AppId = null;
+  let openOrderId = null;
+  let openOrderNo = null;
+  let shortOrderId = null;
+  let pushOrderId = null;
+  let printerId = null;
+
+  await step('V3.3-F00 夹具：专用 SKU/库存/标签模板 + 开放应用(含停用/PUSH)建档', async () => {
+    sql(`INSERT INTO wms_sku (id, sku_code, sku_name, barcode, spec, unit, weight, volume, shelf_life, is_batch, is_serial, status)
+         VALUES (${V33_SKU_ID}, '${V33_SKU_CODE}', 'E2E 开放接口专用SKU', '6900000000000', 'E2E', '件', 0.5, 0.001, 0, 0, 0, 1)`);
+    sql(`INSERT INTO wms_inventory (id, warehouse_id, owner_id, sku_id, location_id, batch_no,
+           qty_on_hand, qty_allocated, qty_locked, version)
+         VALUES (${V33_INV_ID}, ${V33_WH}, 1001, ${V33_SKU_ID}, 1001, 'OPEN-E2E-${RUN}', 100, 0, 0, 0)`);
+    sql(`INSERT INTO wms_label_template (id, template_code, template_name, doc_type, width_mm, height_mm, content, field_spec, status)
+         VALUES (910021, '${V33_TPL}', 'E2E 出库单模板', 'OUTBOUND', 100, 60,
+           '<div class="e2e">\${orderNo}|\${carrier}|\${totalQty}|\${lineCount}|\${trackingNo}</div>',
+           '["orderNo","carrier","totalQty","lineCount","trackingNo"]', 1)`);
+    const inv = inventoryRow(V33_INV_ID);
+    eq(inv.qty_on_hand, 100, '夹具库存行在库量 100');
+    eq(inv.qty_available, 100, '夹具库存 qty_available 生成列=100');
+
+    v33AppId = (await api('POST', '/wms_open_app', { appCode: V33_APP, appName: 'E2E 开放接口应用', appType: 'ERP',
+      appSecret: V33_APP_SECRET, warehouseId: V33_WH, callbackMode: 'PULL' }, '新增开放应用')).id;
+    ok(v33AppId && typeof v33AppId === 'string', '新增应用返回字符串 id');
+    eq(sqlOne(`SELECT app_secret FROM wms_open_app WHERE app_code='${V33_APP}'`), V33_APP_SECRET, '应用密钥落库');
+    eq(sqlOne(`SELECT callback_mode FROM wms_open_app WHERE app_code='${V33_APP}'`), 'PULL', '未指定回传模式默认 PULL');
+
+    const offApp = await api('POST', '/wms_open_app', { appCode: V33_OFF_APP, appName: 'E2E 已停用应用', appType: 'OMS',
+      appSecret: V33_OFF_SECRET, warehouseId: V33_WH, callbackMode: 'PULL', status: 0 }, '新增停用应用');
+    ok(offApp.id, '停用应用也能建档');
+    eq(sqlOne(`SELECT status FROM wms_open_app WHERE app_code='${V33_OFF_APP}'`), 0, '停用应用 status=0 落库');
+
+    const pushApp = await api('POST', '/wms_open_app', { appCode: V33_PUSH_APP, appName: 'E2E PUSH 应用', appType: 'OMS',
+      appSecret: V33_PUSH_SECRET, warehouseId: V33_WH, callbackMode: 'PUSH',
+      callbackUrl: 'http://127.0.0.1:1/e2e-hook' }, '新增 PUSH 应用');
+    ok(pushApp.id, 'PUSH 应用建档成功');
+    eq(sqlOne(`SELECT callback_mode FROM wms_open_app WHERE app_code='${V33_PUSH_APP}'`), 'PUSH', 'PUSH 应用回传模式落库');
+    eq(sqlOne(`SELECT callback_url FROM wms_open_app WHERE app_code='${V33_PUSH_APP}'`), 'http://127.0.0.1:1/e2e-hook', '回传地址落库');
+  });
+
+  await step('V3.3-F01 应用查询与掩码：详情/分页/下拉只给掩码密钥，停用应用不出现在下拉', async () => {
+    const d1 = await api('GET', `/wms_open_app/${v33AppId}`, undefined, '应用详情');
+    eq(d1.appSecret, '******', '详情密钥掩码返回');
+    eq(d1.appCode, V33_APP, '详情 appCode 一致');
+    eq(d1.callbackMode, 'PULL', '详情 callbackMode=PULL');
+    eq(d1.warehouseId, V33_WH, '详情默认仓库 1001');
+    const pg = await api('POST', '/wms_open_app/page', { pageNum: 1, pageSize: 10, appCode: V33_APP }, '应用分页');
+    eq(Number(pg.total), 1, '按 appCode 过滤命中 1 条');
+    eq(pg.records[0].appSecret, '******', '分页记录密钥掩码');
+    eq(pg.records[0].appCode, V33_APP, '分页记录编码一致');
+    const opts = await api('GET', '/wms_open_app/options', undefined, '应用下拉');
+    ok(opts.some((a) => a.appCode === V33_APP), 'options 含启用应用');
+    ok(!opts.some((a) => a.appCode === V33_OFF_APP), 'options 不含已停用应用');
+    ok(opts.every((a) => a.appSecret === '******'), 'options 密钥全部掩码');
+  });
+
+  await step('V3.3-F01 开放接口验签：缺头/未知应用/错签名/过期/重放/停用全部被拒', async () => {
+    const noHeader = await raw('POST', `${GATEWAY}/open/api/v1/outbound/orders`, { extOrderNo: 'X' },
+      { 'Content-Type': 'application/json' });
+    eq(noHeader.status, 200, '缺签名头仍返回 HTTP 200');
+    ok(noHeader.json && noHeader.json.code !== 200, '缺签名头应被拒');
+    ok(String(noHeader.json.msg).includes('缺少开放接口签名头'), `缺签名头文案：${noHeader.json.msg}`);
+
+    await openRejected('GET', '/open/api/v1/events', undefined, `E2E-NOPE-${RUN}`, 'sk-nope', '未知应用', '应用不存在');
+    await openRejected('GET', '/open/api/v1/events', undefined, V33_APP, 'sk-wrong', '签名错误', '签名校验失败');
+    const expired = openHeaders(V33_APP, V33_APP_SECRET, { timestamp: Date.now() - 10 * 60 * 1000 });
+    await openRejected('GET', '/open/api/v1/events', undefined, V33_APP, V33_APP_SECRET, '过期时间戳', '请求已过期', { rawHeaders: expired });
+    const future = openHeaders(V33_APP, V33_APP_SECRET, { timestamp: Date.now() + 10 * 60 * 1000 });
+    await openRejected('GET', '/open/api/v1/events', undefined, V33_APP, V33_APP_SECRET, '未来时间戳', '请求已过期', { rawHeaders: future });
+    await openRejected('GET', '/open/api/v1/events', undefined, V33_OFF_APP, V33_OFF_SECRET, '停用应用', '已停用');
+    // 重放：同一份签名头第二次必被拒
+    const hv = openHeaders(APP_DEMO, APP_DEMO_SECRET);
+    const first = await openApi('GET', '/open/api/v1/outbound/orders/EXT-DEMO-0001', undefined, APP_DEMO, APP_DEMO_SECRET,
+      '首次请求', { rawHeaders: hv });
+    eq(first.extOrderNo, 'EXT-DEMO-0001', '演示映射单可按外部单号查到');
+    eq(first.orderNo, OUT_NO, '演示映射指向演示出库单');
+    await openRejected('GET', '/open/api/v1/outbound/orders/EXT-DEMO-0001', undefined, APP_DEMO, APP_DEMO_SECRET,
+      '重放同一 nonce', '请求已重放', { rawHeaders: hv });
+    const missingApp = await openCall('GET', '/open/api/v1/events', undefined, '', '', { rawHeaders: {} });
+    ok(missingApp.json && missingApp.json.code !== 200, '空头被拒');
+  });
+
+  await step('V3.3-F01 应用维护：更新保留密钥、重置密钥后旧密钥立即失效', async () => {
+    await api('PUT', '/wms_open_app', { id: v33AppId, appCode: V33_APP, appName: 'E2E 开放接口应用（已改名）', appType: 'ERP',
+      appSecret: '******', warehouseId: V33_WH, callbackMode: 'PULL', status: 1 }, '修改应用');
+    eq(sqlOne(`SELECT app_name FROM wms_open_app WHERE app_code='${V33_APP}'`), 'E2E 开放接口应用（已改名）', '应用名称已更新');
+    eq(sqlOne(`SELECT app_secret FROM wms_open_app WHERE app_code='${V33_APP}'`), V33_APP_SECRET, '掩码回传不覆盖密钥');
+    const q1 = await openApi('GET', '/open/api/v1/events', undefined, V33_APP, V33_APP_SECRET, '更新后原密钥仍可验签');
+    eq(q1.appCode, V33_APP, '验签成功返回应用编码');
+    eq(q1.callbackMode, 'PULL', '拉取接口返回 callbackMode');
+    ok(Array.isArray(q1.rows), '拉取接口 rows 为数组');
+
+    const rst = await api('POST', `/wms_open_app/${v33AppId}/reset-secret`, {}, '重置密钥');
+    ok(typeof rst.appSecret === 'string' && rst.appSecret.length > 20, '重置后返回新明文密钥');
+    ok(rst.appSecret !== V33_APP_SECRET, '新密钥与旧密钥不同');
+    await openRejected('GET', '/open/api/v1/events', undefined, V33_APP, V33_APP_SECRET, '旧密钥验签', '签名校验失败');
+    const q2 = await openApi('GET', '/open/api/v1/events', undefined, V33_APP, rst.appSecret, '新密钥验签');
+    eq(q2.appCode, V33_APP, '新密钥验签成功');
+    eq(sqlOne(`SELECT app_secret FROM wms_open_app WHERE app_code='${V33_APP}'`), rst.appSecret, '新密钥已落库');
+    const d2 = await api('GET', `/wms_open_app/${v33AppId}`, undefined, '重置后详情');
+    eq(d2.appSecret, '******', '重置后详情仍掩码');
+    v33Secret = rst.appSecret;
+  });
+
+  await step('V3.3-F01 开放下单：自动分配落库、同 requestId 幂等回放、同单不同内容被拒', async () => {
+    const ext1 = `E2E-OPEN-${RUN}-1`;
+    const body = { extOrderNo: ext1, requestId: `e2e-open-${RUN}-1`, items: [{ skuCode: V33_SKU_CODE, qty: 10 }] };
+    const d = await openApi('POST', '/open/api/v1/outbound/orders', body, V33_APP, v33Secret, '开放下单');
+    eq(d.extOrderNo, ext1, '返回外部单号');
+    eq(d.duplicated, false, '首次下单 duplicated=false');
+    ok(String(d.orderNo).startsWith('OB'), `WMS 单号应为 OB 前缀：${d.orderNo}`);
+    eq(d.status, 'ALLOCATED', '下单并自动分配成功 → ALLOCATED');
+    eq(d.allocationStatus, 'ALLOCATED', '无缺口 allocationStatus=ALLOCATED');
+    eq(d.shortageQty, 0, '无缺口 shortageQty=0');
+    ok(typeof d.orderId === 'string', 'orderId 以字符串下发');
+    ok(d.callback && d.callback.status === 'PENDING', `下单响应带回调摘要 PENDING：${JSON.stringify(d.callback)}`);
+    openOrderId = d.orderId; openOrderNo = d.orderNo;
+
+    const ord = sqlObjects(`SELECT order_no, status, warehouse_id, ref_no FROM wms_outbound_order WHERE ref_no='${ext1}'`);
+    eq(ord.length, 1, '出库单落库 1 张');
+    eq(ord[0].status, 'ALLOCATED', '单据状态落库 ALLOCATED');
+    eq(ord[0].ref_no, ext1, 'ref_no=外部单号');
+    eq(ord[0].warehouse_id, String(V33_WH), '缺省仓库取应用配置 1001');
+    eq(ord[0].order_no, d.orderNo, '返回单号与库一致');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_outbound_order_item WHERE order_id=${d.orderId}`), 1, '明细 1 行');
+    eq(sqlOne(`SELECT order_qty FROM wms_outbound_order_item WHERE order_id=${d.orderId}`), 10, '明细需求量 10');
+    eq(sqlOne(`SELECT allocated_qty FROM wms_outbound_order_item WHERE order_id=${d.orderId}`), 10, '明细已分配 10');
+    const map = sqlObjects(`SELECT app_code, ext_order_no, wms_doc_no, payload_hash, request_id FROM wms_open_order_map WHERE app_code='${V33_APP}' AND ext_order_no='${ext1}'`);
+    eq(map.length, 1, '外部单号映射落库 1 条');
+    eq(map[0].wms_doc_no, d.orderNo, '映射 WMS 单号一致');
+    eq(String(map[0].payload_hash).length, 64, 'payload_hash 为 64 位 SHA-256');
+    eq(map[0].request_id, body.requestId, '映射记录首次 requestId');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_open_callback_task WHERE app_code='${V33_APP}' AND wms_doc_id=${d.orderId} AND event='ALLOCATED'`), 1, 'ALLOCATED 回传任务入队 1 条');
+    eq(inventoryRow(V33_INV_ID).qty_on_hand, 100, '下单不改变在库量');
+    eq(inventoryRow(V33_INV_ID).qty_allocated, 10, '自动分配占用 10');
+    eq(inventoryRow(V33_INV_ID).qty_available, 90, '可用量=100-10');
+
+    // 同 requestId 重复推送 → 回放，不重复建单/不重复占用
+    const dup = await openApi('POST', '/open/api/v1/outbound/orders', body, V33_APP, v33Secret, '重复下单');
+    eq(dup.duplicated, true, '重复推送 duplicated=true');
+    eq(dup.orderNo, d.orderNo, '重复推送返回同一 WMS 单号');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_outbound_order WHERE ref_no='${ext1}'`), 1, '未重复建单');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_open_order_map WHERE app_code='${V33_APP}' AND ext_order_no='${ext1}'`), 1, '映射仍 1 条');
+    eq(inventoryRow(V33_INV_ID).qty_allocated, 10, '未重复占用');
+    // 同外部单号 + 同内容但新 requestId → 仍回放首次结果
+    const dup2 = await openApi('POST', '/open/api/v1/outbound/orders', { ...body, requestId: `e2e-open-${RUN}-1c` }, V33_APP, v33Secret, '同内容新请求号');
+    eq(dup2.duplicated, true, '同内容新 requestId 也回放');
+    eq(dup2.orderNo, d.orderNo, '回放同一单号');
+    eq(inventoryRow(V33_INV_ID).qty_allocated, 10, '回放不再占用');
+    // 同外部单号 + 不同内容 + 新 requestId → 拒绝改单
+    const changed = await openRejected('POST', '/open/api/v1/outbound/orders',
+      { extOrderNo: ext1, requestId: `e2e-open-${RUN}-1b`, items: [{ skuCode: V33_SKU_CODE, qty: 12 }] },
+      V33_APP, v33Secret, '同单不同内容', '外部单号已存在且内容不一致');
+    eq(changed.code !== 200 ? 1 : 0, 1, '改内容被拒返回非 200 业务码');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_outbound_order WHERE ref_no='${ext1}'`), 1, '改内容被拒后单据数不变');
+    eq(sqlOne(`SELECT order_qty FROM wms_outbound_order_item WHERE order_id=${d.orderId}`), 10, '明细数量未被改单');
+  });
+
+  await step('V3.3-F01 下单边界：SKU 不存在整单拒绝、库存不足建单 SHORTAGE、查询端点状态一致', async () => {
+    const extX = `E2E-OPEN-${RUN}-X`;
+    await openRejected('POST', '/open/api/v1/outbound/orders',
+      { extOrderNo: extX, requestId: `e2e-open-${RUN}-x`, items: [{ skuCode: 'NOPE-SKU-XXX', qty: 1 }] },
+      V33_APP, v33Secret, 'SKU 不存在', 'SKU 编码不存在');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_outbound_order WHERE ref_no='${extX}'`), 0, 'SKU 不存在不建单');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_open_order_map WHERE ext_order_no='${extX}'`), 0, 'SKU 不存在不落映射');
+    await openRejected('POST', '/open/api/v1/outbound/orders',
+      { extOrderNo: `E2E-OPEN-${RUN}-Q0`, requestId: `e2e-open-${RUN}-q0`, items: [] },
+      V33_APP, v33Secret, '空明细', '');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_outbound_order WHERE ref_no='E2E-OPEN-${RUN}-Q0'`), 0, '空明细不建单');
+
+    const ext2 = `E2E-OPEN-${RUN}-2`;
+    const short = await openApi('POST', '/open/api/v1/outbound/orders',
+      { extOrderNo: ext2, requestId: `e2e-open-${RUN}-2`, ownerId: 1001, priority: 3, carrier: '顺丰速运',
+        items: [{ skuCode: V33_SKU_CODE, qty: 110 }] }, V33_APP, v33Secret, '库存不足下单');
+    shortOrderId = short.orderId;
+    eq(short.allocationStatus, 'SHORTAGE', '库存不足 allocationStatus=SHORTAGE');
+    eq(short.status, 'PARTIAL', '单据状态 PARTIAL（部分分配）');
+    eq(short.shortageQty, 20, '缺口量 110-90=20');
+    eq(short.duplicated, false, '缺货单仍为首次建单');
+    eq(short.priority, 3, '优先级透传');
+    eq(short.carrier, '顺丰速运', '承运商透传');
+    eq(sqlOne(`SELECT status FROM wms_outbound_order WHERE ref_no='${ext2}'`), 'PARTIAL', '缺货单状态落库 PARTIAL');
+    eq(inventoryRow(V33_INV_ID).qty_allocated, 100, '库存全部占满 100');
+    eq(inventoryRow(V33_INV_ID).qty_available, 0, '可用量为 0');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_open_callback_task WHERE app_code='${V33_APP}' AND wms_doc_id=${shortOrderId} AND event='ALLOCATED'`), 1, '缺货单也入队 ALLOCATED 事件');
+
+    const qShort = await openApi('GET', `/open/api/v1/outbound/orders/${ext2}`, undefined, V33_APP, v33Secret, '查询缺货单');
+    eq(qShort.extOrderNo, ext2, '查询返回外部单号');
+    eq(qShort.status, 'PARTIAL', '查询状态一致');
+    eq(qShort.allocationStatus, 'SHORTAGE', '查询 allocationStatus=SHORTAGE');
+    eq(qShort.shortageQty, 20, '查询缺口 20');
+    eq(qShort.items[0].orderQty, 110, '查询明细需求量 110');
+    eq(qShort.items[0].allocatedQty, 90, '查询明细已分配 90');
+    eq(qShort.items[0].pickedQty, 0, '查询明细已拣 0');
+    eq(qShort.items[0].shippedQty, 0, '查询明细已发 0');
+    ok(qShort.callback && qShort.callback.status === 'PENDING', `查询带回传摘要 PENDING：${JSON.stringify(qShort.callback)}`);
+    eq(qShort.callback.attempt, 0, '回传摘要 attempt=0');
+
+    const q1 = await openApi('GET', `/open/api/v1/outbound/orders/E2E-OPEN-${RUN}-1`, undefined, V33_APP, v33Secret, '查询已分配单');
+    eq(q1.orderNo, openOrderNo, '查询单号与下单一致');
+    eq(q1.status, 'ALLOCATED', '查询状态 ALLOCATED');
+    eq(q1.shortageQty, 0, '查询无缺口');
+    eq(q1.items[0].allocatedQty, 10, '查询已分配 10');
+    await openRejected('GET', `/open/api/v1/outbound/orders/NO-SUCH-${RUN}`, undefined, V33_APP, v33Secret, '查询不存在单', '外部单号不存在');
+  });
+
+  await step('V3.3-F01 外部取消：已分配/PARTIAL 释放占用并回传、幂等不二次释放、已拣货与已发运拒绝', async () => {
+    // 1) PARTIAL 缺货单：先释放 90 件占用再取消
+    const c2 = await openApi('POST', `/open/api/v1/outbound/orders/E2E-OPEN-${RUN}-2/cancel`,
+      { requestId: `e2e-open-cancel-${RUN}-2`, reason: 'e2e 释放占用' }, V33_APP, v33Secret, '取消缺货单');
+    eq(c2.status, 'CANCELLED', '缺货单取消成功');
+    eq(c2.released, true, '缺货单释放占用 released=true');
+    eq(c2.duplicated, false, '首次取消 duplicated=false');
+    eq(c2.orderNo, sqlOne(`SELECT order_no FROM wms_outbound_order WHERE id=${shortOrderId}`), '取消返回 WMS 单号一致');
+    eq(sqlOne(`SELECT status FROM wms_outbound_order WHERE id=${shortOrderId}`), 'CANCELLED', '缺货单状态落库 CANCELLED');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_outbound_order_item WHERE order_id=${shortOrderId} AND allocated_qty<>0`), 0, '取消后明细已分配归零');
+    eq(inventoryRow(V33_INV_ID).qty_allocated, 10, '只释放缺货单的 90，1 号单占用 10 保留');
+    eq(inventoryRow(V33_INV_ID).qty_available, 90, '可用量恢复 90');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_open_callback_task WHERE app_code='${V33_APP}' AND wms_doc_id=${shortOrderId} AND event='CANCELLED'`), 1, 'CANCELLED 回传入队 1 条');
+    const cbRow = sqlObjects(`SELECT payload, status FROM wms_open_callback_task WHERE app_code='${V33_APP}' AND wms_doc_id=${shortOrderId} AND event='CANCELLED'`)[0];
+    eq(cbRow.status, 'PENDING', 'CANCELLED 任务初始 PENDING');
+    const cbPayload = JSON.parse(cbRow.payload);
+    eq(cbPayload.event, 'CANCELLED', '载荷 event=CANCELLED');
+    eq(cbPayload.extOrderNo, `E2E-OPEN-${RUN}-2`, '载荷带外部单号');
+    // 2) 幂等：同 requestId 回放，不二次释放
+    const c2b = await openApi('POST', `/open/api/v1/outbound/orders/E2E-OPEN-${RUN}-2/cancel`,
+      { requestId: `e2e-open-cancel-${RUN}-2`, reason: 'e2e 释放占用' }, V33_APP, v33Secret, '重复取消');
+    eq(c2b.duplicated, true, '同 requestId 重复取消回放');
+    eq(c2b.status, 'CANCELLED', '回放状态 CANCELLED');
+    eq(inventoryRow(V33_INV_ID).qty_allocated, 10, '重复取消不二次释放');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_open_callback_task WHERE app_code='${V33_APP}' AND wms_doc_id=${shortOrderId} AND event='CANCELLED'`), 1, 'CANCELLED 事件不重复入队');
+    // 3) 已取消单再换 requestId 取消 → 幂等返回，不释放
+    const c2c = await openApi('POST', `/open/api/v1/outbound/orders/E2E-OPEN-${RUN}-2/cancel`,
+      { requestId: `e2e-open-cancel-${RUN}-2b` }, V33_APP, v33Secret, '已取消单再取消');
+    eq(c2c.duplicated, true, '已取消单再取消 duplicated=true');
+    eq(c2c.released, false, '已取消单不再释放占用');
+    eq(inventoryRow(V33_INV_ID).qty_allocated, 10, '库存占用未变');
+    // 4) 已分配单（ALLOCATED）取消：释放 10 件，库存回到 100 可用
+    const c1 = await openApi('POST', `/open/api/v1/outbound/orders/E2E-OPEN-${RUN}-1/cancel`,
+      { requestId: `e2e-open-cancel-${RUN}-1`, reason: 'e2e 取消已分配单' }, V33_APP, v33Secret, '取消已分配单');
+    eq(c1.status, 'CANCELLED', '已分配单取消成功');
+    eq(c1.orderNo, openOrderNo, '取消返回单号一致');
+    eq(c1.released, true, '已分配单 released=true');
+    eq(sqlOne(`SELECT status FROM wms_outbound_order WHERE id=${openOrderId}`), 'CANCELLED', '已分配单状态落库 CANCELLED');
+    eq(inventoryRow(V33_INV_ID).qty_allocated, 0, '取消后占用归零');
+    eq(inventoryRow(V33_INV_ID).qty_available, 100, '取消后可用量恢复 100');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_open_callback_task WHERE app_code='${V33_APP}' AND wms_doc_id=${openOrderId} AND event='CANCELLED'`), 1, '已分配单 CANCELLED 入队');
+    const h1 = sqlOne(`SELECT ext_status FROM wms_open_order_map WHERE app_code='${V33_APP}' AND ext_order_no='E2E-OPEN-${RUN}-1'`);
+    eq(h1, 'CANCELLED', '映射 ext_status 随回传入队更新为 CANCELLED');
+
+    // 5) 已拣货/已发运拒绝取消（状态用 SQL 夹具模拟，验证拒绝路径不释放库存）
+    const ext3 = `E2E-OPEN-${RUN}-3`;
+    const o3 = await openApi('POST', '/open/api/v1/outbound/orders',
+      { extOrderNo: ext3, requestId: `e2e-open-${RUN}-3`, items: [{ skuCode: V33_SKU_CODE, qty: 5 }] }, V33_APP, v33Secret, '待拦截订单');
+    eq(o3.status, 'ALLOCATED', '拦截用订单分配成功');
+    eq(inventoryRow(V33_INV_ID).qty_allocated, 5, '拦截用订单占用 5');
+    sql(`UPDATE wms_outbound_order SET status='PICKING' WHERE id=${o3.orderId}`);
+    await openRejected('POST', `/open/api/v1/outbound/orders/${ext3}/cancel`,
+      { requestId: `e2e-open-cancel-${RUN}-3` }, V33_APP, v33Secret, '已拣货单取消', '当前状态不允许取消');
+    eq(sqlOne(`SELECT status FROM wms_outbound_order WHERE id=${o3.orderId}`), 'PICKING', '拒绝后单据状态保持 PICKING');
+    eq(inventoryRow(V33_INV_ID).qty_allocated, 5, '拒绝后占用未被释放（事务回滚）');
+    sql(`UPDATE wms_outbound_order SET status='SHIPPED' WHERE id=${o3.orderId}`);
+    await openRejected('POST', `/open/api/v1/outbound/orders/${ext3}/cancel`,
+      { requestId: `e2e-open-cancel-${RUN}-3b` }, V33_APP, v33Secret, '已发运单取消', '当前状态不允许取消');
+    eq(sqlOne(`SELECT status FROM wms_outbound_order WHERE id=${o3.orderId}`), 'SHIPPED', '拒绝后单据状态保持 SHIPPED');
+    eq(inventoryRow(V33_INV_ID).qty_allocated, 5, '已发运单拒绝取消占用未变');
+    await openRejected('POST', `/open/api/v1/outbound/orders/NO-SUCH-${RUN}/cancel`,
+      { requestId: `e2e-open-cancel-${RUN}-x` }, V33_APP, v33Secret, '取消不存在单', '外部单号不存在');
+    await openRejected('POST', `/open/api/v1/outbound/orders/${ext3}/cancel`, {},
+      V33_APP, v33Secret, '缺 requestId 取消', 'requestId 不能为空');
+  });
+
+  await step('V3.3-F02 回传 PULL：发运后 SHIPPED 事件可拉取、ACK 后不再返回、重复 ACK 被拒', async () => {
+    const pull1 = await openApi('GET', '/open/api/v1/events?status=PENDING&limit=100', undefined, APP_DEMO, APP_DEMO_SECRET, '拉取待投递事件');
+    eq(pull1.appCode, APP_DEMO, '拉取返回应用编码');
+    eq(pull1.callbackMode, 'PULL', 'APP-DEMO 为 PULL 模式');
+    eq(Number(pull1.total), pull1.rows.length, 'total=行数');
+    ok(pull1.rows.every((r) => r.status === 'PENDING'), '拉取结果全部 PENDING');
+    const dbPending = Number(sqlOne(`SELECT COUNT(*) FROM wms_open_callback_task WHERE app_code='${APP_DEMO}' AND status='PENDING' AND deleted=0`));
+    eq(pull1.total, dbPending, '拉取条数=库中待投递数');
+    const shipped = pull1.rows.find((r) => r.event === 'SHIPPED' && r.extOrderNo === 'EXT-DEMO-0001');
+    ok(shipped, `应拉到演示单的 SHIPPED 事件：${JSON.stringify(pull1.rows.map((r) => r.event))}`);
+    eq(shipped.orderNo, OUT_NO, '事件 WMS 单号=演示单');
+    eq(shipped.attempt, 0, '未投递任务 attempt=0');
+    const payload = JSON.parse(shipped.payload);
+    eq(payload.event, 'SHIPPED', '载荷 event=SHIPPED');
+    eq(payload.status, 'SHIPPED', '载荷 status=SHIPPED');
+    eq(payload.extOrderNo, 'EXT-DEMO-0001', '载荷外部单号');
+    eq(payload.orderNo, OUT_NO, '载荷 WMS 单号');
+    eq(payload.appCode, APP_DEMO, '载荷应用编码');
+    ok(payload.trackingNo || payload.carrier, '载荷含承运/运单信息');
+
+    const ack = await openApi('POST', `/open/api/v1/events/${shipped.id}/ack`, {}, APP_DEMO, APP_DEMO_SECRET, 'ACK 事件');
+    eq(ack.id, shipped.id, 'ACK 返回同一任务 id');
+    eq(ack.status, 'SUCCESS', 'ACK 后状态 SUCCESS');
+    ok(ack.deliveredAt, 'ACK 返回 deliveredAt');
+    const dbTask = sqlObjects(`SELECT status, delivered_at FROM wms_open_callback_task WHERE id=${shipped.id}`)[0];
+    eq(dbTask.status, 'SUCCESS', '库中任务 SUCCESS');
+    ok(dbTask.delivered_at && dbTask.delivered_at !== 'NULL', '库中 delivered_at 已写');
+    await openRejected('POST', `/open/api/v1/events/${shipped.id}/ack`, {}, APP_DEMO, APP_DEMO_SECRET, '重复 ACK', '已确认');
+    await openRejected('POST', `/open/api/v1/events/999999999/ack`, {}, APP_DEMO, APP_DEMO_SECRET, 'ACK 不存在事件', '已确认');
+    const pull2 = await openApi('GET', '/open/api/v1/events?status=PENDING&limit=100', undefined, APP_DEMO, APP_DEMO_SECRET, 'ACK 后再拉取');
+    ok(!pull2.rows.some((r) => r.id === shipped.id), 'ACK 后不再返回该事件');
+    eq(pull2.total, pull1.total - 1, '待投递数减少 1');
+    const pullSucc = await openApi('GET', '/open/api/v1/events?status=SUCCESS&limit=100', undefined, APP_DEMO, APP_DEMO_SECRET, '按 SUCCESS 状态拉取');
+    ok(pullSucc.rows.some((r) => r.id === shipped.id), 'ACK 后可按 SUCCESS 状态查到');
+  });
+
+  await step('V3.3-F02 回传 PUSH：重复入队 0 行、不可达地址退避重试 5 次转 FAILED、人工重投、PULL 任务跳过', async () => {
+    // 同一事件重复入队：唯一键挡重（内部签名端点，网关不路由）
+    const enq = await raw('POST', `${OUTBOUND_DIRECT}/internal/open/callback/enqueue/1001/SHIPPED`, undefined, internalHeaders());
+    eq(enq.status, 200, '内部入队端点 HTTP 200');
+    eq(enq.json && enq.json.code, 200, '内部入队端点业务码 200');
+    eq(enq.json.data.enqueued, 0, '同一事件重复入队 0 行');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_open_callback_task WHERE app_code='${APP_DEMO}' AND wms_doc_id=1001 AND event='SHIPPED'`), 1, '唯一键挡住重复任务');
+
+    // PUSH 应用下单 → ALLOCATED 入队
+    const ext5 = `E2E-OPEN-${RUN}-5`;
+    const o5 = await openApi('POST', '/open/api/v1/outbound/orders',
+      { extOrderNo: ext5, requestId: `e2e-open-${RUN}-5`, items: [{ skuCode: V33_SKU_CODE, qty: 3 }] },
+      V33_PUSH_APP, V33_PUSH_SECRET, 'PUSH 应用下单');
+    pushOrderId = o5.orderId;
+    eq(o5.status, 'ALLOCATED', 'PUSH 应用下单分配成功');
+    eq(o5.callback && o5.callback.status === 'PENDING', true, 'PUSH 应用下单即产生待投递任务');
+    const t5 = sqlObjects(`SELECT id, status, attempt, next_retry_at, last_error FROM wms_open_callback_task WHERE app_code='${V33_PUSH_APP}' AND wms_doc_id=${o5.orderId} AND event='ALLOCATED'`)[0];
+    ok(t5, 'ALLOCATED 回传任务已入队');
+    eq(t5.status, 'PENDING', '新任务 PENDING');
+    eq(t5.attempt, 0, '新任务 attempt=0');
+    eq(t5.next_retry_at, 'NULL', '新任务未排期重试');
+
+    // dispatch：PUSH 不可达 → 失败 + 退避；PULL 待投递任务 → SKIPPED
+    const dres = await raw('POST', `${OUTBOUND_DIRECT}/internal/open/callback/dispatch?limit=100`, undefined, internalHeaders());
+    eq(dres.status, 200, 'dispatch HTTP 200');
+    eq(dres.json && dres.json.code, 200, 'dispatch 业务码 200');
+    const dj = dres.json.data;
+    eq(dj.scanned, dj.results.length, 'dispatch scanned=逐条结果数');
+    const r5 = dj.results.find((x) => x.taskId === String(t5.id));
+    ok(r5 && r5.result === 'FAILED', `PUSH 不可达应 FAILED：${JSON.stringify(r5)}`);
+    ok(r5.detail && r5.detail.length > 0, '失败明细非空');
+    eq(dj.failed >= 1 ? 1 : 0, 1, 'dispatch 汇总 failed ≥1');
+    const r5db = sqlObjects(`SELECT status, attempt, next_retry_at, last_error, last_attempt_at FROM wms_open_callback_task WHERE id=${t5.id}`)[0];
+    eq(r5db.status, 'PENDING', '未达上限仍 PENDING');
+    eq(r5db.attempt, 1, '失败一次 attempt=1');
+    ok(r5db.last_error && r5db.last_error !== 'NULL', `last_error 已写：${r5db.last_error}`);
+    ok(r5db.last_attempt_at && r5db.last_attempt_at !== 'NULL', 'last_attempt_at 已写');
+    ok(r5db.next_retry_at && r5db.next_retry_at !== 'NULL', 'next_retry_at 已排期');
+    const waitSec = Number(sqlOne(`SELECT TIMESTAMPDIFF(SECOND, NOW(), next_retry_at) FROM wms_open_callback_task WHERE id=${t5.id}`));
+    ok(waitSec > 0 && waitSec <= 120, `首次失败退避约 1 分钟，实际 ${waitSec}s`);
+    const skippedRows = dj.results.filter((x) => x.result === 'SKIPPED');
+    ok(skippedRows.length >= 1, `PULL 应用待投递任务应被跳过：${JSON.stringify(dj.results.filter((x) => x.result !== 'FAILED').slice(0, 2))}`);
+    ok(dj.skipped >= 1, 'dispatch 汇总 skipped≥1');
+    ok(skippedRows.every((x) => x.detail.includes('PULL')), '跳过原因写明 PULL 模式');
+    const pullPending = Number(sqlOne(`SELECT COUNT(*) FROM wms_open_callback_task WHERE app_code='${V33_APP}' AND status='PENDING'`));
+    eq(pullPending >= 1 ? 1 : 0, 1, 'PULL 任务跳过不动仍为 PENDING');
+    eq(sqlOne(`SELECT COALESCE(MAX(attempt),0) FROM wms_open_callback_task WHERE app_code='${V33_APP}' AND status='PENDING'`), 0, 'PULL 任务不计 attempt');
+
+    // 管理端点重投：attempt 归零、清空重试时间
+    const rt = await api('POST', `/wms_open_app/callback/retry/${t5.id}`, {}, '回传任务重投');
+    eq(rt.status, 'PENDING', '重投返回 PENDING');
+    const t5c = sqlObjects(`SELECT status, attempt, next_retry_at FROM wms_open_callback_task WHERE id=${t5.id}`)[0];
+    eq(t5c.attempt, 0, '重投后 attempt 归零');
+    eq(t5c.next_retry_at, 'NULL', '重投后 next_retry_at 清空');
+
+    // 连续失败到 max_attempt=5 → FAILED（每次先把 next_retry_at 拨回到期）
+    for (let i = 1; i <= 5; i++) {
+      sql(`UPDATE wms_open_callback_task SET next_retry_at = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE id=${t5.id}`);
+      const dr = await raw('POST', `${OUTBOUND_DIRECT}/internal/open/callback/dispatch?limit=100`, undefined, internalHeaders());
+      assert(dr.json && dr.json.code === 200, `第 ${i} 次 dispatch 失败：${dr.text.slice(0, 200)}`);
+      eq(sqlOne(`SELECT attempt FROM wms_open_callback_task WHERE id=${t5.id}`), i, `第 ${i} 次失败后 attempt=${i}`);
+    }
+    const t5d = sqlObjects(`SELECT status, attempt, max_attempt, next_retry_at, last_error FROM wms_open_callback_task WHERE id=${t5.id}`)[0];
+    eq(t5d.max_attempt, 5, '最大尝试次数 5');
+    eq(t5d.attempt, 5, '最终 attempt=5');
+    eq(t5d.status, 'FAILED', '达到 max_attempt 置 FAILED');
+    eq(t5d.next_retry_at, 'NULL', 'FAILED 后不再排期');
+    ok(t5d.last_error && t5d.last_error !== 'NULL', 'FAILED 保留最后错误');
+    const rt2 = await api('POST', `/wms_open_app/callback/retry/${t5.id}`, {}, 'FAILED 任务重投');
+    eq(rt2.status, 'PENDING', 'FAILED 重投回 PENDING');
+    eq(sqlOne(`SELECT attempt FROM wms_open_callback_task WHERE id=${t5.id}`), 0, 'FAILED 重投 attempt 归零');
+
+    // 分页与映射查询
+    const cbPage = await api('POST', '/wms_open_app/callback/page', { pageNum: 1, pageSize: 50, appCode: V33_PUSH_APP }, '回传任务分页');
+    ok(Number(cbPage.total) >= 1, 'PUSH 应用回传任务分页有数据');
+    ok(cbPage.records.some((r) => String(r.id) === String(t5.id)), '回传任务分页含该任务');
+    ok(cbPage.records.every((r) => r.appCode === V33_PUSH_APP), '回传任务分页按应用过滤');
+    const cbFailedPage = await api('POST', '/wms_open_app/callback/page', { pageNum: 1, pageSize: 50, appCode: V33_PUSH_APP, status: 'FAILED' }, '按 FAILED 过滤回传任务');
+    eq(Number(cbFailedPage.total), 0, '重投后无 FAILED 任务');
+    const mapPage = await api('POST', '/wms_open_app/map/page', { pageNum: 1, pageSize: 50, appCode: V33_APP }, '映射分页');
+    ok(Number(mapPage.total) >= 2, `映射分页 ≥2 条：${mapPage.total}`);
+    ok(mapPage.records.every((r) => r.appCode === V33_APP), '映射分页按应用过滤');
+    ok(mapPage.records.some((r) => r.extOrderNo === `E2E-OPEN-${RUN}-1`), '映射分页含 1 号外部单');
+    eq(Number(mapPage.total), Number(sqlOne(`SELECT COUNT(*) FROM wms_open_order_map WHERE app_code='${V33_APP}' AND deleted=0`)), '映射分页 total=实算');
+  });
+
+  await step('V3.3-F03 打印机档案：分页/下拉过滤停用机/新增/默认机互斥与还原/修改', async () => {
+    const pg = await api('POST', '/wms_printer/page', { pageNum: 1, pageSize: 50, warehouseId: V33_WH }, '打印机分页');
+    ok(Number(pg.total) >= 3, `演示仓库应有 ≥3 台打印机：${pg.total}`);
+    const codes = pg.records.map((r) => r.printerCode);
+    ok(codes.includes('PRT-LABEL-01') && codes.includes('PRT-A4-01') && codes.includes('PRT-DOT-01'), '分页含 3 台演示打印机');
+    ok(pg.records.every((r) => String(r.warehouseId) === String(V33_WH)), '分页按仓库过滤');
+    const opts = await api('GET', `/wms_printer/options?warehouseId=${V33_WH}`, undefined, '打印机下拉');
+    ok(opts.some((p) => p.printerCode === 'PRT-LABEL-01'), 'options 含默认标签机');
+    ok(opts.some((p) => p.printerCode === 'PRT-A4-01'), 'options 含 A4 机');
+    ok(!opts.some((p) => p.printerCode === 'PRT-DOT-01'), 'options 不含已停用针式机');
+    ok(opts.every((p) => p.status === 1), 'options 全部为启用机');
+
+    const add = await api('POST', '/wms_printer', { printerCode, printerName: 'E2E 测试网络打印机', warehouseId: V33_WH,
+      printerType: 'A4', connectionType: 'NET', address: '10.0.0.9:9100', isDefault: 0, status: 1 }, '新增打印机');
+    ok(add.id, '新增打印机返回 id');
+    printerId = String(add.id);
+    const pd = await api('GET', `/wms_printer/${printerId}`, undefined, '打印机详情');
+    eq(pd.printerCode, printerCode, '详情编码一致');
+    eq(pd.printerName, 'E2E 测试网络打印机', '详情名称一致');
+    eq(pd.connectionType, 'NET', '详情连接方式 NET');
+    eq(pd.printerType, 'A4', '详情类型 A4');
+    eq(pd.status, 1, '详情启用');
+    eq(pd.isDefault, 0, '新机默认非默认机');
+
+    await api('POST', `/wms_printer/${printerId}/default`, {}, '设为默认机');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_printer WHERE warehouse_id=${V33_WH} AND is_default=1 AND deleted=0`), 1, '同仓默认机唯一');
+    eq(sqlOne(`SELECT printer_code FROM wms_printer WHERE warehouse_id=${V33_WH} AND is_default=1 AND deleted=0`), printerCode, '默认机切到新机');
+    eq(sqlOne(`SELECT is_default FROM wms_printer WHERE printer_code='PRT-LABEL-01'`), 0, '原默认机被取消默认');
+
+    const labelPg = await api('POST', '/wms_printer/page', { pageNum: 1, pageSize: 50, keyword: 'PRT-LABEL-01' }, '按编码查询');
+    eq(Number(labelPg.total), 1, '关键字按编码精确命中 1 台');
+    await api('POST', `/wms_printer/${labelPg.records[0].id}/default`, {}, '还原默认标签机');
+    eq(sqlOne(`SELECT is_default FROM wms_printer WHERE printer_code='PRT-LABEL-01'`), 1, '默认机已还原 PRT-LABEL-01');
+    eq(sqlOne(`SELECT is_default FROM wms_printer WHERE printer_code='${printerCode}'`), 0, '新机恢复非默认');
+
+    await api('PUT', '/wms_printer', { id: add.id, printerCode, printerName: 'E2E 测试网络打印机（改名）', warehouseId: V33_WH,
+      printerType: 'A4', connectionType: 'NET', address: '10.0.0.9:9101', isDefault: 0, status: 1 }, '修改打印机');
+    eq(sqlOne(`SELECT printer_name FROM wms_printer WHERE printer_code='${printerCode}'`), 'E2E 测试网络打印机（改名）', '打印机名称已更新');
+    eq(sqlOne(`SELECT address FROM wms_printer WHERE printer_code='${printerCode}'`), '10.0.0.9:9101', '地址已更新');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_printer WHERE printer_code='${printerCode}' AND deleted=0`), 1, '修改不产生新行');
+  });
+
+  await step('V3.3-F03 打印任务：真实字段渲染/快照留痕/幂等回放/停用机与未知模板拒绝/已打印防重/失败/导出', async () => {
+    const docId = 1001; // OB-DEMO-0001：已发运，字段最全
+    const orderRow = sqlObjects(`SELECT order_no, carrier, tracking_no FROM wms_outbound_order WHERE id=${docId}`)[0];
+    const totals = sqlObjects(`SELECT COUNT(*) AS c, COALESCE(SUM(order_qty),0) AS q FROM wms_outbound_order_item WHERE order_id=${docId} AND deleted=0`)[0];
+
+    const rid1 = `e2e-print-${RUN}-1`;
+    const r = await api('POST', '/wms_print_job/render', { docType: 'OUTBOUND', docId, templateCode: V33_TPL, printerCode, copies: 2, requestId: rid1 }, '渲染出库单');
+    ok(String(r.jobNo).startsWith('PJ'), `任务号 PJ 前缀：${r.jobNo}`);
+    eq(r.duplicated, false, '首次渲染 duplicated=false');
+    eq(r.docType, 'OUTBOUND', '任务单据类型 OUTBOUND');
+    eq(r.docNo, orderRow.order_no, '任务单据号=出库单号');
+    eq(r.templateCode, V33_TPL, '任务模板编码');
+    eq(r.printerCode, printerCode, '任务打印机');
+    eq(r.copies, 2, '份数 2');
+    eq(r.status, 'PENDING', '渲染后任务 PENDING');
+    eq(r.widthMm, 100, '模板宽 100mm 透出');
+    eq(r.heightMm, 60, '模板高 60mm 透出');
+    ok(!r.html.includes('${'), `渲染后不应残留占位符：${r.html}`);
+    const parts = r.html.replace(/^<div class="e2e">/, '').replace(/<\/div>\s*$/, '').split('|');
+    eq(parts.length, 5, '模板 5 个占位符全部替换');
+    eq(parts[0], orderRow.order_no, 'HTML 单号=出库单号');
+    eq(parts[1], orderRow.carrier || '', 'HTML 承运商=单据承运商');
+    eq(Number(parts[2]), Number(totals.q), 'HTML 合计数量=明细实算');
+    eq(Number(parts[3]), Number(totals.c), 'HTML 行数=明细行数实算');
+    eq(parts[4], orderRow.tracking_no || '', 'HTML 运单号=单据运单号');
+    const jobId = r.id;
+    const jobRow = sqlObjects(`SELECT status, rendered_html, copies, printer_code, doc_no FROM wms_print_job WHERE id=${jobId}`)[0];
+    eq(jobRow.status, 'PENDING', '任务状态落库 PENDING');
+    eq(jobRow.printer_code, printerCode, '任务打印机落库');
+    eq(jobRow.doc_no, orderRow.order_no, '任务单据号落库');
+    eq(jobRow.copies, 2, '任务份数落库');
+    ok(String(jobRow.rendered_html).includes(orderRow.order_no), '渲染快照整段落库');
+
+    const r2 = await api('POST', '/wms_print_job/render', { docType: 'OUTBOUND', docId, templateCode: V33_TPL, printerCode, copies: 5, requestId: rid1 }, '重复渲染');
+    eq(r2.duplicated, true, '同 requestId 渲染回放');
+    eq(r2.jobNo, r.jobNo, '回放同一任务号');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_print_job WHERE request_id='${rid1}'`), 1, '同 requestId 仅 1 条任务');
+    eq(sqlOne(`SELECT copies FROM wms_print_job WHERE id=${jobId}`), 2, '回放不改份数');
+
+    await apiRejected('POST', '/wms_print_job/render', { docType: 'OUTBOUND', docId, templateCode: 'NO-TPL-X', printerCode, requestId: `e2e-print-${RUN}-bad1` }, '未知模板渲染', '标签模板不存在');
+    await apiRejected('POST', '/wms_print_job/render', { docType: 'OUTBOUND', docId, templateCode: V33_TPL, printerCode: 'PRT-DOT-01', requestId: `e2e-print-${RUN}-bad2` }, '停用打印机渲染', '打印机已停用');
+    await apiRejected('POST', '/wms_print_job/render', { docType: 'OUTBOUND', docId: 999999, templateCode: V33_TPL, printerCode, requestId: `e2e-print-${RUN}-bad3` }, '单据不存在渲染', '出库单不存在');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_print_job WHERE request_id LIKE 'e2e-print-${RUN}-bad%'`), 0, '渲染失败不落任务');
+
+    const pr = await api('POST', `/wms_print_job/${jobId}/printed`, {}, '标记已打印');
+    eq(pr.status, 'PRINTED', '回写 PRINTED');
+    const pj = sqlObjects(`SELECT status, printed_by, printed_at FROM wms_print_job WHERE id=${jobId}`)[0];
+    eq(pj.status, 'PRINTED', '库中 PRINTED');
+    eq(pj.printed_by, 'admin', '打印人=当前登录用户');
+    ok(pj.printed_at && pj.printed_at !== 'NULL', '打印时间已写');
+    await apiRejected('POST', `/wms_print_job/${jobId}/printed`, {}, '重复标记已打印', '已处理');
+    await apiRejected('POST', `/wms_print_job/${jobId}/failed`, { reason: 'x' }, '已打印任务不能标失败', '已处理');
+
+    const rid2 = `e2e-print-${RUN}-2`;
+    const r3 = await api('POST', '/wms_print_job/render', { docType: 'OUTBOUND', docId, templateCode: V33_TPL, printerCode, requestId: rid2 }, '渲染第二条任务');
+    eq(r3.copies, 1, '未传份数默认 1');
+    eq(r3.duplicated, false, '第二条任务非回放');
+    const fa = await api('POST', `/wms_print_job/${r3.id}/failed`, { reason: '缺纸' }, '标记打印失败');
+    eq(fa.status, 'FAILED', '回写 FAILED');
+    const fj = sqlObjects(`SELECT status, fail_reason FROM wms_print_job WHERE id=${r3.id}`)[0];
+    eq(fj.status, 'FAILED', '库中 FAILED');
+    eq(fj.fail_reason, '缺纸', '失败原因落库');
+    await apiRejected('POST', `/wms_print_job/${r3.id}/printed`, {}, '失败任务不能再标已打印', '已处理');
+
+    const page = await api('POST', '/wms_print_job/page', { pageNum: 1, pageSize: 20, printerCode }, '任务分页');
+    eq(Number(page.total), 2, '该打印机下 2 条任务');
+    ok(page.records.every((x) => x.printerCode === printerCode), '任务分页按打印机过滤');
+    const pagePending = await api('POST', '/wms_print_job/page', { pageNum: 1, pageSize: 20, printerCode, status: 'PENDING' }, '按状态过滤任务');
+    eq(Number(pagePending.total), 0, '两条任务均已终态，PENDING 为 0');
+    const det = await api('GET', `/wms_print_job/${jobId}`, undefined, '任务详情');
+    eq(String(det.id), String(jobId), '详情 id 一致');
+    ok(String(det.renderedHtml).includes(orderRow.order_no), '详情带渲染快照');
+    ok(String(det.renderedHtml).length > 20, '详情渲染 HTML 非空');
+
+    const csv = await csvExport(`/wms_print_job/export?printerCode=${encodeURIComponent(printerCode)}`);
+    eq(csv.status, 200, '打印任务导出 HTTP 200');
+    ok(csv.buf[0] === 0xEF && csv.buf[1] === 0xBB && csv.buf[2] === 0xBF, '打印任务 CSV 带 BOM');
+    ok(String(csv.headers.get('content-type')).includes('text/csv'), '导出 Content-Type text/csv');
+    const lines = csv.text.split('\r\n').filter((l) => l.length);
+    eq(lines.length, 3, 'CSV 行数=表头+2 条任务');
+    ok(lines[0].includes('任务号') && lines[0].includes('状态'), 'CSV 表头含任务号/状态');
+    ok(csv.text.includes(r.jobNo) && csv.text.includes(r3.jobNo), 'CSV 含两条任务号');
+    ok(csv.text.includes('PRINTED') && csv.text.includes('FAILED'), 'CSV 含两种状态');
+  });
+
+  await step('V3.3-F04 导入模板与试运行：xlsx 模板可下载、试运行逐行结论且不落库', async () => {
+    const tres = await fetch(`${GATEWAY}/wms_master_import/template?masterType=LOCATION`, { headers: { Authorization: `Bearer ${TOKEN}` } });
+    const tbuf = Buffer.from(await tres.arrayBuffer());
+    eq(tres.status, 200, '模板下载 HTTP 200');
+    ok(String(tres.headers.get('content-type')).includes('spreadsheetml'), '模板 Content-Type 为 xlsx');
+    ok(String(tres.headers.get('content-disposition')).includes('attachment'), '模板以附件下发');
+    ok(tbuf[0] === 0x50 && tbuf[1] === 0x4B, '模板为 zip 容器（PK）');
+    ok(tbuf.length > 1000, `模板体积 >1KB：${tbuf.length}`);
+    ok(tbuf.includes(Buffer.from('xl/worksheets/sheet1.xml')), '模板含工作表部件');
+    ok(tbuf.includes(Buffer.from('[Content_Types].xml')), '模板含 [Content_Types].xml');
+    const tBad = await raw('GET', `${GATEWAY}/wms_master_import/template?masterType=NOPE`, undefined, HEADERS);
+    ok(tBad.json && tBad.json.code !== 200 && String(tBad.json.msg).includes('不支持的主数据类型'), `未知类型模板应拒绝：${tBad.text.slice(0, 120)}`);
+
+    const headers = ['SKU编码', '商品名称', '条码', '规格', '单位', '重量', '体积', '保质期(天)', '是否批次', '是否序列号', '状态'];
+    const s1 = `${IMP}-SKU1`;
+    const s2 = `${IMP}-SKU2`;
+    const s3 = `${IMP}-SKU3`;
+    const s4 = `${IMP}-SKU4`;
+    const s5 = `${IMP}-SKU5`;
+    const rows = [
+      headers,
+      [s1, '导入测试商品1', '6900000001111', '规格A', '件', '1.5', '0.01', '365', '1', '0', '1'],
+      [s2, '导入测试商品2', '', '规格B', '个', '2', '0.02', '180', '0', '0', '1'],
+      [V33_SKU_CODE, 'E2E 开放接口专用SKU', '6900000000000', 'E2E', '件', '0.5', '0.001', '0', '0', '0', '1'],
+      [s3, '', '6900000003333', '', '件', '', '', '', '', '', '1'],
+      [s4, '导入测试商品4', '', '', '件', 'abc', '', '', '', '', '1'],
+      [s1, '文件内重复行', '', '', '件', '', '', '', '', '', '1'],
+      [s5, '导入测试商品5', '', '', '件', '1', '', '', '2', '', '1'],
+    ];
+    const file1 = buildXlsx(rows);
+    const batchBefore = Number(sqlOne('SELECT COUNT(*) FROM wms_import_batch'));
+    const pv = await uploadApi('/wms_master_import/preview', 'SKU', file1, `${IMP}-sku.xlsx`, '试运行 SKU');
+    eq(pv.preview, true, '试运行标记 preview=true');
+    eq(pv.totalRows, 7, '试运行总行数 7');
+    eq(pv.inserted, 2, '试运行预计新增 2');
+    eq(pv.updated, 1, '试运行预计更新 1');
+    eq(pv.failed, 4, '试运行预计失败 4');
+    eq(pv.skipped, 0, '试运行跳过 0');
+    eq(pv.rows.length, 7, '逐行结果 7 条');
+    const byNo = (n) => pv.rows.find((x) => Number(x.rowNo) === n);
+    eq(byNo(2).action, 'CREATED', '第 2 行（新 SKU1）CREATED');
+    eq(byNo(3).action, 'CREATED', '第 3 行（新 SKU2）CREATED');
+    eq(byNo(4).action, 'UPDATED', '第 4 行（已存在 SKU）UPDATED');
+    eq(byNo(5).action, 'FAILED', '第 5 行（缺商品名称）FAILED');
+    ok(String(byNo(5).message).includes('商品名称'), `缺名称文案带字段名：${byNo(5).message}`);
+    eq(byNo(6).action, 'FAILED', '第 6 行（重量非数字）FAILED');
+    ok(String(byNo(6).message).includes('重量'), `重量文案带字段名：${byNo(6).message}`);
+    eq(byNo(7).action, 'FAILED', '第 7 行（文件内重复编码）FAILED');
+    ok(String(byNo(7).message).includes('重复') && String(byNo(7).message).includes('SKU编码'), `重复文案：${byNo(7).message}`);
+    eq(byNo(8).action, 'FAILED', '第 8 行（是否批次非法）FAILED');
+    ok(String(byNo(8).message).includes('是否批次'), `布尔列文案带字段名：${byNo(8).message}`);
+    eq(byNo(2).rowKey, s1, '行结果带业务键');
+    // 试运行不落库
+    eq(sqlOne('SELECT COUNT(*) FROM wms_import_batch'), batchBefore, '试运行不产生批次记录');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_sku WHERE sku_code IN ('${s1}','${s2}')`), 0, '试运行不写 SKU');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_import_row_result WHERE row_key IN ('${s1}','${s2}')`), 0, '试运行不写行结果');
+  });
+
+  await step('V3.3-F04 提交导入：逐行 upsert、批次汇总与库一致、同文件回放、更新改值', async () => {
+    const headers = ['SKU编码', '商品名称', '条码', '规格', '单位', '重量', '体积', '保质期(天)', '是否批次', '是否序列号', '状态'];
+    const s1 = `${IMP}-SKU1`;
+    const s2 = `${IMP}-SKU2`;
+    const s3 = `${IMP}-SKU3`;
+    const s4 = `${IMP}-SKU4`;
+    const s5 = `${IMP}-SKU5`;
+    const rows = [
+      headers,
+      [s1, '导入测试商品1', '6900000001111', '规格A', '件', '1.5', '0.01', '365', '1', '0', '1'],
+      [s2, '导入测试商品2', '', '规格B', '个', '2', '0.02', '180', '0', '0', '1'],
+      [V33_SKU_CODE, 'E2E 开放接口专用SKU', '6900000000000', 'E2E', '件', '0.5', '0.001', '0', '0', '0', '1'],
+      [s3, '', '6900000003333', '', '件', '', '', '', '', '', '1'],
+      [s4, '导入测试商品4', '', '', '件', 'abc', '', '', '', '', '1'],
+      [s1, '文件内重复行', '', '', '件', '', '', '', '', '', '1'],
+      [s5, '导入测试商品5', '', '', '件', '1', '', '', '2', '', '1'],
+    ];
+    const file1 = buildXlsx(rows);
+    const cm = await uploadApi('/wms_master_import/commit', 'SKU', file1, `${IMP}-sku.xlsx`, '提交 SKU 导入');
+    ok(String(cm.batchNo).startsWith('IMP'), `批次号 IMP 前缀：${cm.batchNo}`);
+    eq(cm.duplicated, false, '首次提交 duplicated=false');
+    eq(cm.totalRows, 7, '批次总行数 7');
+    eq(cm.inserted, 2, '批次新增 2');
+    eq(cm.updated, 1, '批次更新 1');
+    eq(cm.failed, 4, '批次失败 4');
+    eq(cm.skipped, 0, '批次跳过 0');
+    eq(cm.status, 'PARTIAL', '有失败但有成功 → 批次 PARTIAL');
+    eq(cm.rows.length, 7, '提交返回逐行结果 7 条');
+    eq(cm.rows.find((x) => Number(x.rowNo) === 2).action, 'CREATED', '提交第 2 行 CREATED');
+    eq(cm.rows.find((x) => Number(x.rowNo) === 5).action, 'FAILED', '提交第 5 行 FAILED');
+    eq(cm.rows.find((x) => Number(x.rowNo) === 7).action, 'FAILED', '提交第 7 行（重复）FAILED');
+
+    const batch = sqlObjects(`SELECT id, batch_no, master_type, file_name, file_md5, total_rows, inserted_rows, updated_rows, skipped_rows, failed_rows, status, operator FROM wms_import_batch WHERE batch_no='${cm.batchNo}'`)[0];
+    eq(batch.master_type, 'SKU', '批次主数据类型 SKU');
+    eq(batch.file_name, `${IMP}-sku.xlsx`, '批次记录文件名');
+    eq(batch.total_rows, 7, '批次表总行数 7');
+    eq(batch.inserted_rows, 2, '批次表新增 2');
+    eq(batch.updated_rows, 1, '批次表更新 1');
+    eq(batch.failed_rows, 4, '批次表失败 4');
+    eq(batch.status, 'PARTIAL', '批次表状态 PARTIAL');
+    eq(String(batch.file_md5).length, 32, '批次记录文件 MD5');
+    eq(batch.operator, 'admin', '批次记录操作人');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_import_row_result WHERE batch_id=${batch.id}`), 7, '行结果表 7 条');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_sku WHERE sku_code IN ('${s1}','${s2}') AND deleted=0`), 2, '新 SKU 落库 2 条');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_sku WHERE sku_code='${s3}'`), 0, '失败行不落库（缺名称）');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_sku WHERE sku_code='${s4}'`), 0, '失败行不落库（重量非法）');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_sku WHERE sku_code='${s5}'`), 0, '失败行不落库（布尔列非法）');
+    const sku1 = sqlObjects(`SELECT sku_name, unit, weight, shelf_life, is_batch, status FROM wms_sku WHERE sku_code='${s1}'`)[0];
+    eq(sku1.sku_name, '导入测试商品1', 'SKU1 名称落库');
+    eq(sku1.unit, '件', 'SKU1 单位落库');
+    eq(Number(sku1.weight), 1.5, 'SKU1 重量落库');
+    eq(Number(sku1.shelf_life), 365, 'SKU1 保质期落库');
+    eq(Number(sku1.is_batch), 1, 'SKU1 批次标记落库');
+    eq(Number(sku1.status), 1, 'SKU1 状态落库');
+
+    // 同文件重复提交 → 回放首次批次
+    const cm2 = await uploadApi('/wms_master_import/commit', 'SKU', file1, `${IMP}-sku.xlsx`, '重复提交 SKU 导入');
+    eq(cm2.duplicated, true, '同文件重复提交 duplicated=true');
+    eq(cm2.batchNo, cm.batchNo, '回放首次批次号');
+    eq(cm2.inserted, 2, '回放汇总与首次一致（新增）');
+    eq(cm2.updated, 1, '回放汇总与首次一致（更新）');
+    eq(cm2.failed, 4, '回放汇总与首次一致（失败）');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_import_batch WHERE file_md5='${batch.file_md5}' AND master_type='SKU'`), 1, '同文件只留 1 个批次');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_import_row_result WHERE batch_no='${cm.batchNo}'`), 7, '回放不重复写行结果');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_sku WHERE sku_code='${s1}'`), 1, '回放不重复写主数据');
+
+    // 第二批（不同 md5）：已存在编码走 UPDATED 并把值改掉
+    const file2 = buildXlsx([headers, [s1, '导入测试商品1（改名）', '6900000001111', '规格A2', '箱', '3', '0.03', '900', '1', '0', '0']]);
+    const cm3 = await uploadApi('/wms_master_import/commit', 'SKU', file2, `${IMP}-sku-update.xlsx`, '提交 SKU 更新');
+    eq(cm3.duplicated, false, '不同文件不是回放');
+    ok(cm3.batchNo !== cm.batchNo, '新文件生成新批次号');
+    eq(cm3.status, 'SUCCESS', '全部成功 → 批次 SUCCESS');
+    eq(cm3.inserted, 0, '无新增');
+    eq(cm3.updated, 1, '已存在编码走更新 1');
+    eq(cm3.failed, 0, '无失败');
+    eq(cm3.rows[0].action, 'UPDATED', '行结果为 UPDATED');
+    const sku1b = sqlObjects(`SELECT sku_name, unit, weight, status FROM wms_sku WHERE sku_code='${s1}'`)[0];
+    eq(sku1b.sku_name, '导入测试商品1（改名）', '更新后名称已改');
+    eq(sku1b.unit, '箱', '更新后单位已改');
+    eq(Number(sku1b.weight), 3, '更新后重量已改');
+    eq(Number(sku1b.status), 0, '更新后状态已改 0');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_sku WHERE sku_code='${s1}'`), 1, '更新不新增重复 SKU');
+
+    // 批次明细与分页
+    const det = await api('GET', `/wms_master_import/${cm.batchNo}`, undefined, '批次明细');
+    eq(det.batch.batchNo, cm.batchNo, '明细返回批次号一致');
+    eq(det.rows.length, 7, '明细返回 7 条行结果');
+    eq(det.rows.find((x) => Number(x.rowNo) === 7).action, 'FAILED', '明细行结果为 FAILED');
+    const pg = await api('POST', '/wms_master_import/page', { pageNum: 1, pageSize: 20, masterType: 'SKU' }, '批次分页');
+    ok(Number(pg.total) >= 2, `SKU 批次分页 ≥2：${pg.total}`);
+    ok(pg.records.some((x) => x.batchNo === cm.batchNo), '分页含本批次');
+    ok(pg.records.every((x) => x.masterType === 'SKU'), '分页按类型过滤');
+    const pgAll = await api('POST', '/wms_master_import/page', { pageNum: 1, pageSize: 5 }, '批次分页（全部）');
+    const allBatchCount = Number(sqlOne('SELECT COUNT(*) FROM wms_import_batch'));
+    ok(allBatchCount >= 2, `全部批次 ≥2：${allBatchCount}`);
+    eq(Number(pgAll.total), allBatchCount, '全部批次分页 total=实算');
+    ok(pgAll.records.length <= 5, '分页大小生效');
+  });
+
+  await step('V3.3-F04 多类型导入：WAREHOUSE/ZONE/LOCATION/OWNER 幂等与引用校验', async () => {
+    const whCode = `${IMP}-WH1`;
+    const zoneCode = `${IMP}-ZONE1`;
+    const loc1 = `${IMP}-LOC1`;
+    const locNoCap = `${IMP}-LOC-NOCAP`;
+    const ownerCode = `${IMP}-OWN1`;
+
+    // WAREHOUSE
+    const whHead = ['仓库编码', '仓库名称', '地址', '联系人', '联系电话', '状态'];
+    const whCm = await uploadApi('/wms_master_import/commit', 'WAREHOUSE',
+      buildXlsx([whHead, [whCode, '导入测试仓', '测试地址 1 号', '张三', '13800000000', '1']]), `${IMP}-wh.xlsx`, '提交仓库导入');
+    eq(whCm.status, 'SUCCESS', '仓库导入 SUCCESS');
+    eq(whCm.inserted, 1, '仓库新增 1');
+    const whRow = sqlObjects(`SELECT id, warehouse_name, contact_person, contact_phone, status FROM wms_warehouse WHERE warehouse_code='${whCode}'`)[0];
+    ok(whRow, '仓库已落库');
+    eq(whRow.warehouse_name, '导入测试仓', '仓库名称落库');
+    eq(whRow.contact_person, '张三', '仓库联系人落库');
+    eq(Number(whRow.status), 1, '仓库状态落库');
+    // 同编码再导（改名称）→ UPDATED
+    const whCm2 = await uploadApi('/wms_master_import/commit', 'WAREHOUSE',
+      buildXlsx([whHead, [whCode, '导入测试仓（改名）', '测试地址 2 号', '李四', '13800000001', '0']]), `${IMP}-wh-update.xlsx`, '提交仓库更新');
+    eq(whCm2.updated, 1, '仓库已存在走更新');
+    eq(whCm2.inserted, 0, '仓库更新不新增');
+    eq(sqlOne(`SELECT warehouse_name FROM wms_warehouse WHERE warehouse_code='${whCode}'`), '导入测试仓（改名）', '仓库名称已更新');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_warehouse WHERE warehouse_code='${whCode}'`), 1, '仓库更新不产生重复行');
+
+    // ZONE（引用刚导入的仓库）
+    const zoneCm = await uploadApi('/wms_master_import/commit', 'ZONE',
+      buildXlsx([['仓库编码', '库区编码', '库区名称', '库区类型', '状态'], [whCode, zoneCode, '导入测试库区', 'STORAGE', '1']]), `${IMP}-zone.xlsx`, '提交库区导入');
+    eq(zoneCm.status, 'SUCCESS', '库区导入 SUCCESS');
+    eq(zoneCm.inserted, 1, '库区新增 1');
+    eq(sqlOne(`SELECT warehouse_id FROM wms_zone WHERE zone_code='${zoneCode}'`), whRow.id, '库区挂到导入的仓库下');
+    eq(sqlOne(`SELECT zone_type FROM wms_zone WHERE zone_code='${zoneCode}'`), 'STORAGE', '库区类型落库');
+
+    // LOCATION：正常 2 行（1 行有容量、1 行容量 0）+ 引用不存在 + 文件内重复
+    const locHead = ['仓库编码', '库区编码', '库位编码', '库位类型', '排', '列', '层', '最大容量', '是否混放', '状态'];
+    const locCm = await uploadApi('/wms_master_import/commit', 'LOCATION',
+      buildXlsx([locHead,
+        ['WH-DEMO', 'Z-STO', loc1, 'STORAGE', '1', '2', '3', '50', '1', '1'],
+        ['WH-DEMO', 'Z-STO', locNoCap, 'STORAGE', '', '', '', '0', '1', '1'],
+        ['WH-DEMO', 'Z-NOEXIST-XX', `${IMP}-LOC2`, 'STORAGE', '', '', '', '10', '1', '1'],
+        ['WH-DEMO', 'Z-STO', loc1, 'STORAGE', '9', '9', '9', '99', '1', '1'],
+      ]), `${IMP}-loc.xlsx`, '提交库位导入');
+    eq(locCm.inserted, 2, '库位新增 2');
+    eq(locCm.failed, 2, '库位失败 2');
+    eq(locCm.status, 'PARTIAL', '库位批次 PARTIAL');
+    const locRow = sqlObjects(`SELECT zone_id, max_capacity, row_no, col_no, layer_no, is_mixed, status FROM wms_location WHERE location_code='${loc1}'`)[0];
+    eq(locRow.zone_id, '1002', '库位挂到 Z-STO 库区');
+    eq(Number(locRow.max_capacity), 50, '库位最大容量 50');
+    eq(Number(locRow.row_no), 1, '库位排 1');
+    eq(Number(locRow.col_no), 2, '库位列 2');
+    eq(Number(locRow.layer_no), 3, '库位层 3');
+    eq(Number(locRow.is_mixed), 1, '是否混放落库');
+    eq(Number(locRow.status), 1, '库位状态落库');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_location WHERE location_code='${IMP}-LOC2'`), 0, '引用不存在库区不落库');
+    const locRowsRes = locCm.rows;
+    eq(locRowsRes.find((x) => Number(x.rowNo) === 4).action, 'FAILED', '缺库区那行 FAILED');
+    ok(String(locRowsRes.find((x) => Number(x.rowNo) === 4).message).includes('库区编码不存在'), '缺库区文案');
+    eq(locRowsRes.find((x) => Number(x.rowNo) === 5).action, 'FAILED', '文件内重复库位 FAILED');
+    ok(String(locRowsRes.find((x) => Number(x.rowNo) === 5).message).includes('重复'), '重复库位文案');
+    eq(sqlOne(`SELECT max_capacity FROM wms_location WHERE location_code='${loc1}'`), 50, '重复行不覆盖首次写入的容量');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_location WHERE location_code='${locNoCap}' AND max_capacity=0`), 1, '容量 0 库位落库（供 F-05 口径验证）');
+
+    // OWNER
+    const ownCm = await uploadApi('/wms_master_import/commit', 'OWNER',
+      buildXlsx([['货主编码', '货主名称', '联系人', '联系电话', '状态'], [ownerCode, '导入测试货主', '王五', '13900000000', '1']]), `${IMP}-owner.xlsx`, '提交货主导入');
+    eq(ownCm.status, 'SUCCESS', '货主导入 SUCCESS');
+    eq(ownCm.inserted, 1, '货主新增 1');
+    eq(sqlOne(`SELECT owner_name FROM wms_owner WHERE owner_code='${ownerCode}'`), '导入测试货主', '货主名称落库');
+    eq(sqlOne(`SELECT contact FROM wms_owner WHERE owner_code='${ownerCode}'`), '王五', '货主联系人落库');
+
+    // 异常整单拒绝：表头不匹配 / 非 Excel 文件 / 超 2000 行
+    await uploadRejected('/wms_master_import/commit', 'SKU', buildXlsx([['SKU编码', '名称'], ['X1', 'x']]), `${IMP}-bad-head.xlsx`, '表头不匹配', '表头不匹配');
+    await uploadRejected('/wms_master_import/preview', 'SKU', buildXlsx([['SKU编码', '名称'], ['X1', 'x']]), `${IMP}-bad-head2.xlsx`, '试运行表头不匹配', '表头不匹配');
+    const batchCount = Number(sqlOne('SELECT COUNT(*) FROM wms_import_batch'));
+    await uploadRejected('/wms_master_import/commit', 'SKU', Buffer.from('this is not an excel file'), `${IMP}-bad-type.xlsx`, '文件类型错误', 'Excel 解析失败');
+    eq(sqlOne('SELECT COUNT(*) FROM wms_import_batch'), batchCount, '整单拒绝不产生批次记录');
+    const big = [['SKU编码', '商品名称', '条码', '规格', '单位', '重量', '体积', '保质期(天)', '是否批次', '是否序列号', '状态']];
+    for (let i = 0; i < 2001; i++) big.push([`${IMP}-BULK-${i}`, `批量商品${i}`]);
+    await uploadRejected('/wms_master_import/preview', 'SKU', buildXlsx(big), `${IMP}-bulk.xlsx`, '超 2000 行', '2000');
+    eq(sqlOne('SELECT COUNT(*) FROM wms_import_batch'), batchCount, '超限拒绝不产生批次记录');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_sku WHERE sku_code LIKE '${IMP}-BULK-%'`), 0, '超限文件不落任何 SKU');
+  });
+
+  await step('V3.3-F05 库位利用率补齐：NO_CAPACITY 单列、平均口径只算有容量库位、库区维度端点与导出', async () => {
+    const loc = await api('GET', `/wms_inventory/reports/location-utilization?warehouseId=${V33_WH}`, undefined, '库位利用率');
+    eq(Number(loc.total), loc.rows.length, 'total=明细行数');
+    eq(Number(loc.total), Number(sqlOne(`SELECT COUNT(*) FROM wms_location WHERE warehouse_id=${V33_WH} AND deleted=0`)), '库位数=wms_location 实算');
+    ok(loc.caliber && loc.caliber.includes('NO_CAPACITY'), '口径说明含 NO_CAPACITY');
+    ok(loc.updatedAt, '带 updatedAt');
+    const s = loc.summary;
+    ok('avgUtilizationRate' in s && 'locationCount' in s && 'usedCount' in s && 'fullCount' in s && 'idleCount' in s && 'totalOnHand' in s, 'V3.2 既有 summary 字段全部保留');
+    ok('noCapacityCount' in s, 'summary 新增 noCapacityCount');
+    const dbNoCap = Number(sqlOne(`SELECT COUNT(*) FROM wms_location WHERE warehouse_id=${V33_WH} AND deleted=0 AND (max_capacity IS NULL OR max_capacity<=0)`));
+    eq(Number(s.noCapacityCount), dbNoCap, 'noCapacityCount=容量未配置库位数实算');
+    ok(dbNoCap >= 1, `夹具应造出容量未配置库位：${dbNoCap}`);
+    eq(Number(loc.noCapacityCount), dbNoCap, '顶层 noCapacityCount 与 summary 一致');
+    const noCapRow = loc.rows.find((r) => Number(r.maxCapacity) <= 0);
+    ok(noCapRow && noCapRow.status === 'NO_CAPACITY', `容量未配置行 status=NO_CAPACITY：${JSON.stringify(noCapRow)}`);
+    eq(noCapRow.utilizationRate, 0, '容量未配置行利用率 0');
+    ok(loc.rows.every((r) => Number(r.maxCapacity) <= 0 ? r.status === 'NO_CAPACITY' : r.status !== 'NO_CAPACITY'), 'NO_CAPACITY 只用于容量未配置行');
+    ok(loc.rows.every((r) => ['NO_CAPACITY', 'IDLE', 'NORMAL', 'FULL'].includes(r.status)), 'status 取值仍在既有枚举 + NO_CAPACITY 内');
+    const locA = loc.rows.find((r) => r.locationCode === 'A-01-01');
+    ok(locA && Number(locA.onHand) > 0 && Number(locA.utilizationRate) > 0, 'A-01-01 仍在库且利用率>0');
+    const locImp = loc.rows.find((r) => r.locationCode === `${IMP}-LOC1`);
+    ok(locImp && Number(locImp.maxCapacity) === 50 && locImp.status === 'IDLE', '导入的 50 容量库位进入报表（空库 IDLE）');
+
+    // 平均利用率口径：只统计 max_capacity>0
+    const capRows = loc.rows.filter((r) => Number(r.maxCapacity) > 0);
+    const sumRate = capRows.reduce((a, r) => a + Number(r.utilizationRate), 0);
+    const expAvg = capRows.length ? sumRate / capRows.length : 0;
+    ok(Math.abs(Number(s.avgUtilizationRate) - expAvg) < 0.001, `平均利用率只算有容量库位：期望 ${expAvg.toFixed(4)}，实际 ${s.avgUtilizationRate}`);
+    const oldAvg = loc.rows.length ? loc.rows.reduce((a, r) => a + Number(r.utilizationRate), 0) / loc.rows.length : 0;
+    ok(capRows.length < loc.rows.length, '存在容量未配置库位（新旧口径分母不同）');
+    ok(Math.abs(Number(s.avgUtilizationRate) - oldAvg) > 0.00001, 'D-01 口径修正已生效（新口径 ≠ 含无容量库位的旧口径）');
+    eq(Number(s.totalOnHand), Number(sqlOne(`SELECT COALESCE(SUM(qty_on_hand),0) FROM wms_inventory WHERE warehouse_id=${V33_WH} AND deleted=0`)), '总在库量=库存表实算');
+
+    // zoneSummary
+    ok(Array.isArray(loc.zoneSummary) && loc.zoneSummary.length >= 2, 'zoneSummary 为数组且 ≥2 个库区');
+    const zs = loc.zoneSummary.find((z) => z.zoneCode === 'Z-STO');
+    ok(zs, 'zoneSummary 含 Z-STO');
+    eq(Number(zs.locationCount), Number(sqlOne(`SELECT COUNT(*) FROM wms_location WHERE zone_id=1002 AND deleted=0`)), 'Z-STO 库位数=实算');
+    eq(Number(zs.capacitySum), Number(sqlOne(`SELECT COALESCE(SUM(max_capacity),0) FROM wms_location WHERE zone_id=1002 AND deleted=0 AND max_capacity>0`)), 'Z-STO 容量合计=有容量库位合计');
+    eq(Number(zs.noCapacityCount), Number(sqlOne(`SELECT COUNT(*) FROM wms_location WHERE zone_id=1002 AND deleted=0 AND (max_capacity IS NULL OR max_capacity<=0)`)), 'Z-STO 容量未配置数=实算');
+    ok(Number(zs.capacitySum) > 0 && Math.abs(Number(zs.utilizationRate) - Number(zs.onHandSum) / Number(zs.capacitySum)) < 0.001, 'Z-STO 利用率=库区在库/库区容量');
+    eq(Number(zs.onHandSum), Number(sqlOne(`SELECT COALESCE(SUM(i.qty_on_hand),0) FROM wms_location l JOIN wms_inventory i ON i.location_id=l.id AND i.deleted=0 WHERE l.zone_id=1002 AND l.deleted=0`)), 'Z-STO 在库合计=实算');
+    eq(loc.zoneSummary.reduce((a, z) => a + Number(z.locationCount), 0), Number(loc.total), '各库区库位数合计=总库位数');
+    eq(loc.zoneSummary.reduce((a, z) => a + Number(z.idleCount) + Number(z.usedCount), 0), Number(loc.total), '各库区空闲+使用=总库位数');
+
+    // 库区维度端点
+    const zres = await api('GET', `/wms_inventory/reports/location-utilization/zone?warehouseId=${V33_WH}`, undefined, '库区利用率端点');
+    eq(Number(zres.total), loc.zoneSummary.length, '库区端点数=zoneSummary 数');
+    ok(Array.isArray(zres.rows) && zres.rows.length === zres.zoneSummary.length, 'rows 与 zoneSummary 同口径');
+    const zs2 = zres.zoneSummary.find((z) => z.zoneCode === 'Z-STO');
+    ok(zs2 && Number(zs2.capacitySum) === Number(zs.capacitySum) && Number(zs2.onHandSum) === Number(zs.onHandSum), '库区端点与库位报表 zoneSummary 数值一致');
+    ok(zres.summary && 'zoneCount' in zres.summary && 'noCapacityCount' in zres.summary, '库区端点 summary 含 zoneCount/noCapacityCount');
+    eq(Number(zres.summary.zoneCount), zres.zoneSummary.length, 'zoneCount=库区数');
+    eq(Number(zres.summary.noCapacityCount), dbNoCap, '库区汇总 noCapacityCount 与库位汇总一致');
+    eq(Number(zres.summary.capacitySum), loc.zoneSummary.reduce((a, z) => a + Number(z.capacitySum), 0), '汇总容量=各库区容量合计');
+    eq(Number(zres.summary.onHandSum), loc.zoneSummary.reduce((a, z) => a + Number(z.onHandSum), 0), '汇总在库=各库区在库合计');
+    ok(Number(zres.summary.capacitySum) > 0 && Math.abs(Number(zres.summary.avgUtilizationRate) - Number(zres.summary.onHandSum) / Number(zres.summary.capacitySum)) < 0.001, '总平均利用率=总在库/总容量');
+    eq(Number(zres.summary.avgLocationUtilizationRate), Number(s.avgUtilizationRate), '库区端点同时透出库位平均利用率（与库位报表一致）');
+    ok(zres.caliber && zres.caliber.includes('库区'), '库区口径说明存在');
+
+    // 导出：dimension=zone
+    const zc = await csvExport(`/wms_inventory/reports/location-utilization/export?warehouseId=${V33_WH}&dimension=zone`);
+    eq(zc.status, 200, '库区维度导出 HTTP 200');
+    ok(zc.buf[0] === 0xEF && zc.buf[1] === 0xBB && zc.buf[2] === 0xBF, '库区导出带 UTF-8 BOM');
+    ok(String(zc.headers.get('content-type')).includes('text/csv'), '库区导出 Content-Type text/csv');
+    const zl = zc.text.split('\r\n').filter((l) => l.length);
+    eq(zl.length, zres.zoneSummary.length + 1, '库区 CSV 行数=库区数+1');
+    ok(zl[0].includes('库区编码') && zl[0].includes('容量未配置数') && zl[0].includes('利用率'), '库区 CSV 表头含库区编码/容量未配置数/利用率');
+    ok(zc.text.includes('Z-STO') && zc.text.includes('Z-RCV'), '库区 CSV 含 Z-STO 与 Z-RCV');
+    eq(zc.headers.get('x-export-truncated'), 'false', '库区导出未超限截断标记 false');
+    eq(zc.headers.get('x-export-total'), String(zres.zoneSummary.length), '库区导出总数头=库区数');
+  });
+
+  await step('V3.3 鉴权边界：V3.3 管理端点无权限用户 403，开放接口不认登录态令牌', async () => {
+    const npHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${V32_NOPERM_TOKEN}` };
+    for (const [method, path, body, label] of [
+      ['POST', '/wms_open_app/page', { pageNum: 1 }, '开放应用分页'],
+      ['POST', '/wms_printer/page', { pageNum: 1 }, '打印机分页'],
+      ['POST', '/wms_print_job/page', { pageNum: 1 }, '打印任务分页'],
+      ['POST', '/wms_master_import/page', { pageNum: 1 }, '导入批次分页'],
+      ['GET', `/wms_inventory/reports/location-utilization/zone?warehouseId=${V33_WH}`, undefined, '库区利用率'],
+    ]) {
+      const r = await raw(method, `${GATEWAY}${path}`, body, npHeaders);
+      assert(r.status === 403 || (r.json && r.json.code === 403),
+        `无权限用户访问${label}应 403，实际 HTTP ${r.status}：${r.text.slice(0, 120)}`);
+    }
+    // 开放接口只认应用签名：带管理员 Bearer 但无签名头照样 40001
+    const bearerOnly = await raw('GET', `${GATEWAY}/open/api/v1/events`, undefined,
+      { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` });
+    eq(bearerOnly.status, 200, '开放接口带 Bearer 仍 HTTP 200');
+    ok(bearerOnly.json && bearerOnly.json.code !== 200 && String(bearerOnly.json.msg).includes('缺少开放接口签名头'),
+      `开放接口不认登录态：${bearerOnly.text.slice(0, 120)}`);
+    // 网关不路由 /internal/open/**（404），dispatch 只能内网调
+    const gp = await raw('POST', `${GATEWAY}/internal/open/callback/dispatch`, {}, HEADERS);
+    eq(gp.status, 404, '网关不路由 /internal/open/**');
   });
 
   if (REPORT_FILE) {

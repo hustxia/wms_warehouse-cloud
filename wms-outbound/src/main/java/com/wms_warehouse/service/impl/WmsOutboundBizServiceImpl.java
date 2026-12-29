@@ -25,6 +25,7 @@ import com.wms_warehouse.entity.WmsOutboundOrderItem;
 import com.wms_warehouse.entity.WmsPickTask;
 import com.wms_warehouse.entity.WmsShipment;
 import com.wms_warehouse.service.WmsOutboundBizService;
+import com.wms_warehouse.service.OpenCallbackService;
 import com.wms_warehouse.service.WmsOutboundOrderItemService;
 import com.wms_warehouse.service.WmsOutboundOrderService;
 import com.wms_warehouse.service.WmsPickTaskService;
@@ -79,6 +80,10 @@ public class WmsOutboundBizServiceImpl implements WmsOutboundBizService {
 
     @Autowired
     private WmsShipmentService shipmentService;
+
+    /** V3.3 F-02：发运成功后给开放接口单据入队状态回传 */
+    @Autowired
+    private OpenCallbackService openCallbackService;
 
     @Autowired
     private InventoryClient inventoryClient;
@@ -279,6 +284,10 @@ public class WmsOutboundBizServiceImpl implements WmsOutboundBizService {
         DocStateMachine.move(DocStateMachine.OUTBOUND, order.getStatus(), next);
         order.setStatus(next);
         outboundOrderService.updateById(order);
+        // V3.3 F-02：全部拣完入队 PICKED 回传；部分拣货仍是 PICKING，不产生事件
+        if ("PICKED".equals(next)) {
+            openCallbackService.enqueueForOrder(order, "PICKED");
+        }
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("orderNo", order.getOrderNo());
@@ -398,6 +407,8 @@ public class WmsOutboundBizServiceImpl implements WmsOutboundBizService {
         result.put("orderNo", order.getOrderNo());
         result.put("status", "SHIPPED");
         result.put("shipmentNo", shipment.getShipmentNo());
+        // 只有来自开放接口的单（有外部映射）才会真的入队；回传失败不影响发运结果
+        openCallbackService.enqueueForOrder(order, "SHIPPED");
         idempotentService.finish(request.getRequestId(), result);
         return result;
     }

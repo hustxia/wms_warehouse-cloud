@@ -49,7 +49,9 @@ public class GatewayAuthFilter implements GlobalFilter, Ordered {
     private static final List<String> WHITE_LIST = List.of(
             "/auth/login", "/auth/captcha", "/health", "/actuator",
             "/v3/api-docs", "/swagger-ui", "/swagger-resources", "/error",
-            "/img", "/system/dict", "/dict", "/shop");
+            "/img", "/system/dict", "/dict", "/shop",
+            // V3.3 F-01 开放接口：外部系统无登录态，由 wms-outbound 的 OpenApiVerifier 校验 HMAC 签名
+            "/open");
 
     private final WebClient webClient;
 

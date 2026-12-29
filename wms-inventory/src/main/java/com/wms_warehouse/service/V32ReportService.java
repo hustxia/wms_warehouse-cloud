@@ -54,6 +54,7 @@ public class V32ReportService {
         List<Map<String, Object>> rows = new ArrayList<>();
         int usedCount = 0;
         int fullCount = 0;
+        int noCapacityCount = 0;
         BigDecimal rateSum = BigDecimal.ZERO;
         BigDecimal totalOnHand = BigDecimal.ZERO;
         for (Map<String, Object> loc : locs) {
@@ -64,19 +65,26 @@ public class V32ReportService {
             BigDecimal locked = a == null ? BigDecimal.ZERO : dec(a.get("locked"));
             BigDecimal available = a == null ? BigDecimal.ZERO : dec(a.get("available"));
             BigDecimal maxCap = dec(loc.get("max_capacity"));
-            BigDecimal rate = maxCap.signum() > 0
-                    ? onHand.divide(maxCap, 4, RoundingMode.HALF_UP) : BigDecimal.ZERO;
+            boolean noCapacity = maxCap.signum() <= 0;
+            BigDecimal rate = noCapacity
+                    ? BigDecimal.ZERO : onHand.divide(maxCap, 4, RoundingMode.HALF_UP);
             String status;
-            if (onHand.signum() <= 0) {
+            if (noCapacity) {
+                // V3.3 D-01：容量未配置库位单独标记，不再拉低平均利用率
+                status = "NO_CAPACITY";
+                noCapacityCount++;
+            } else if (onHand.signum() <= 0) {
                 status = "IDLE";
-            } else if (maxCap.signum() > 0 && rate.compareTo(BigDecimal.ONE) >= 0) {
+            } else if (rate.compareTo(BigDecimal.ONE) >= 0) {
                 status = "FULL";
                 fullCount++;
             } else {
                 status = "NORMAL";
             }
             if (onHand.signum() > 0) usedCount++;
-            rateSum = rateSum.add(rate);
+            if (!noCapacity) {
+                rateSum = rateSum.add(rate);
+            }
             totalOnHand = totalOnHand.add(onHand);
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("locationId", String.valueOf(locId));
@@ -101,16 +109,120 @@ public class V32ReportService {
         summary.put("usedCount", usedCount);
         summary.put("idleCount", rows.size() - usedCount);
         summary.put("fullCount", fullCount);
-        summary.put("avgUtilizationRate", rows.isEmpty() ? BigDecimal.ZERO
-                : rateSum.divide(BigDecimal.valueOf(rows.size()), 4, RoundingMode.HALF_UP));
+        int capCount = rows.size() - noCapacityCount;
+        summary.put("noCapacityCount", noCapacityCount);
+        // V3.3 D-01：仅统计容量已配置库位的平均利用率
+        summary.put("avgUtilizationRate", capCount == 0 ? BigDecimal.ZERO
+                : rateSum.divide(BigDecimal.valueOf(capCount), 4, RoundingMode.HALF_UP));
         summary.put("totalOnHand", totalOnHand);
 
+        List<Map<String, Object>> zoneSummary = buildZoneSummary(warehouseId, rows);
+
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("caliber", "在库量=wms_inventory.qty_on_hand 按库位汇总；利用率=在库量/wms_location.max_capacity");
+        out.put("caliber", "在库量=wms_inventory.qty_on_hand 按库位汇总；利用率=在库量/wms_location.max_capacity；"
+                + "V3.3 平均利用率仅统计 max_capacity>0 的库位，容量未配置库位单列 noCapacityCount 且 status=NO_CAPACITY");
         out.put("total", rows.size());
         out.put("summary", summary);
+        out.put("noCapacityCount", noCapacityCount);
+        out.put("zoneSummary", zoneSummary);
         out.put("rows", rows);
         out.put("updatedAt", LocalDateTime.now().withNano(0).toString());
+        return out;
+    }
+
+    /** V3.3 F-05：库区维度端点（只返回 zoneSummary + summary + caliber + updatedAt）。 */
+    public Map<String, Object> locationUtilizationByZone(Long warehouseId) {
+        Map<String, Object> base = locationUtilization(warehouseId);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> zones = (List<Map<String, Object>>) base.get("zoneSummary");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> locSummary = (Map<String, Object>) base.get("summary");
+        BigDecimal capacitySum = BigDecimal.ZERO;
+        BigDecimal onHandSum = BigDecimal.ZERO;
+        int locationCount = 0, usedCount = 0, fullCount = 0, idleCount = 0, noCapacityCount = 0;
+        for (Map<String, Object> z : zones) {
+            capacitySum = capacitySum.add(dec(z.get("capacitySum")));
+            onHandSum = onHandSum.add(dec(z.get("onHandSum")));
+            locationCount += intOf(z.get("locationCount"));
+            usedCount += intOf(z.get("usedCount"));
+            fullCount += intOf(z.get("fullCount"));
+            idleCount += intOf(z.get("idleCount"));
+            noCapacityCount += intOf(z.get("noCapacityCount"));
+        }
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("zoneCount", zones.size());
+        summary.put("locationCount", locationCount);
+        summary.put("usedCount", usedCount);
+        summary.put("idleCount", idleCount);
+        summary.put("fullCount", fullCount);
+        summary.put("noCapacityCount", noCapacityCount);
+        summary.put("capacitySum", capacitySum);
+        summary.put("onHandSum", onHandSum);
+        summary.put("avgUtilizationRate", capacitySum.signum() > 0
+                ? onHandSum.divide(capacitySum, 4, RoundingMode.HALF_UP) : BigDecimal.ZERO);
+        summary.put("avgLocationUtilizationRate", locSummary.get("avgUtilizationRate"));
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("caliber", "库区利用率=库区在库量合计/库区容量合计；容量未配置库位(max_capacity<=0)不计入分母，"
+                + "单列 noCapacityCount；平均利用率=总在库量/总容量");
+        out.put("total", zones.size());
+        out.put("summary", summary);
+        out.put("zoneSummary", zones);
+        out.put("rows", zones);
+        out.put("updatedAt", LocalDateTime.now().withNano(0).toString());
+        return out;
+    }
+
+    /** 按 wms_zone 聚合库位明细；包含 0 库位的库区。 */
+    private List<Map<String, Object>> buildZoneSummary(Long warehouseId, List<Map<String, Object>> locRows) {
+        List<Map<String, Object>> zones = jdbcTemplate.queryForList(
+                "SELECT id, zone_code, zone_name FROM wms_zone WHERE deleted=0 "
+                        + "AND (? IS NULL OR warehouse_id=?) ORDER BY warehouse_id, id",
+                warehouseId, warehouseId);
+        Map<Long, List<Map<String, Object>>> byZone = new LinkedHashMap<>();
+        for (Map<String, Object> r : locRows) {
+            if (r.get("zoneId") == null) {
+                continue;
+            }
+            byZone.computeIfAbsent(Long.valueOf(String.valueOf(r.get("zoneId"))), k -> new ArrayList<>()).add(r);
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> z : zones) {
+            Long zoneId = ((Number) z.get("id")).longValue();
+            List<Map<String, Object>> rows = byZone.getOrDefault(zoneId, List.of());
+            int usedCount = 0, fullCount = 0, noCapacityCount = 0;
+            BigDecimal capacitySum = BigDecimal.ZERO, onHandSum = BigDecimal.ZERO;
+            for (Map<String, Object> r : rows) {
+                BigDecimal onHand = dec(r.get("onHand"));
+                BigDecimal cap = dec(r.get("maxCapacity"));
+                String status = String.valueOf(r.get("status"));
+                if (cap.signum() <= 0) {
+                    noCapacityCount++;
+                } else {
+                    capacitySum = capacitySum.add(cap);
+                }
+                onHandSum = onHandSum.add(onHand);
+                if (onHand.signum() > 0) usedCount++;
+                if ("FULL".equals(status)) fullCount++;
+            }
+            // 与库位级 summary 同口径：idleCount = 总库位 - 在库库位（含 NO_CAPACITY 空库位），
+            // 再用 noCapacityCount 单列容量未配置数；否则 NO_CAPACITY 行会让 used+idle < locationCount
+            int idleCount = rows.size() - usedCount;
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("zoneId", String.valueOf(zoneId));
+            item.put("zoneCode", z.get("zone_code"));
+            item.put("zoneName", z.get("zone_name"));
+            item.put("locationCount", rows.size());
+            item.put("usedCount", usedCount);
+            item.put("fullCount", fullCount);
+            item.put("idleCount", idleCount);
+            item.put("noCapacityCount", noCapacityCount);
+            item.put("capacitySum", capacitySum);
+            item.put("onHandSum", onHandSum);
+            item.put("utilizationRate", capacitySum.signum() > 0
+                    ? onHandSum.divide(capacitySum, 4, RoundingMode.HALF_UP) : BigDecimal.ZERO);
+            out.add(item);
+        }
         return out;
     }
 

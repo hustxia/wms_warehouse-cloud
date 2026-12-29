@@ -75,6 +75,16 @@ const PAGES = [
   { name: '运营报表', path: '/v32/reports', dir: 'v3.2',
     expectText: ['运营报表与统一导出', '库位利用率', '缺货报表'],
     expectButtons: ['导出 CSV', '查询'] },
+  // ---- V3.3 新增：集成与初始化（开放接口 / 导入向导 / 打印） ----
+  { name: '开放接口与回传', path: '/v33/open-api', dir: 'v3.3',
+    expectText: ['开放接口与状态回传', '应用凭证', '回传任务', '外部单号映射'],
+    expectButtons: ['新增应用'] },
+  { name: '主数据导入', path: '/v33/import', dir: 'v3.3',
+    expectText: ['主数据 Excel 导入向导', '导入批次'],
+    expectButtons: ['下载模板', '试运行校验', '提交导入'] },
+  { name: '打印机与任务', path: '/v33/print', dir: 'v3.3',
+    expectText: ['打印机与打印任务', '打印机档案', '打印任务'],
+    expectButtons: ['渲染打印任务'] },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
