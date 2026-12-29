@@ -546,7 +546,7 @@ bash scripts/verify.sh --ci --skip-build --with-ui   # 13 环节门禁（含 UI 
 |---|---|
 | 全部列表空 + 「无法连接后端网关（8100）」 | `netstat -ano \| grep -E ':8100\|:9040'`，没监听就跑 `bash scripts/cloud-up.sh --with-web` |
 | 登录后跳回登录页 / 401 | `sys_session` token 过期，重新登录 `admin / admin123` |
-| 首页「后端连通检测」失败 | 网关需有 `/health` 路由（已配），wms-system 需有 `HealthController`（已加）；直连 8141/health 与经 8100/health 各打一次对照 |
+| 首页状态胶囊显示「服务连接异常」或库存指标为 `--` | 首页 `checkHealth/loadOverview` 静默请求 `/dev-api/health` 与 `/dev-api/api/demo/wms_inventory/v4/dashboard/owner`（失败不弹提示）；网关需有 `/health` 路由（已配）、wms-system 需有 `HealthController`（已加）、wms-inventory 需在线；直连 8141/health 与经 8100/health 各打一次对照 |
 | 单个页面 404 | 前端 api 的 `/api/demo` 前缀由 `vue.config.js` 的 `pathRewrite` 剥掉，网关按 `/wms_xxx/**` 路由；对照 `wms-gateway/application.yml` |
 | 带字典的页面弹「请求失败」但 HTTP 200 | 看响应体是否裸数组 `[...]`（无 `code`）：只读接口必须 `Result.ok(...)`，且 `sys_dict_data` 存在 |
 | HTTP 200 但 `code:500` | 看后端日志 `Caused by`；生成器分页是 **POST** `/page`，用 GET 探测会撞 `GET /{id}` 报假 500 |
