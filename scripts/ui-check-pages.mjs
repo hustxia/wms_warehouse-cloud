@@ -85,6 +85,16 @@ const PAGES = [
   { name: '打印机与任务', path: '/v33/print', dir: 'v3.3',
     expectText: ['打印机与打印任务', '打印机档案', '打印任务'],
     expectButtons: ['渲染打印任务'] },
+  // ---- V4.0 新增：多货主看板 / 账单追溯 / 建议质检与补偿 ----
+  { name: '多货主看板', path: '/v40/dashboard', dir: 'v4.0',
+    expectText: ['V4.0 多货主看板与强隔离', '货主范围库存', '操作审计'],
+    expectButtons: ['刷新'] },
+  { name: '账单与追溯', path: '/v40/billing-trace', dir: 'v4.0',
+    expectText: ['V4.0 货主账单与全链路追溯', '正向追溯', 'SN'],
+    expectButtons: ['生成账单', '正向追溯', '反向追溯', '登记 SN'] },
+  { name: '建议质检与补偿', path: '/v40/ops', dir: 'v4.0',
+    expectText: ['V4.0 建议、质检与消息补偿', '上架 / 补货建议', '质检冻结', '消息补偿'],
+    expectButtons: ['生成建议', '登记冻结', '执行补偿', '入队消息'] },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -1,5 +1,6 @@
 package com.wms_warehouse.common.config;
 
+import com.wms_warehouse.common.auth.OwnerScopeGuard;
 import com.wms_warehouse.common.auth.PermissionChecker;
 import com.wms_warehouse.common.auth.TokenStore;
 import com.wms_warehouse.common.context.UserContext;
@@ -40,6 +41,10 @@ public class AuthContextFilter extends OncePerRequestFilter {
 
     @Autowired
     private PermissionChecker permissionChecker;
+
+    /** V4.0 F-01：加载当前用户的货主数据权限 */
+    @Autowired
+    private OwnerScopeGuard ownerScopeGuard;
 
     /** 无需 token 即可访问的路径前缀 */
     private static final List<String> WHITE_LIST = List.of(
@@ -92,6 +97,7 @@ public class AuthContextFilter extends OncePerRequestFilter {
             UserContext.setUsername(username);
             // V3.2 F-08：审批节点 roleCode 校验依赖 UserContext.userId，不能只填 username
             UserContext.setUserId(tokenStore.userIdOf(username));
+            ownerScopeGuard.loadScope(username);
             try {
                 filterChain.doFilter(request, response);
             } finally {

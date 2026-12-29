@@ -177,6 +177,10 @@ mkdir -p "$WEB_DIR/public"
 [ -f "$WEB_DIR/public/wms-verify-report.json" ] || { echo "  验收报告未生成" >&2; exit 1; }
 pass "e2e 全部断言通过（含 100 / 150 并发），报告已写入前端 public/"
 
+section "6.5/9 e2e（V4.0 规模化与协同智能：F-01~F-10 与 500 并发防超卖）"
+( cd "$ROOT" && node scripts/e2e-v40.mjs )
+pass "V4.0 全量断言通过（三货主隔离 / outbox / 离线补传 / 追溯 / 账单 / 建议 / 限流 / 质检 / 500 并发）"
+
 section "7/9 对账与冲销"
 ( cd "$ROOT" && node scripts/reconcile.mjs --selftest )
 pass "造差异 → 冲销（含幂等）→ 0 条差异"

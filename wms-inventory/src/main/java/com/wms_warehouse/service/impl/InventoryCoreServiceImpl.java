@@ -1,6 +1,7 @@
 package com.wms_warehouse.service.impl;
 
 import com.baomidou.dynamic.datasource.annotation.DS;
+import com.wms_warehouse.common.auth.OwnerScopeGuard;
 import com.wms_warehouse.common.context.UserContext;
 import com.wms_warehouse.common.exception.BusinessException;
 import com.wms_warehouse.common.result.BizCode;
@@ -37,11 +38,15 @@ public class InventoryCoreServiceImpl implements InventoryCoreService {
     @Autowired
     private WmsInventoryTxnMapper txnMapper;
 
+    @Autowired
+    private OwnerScopeGuard ownerScopeGuard;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public WmsInventory increaseOnHand(InventoryKey key, BigDecimal qty, String txnType, String refNo, String remark) {
         BigDecimal delta = QtyUtils.requirePositive(qty, "变动数量");
         requireKey(key);
+        ownerScopeGuard.assertOwnerAllowed(key.getOwnerId());
         inventoryMapper.upsertIncrease(key, delta);
         WmsInventory inv = inventoryMapper.selectByBizKey(key);
         if (inv == null) {
@@ -56,6 +61,8 @@ public class InventoryCoreServiceImpl implements InventoryCoreService {
     @Transactional(rollbackFor = Exception.class)
     public void decreaseOnHand(Long inventoryId, BigDecimal qty, String txnType, String refNo, String remark) {
         BigDecimal delta = QtyUtils.requirePositive(qty, "变动数量");
+        // V4.0 F-01：先过货主权限门，再做条件扣减，越权不留任何库存变动
+        requireInventory(inventoryId);
         if (inventoryMapper.decreaseOnHand(inventoryId, delta) == 0) {
             throw new BusinessException(BizCode.BIZ_FAIL, "库存不足：" + shortfallMessage(inventoryId, delta));
         }
@@ -77,6 +84,7 @@ public class InventoryCoreServiceImpl implements InventoryCoreService {
     @Transactional(rollbackFor = Exception.class)
     public boolean tryAllocate(Long inventoryId, BigDecimal qty, String refNo) {
         BigDecimal delta = QtyUtils.requirePositive(qty, "分配数量");
+        requireInventory(inventoryId);
         if (inventoryMapper.allocate(inventoryId, delta) == 0) {
             return false;
         }
@@ -88,6 +96,7 @@ public class InventoryCoreServiceImpl implements InventoryCoreService {
     @Transactional(rollbackFor = Exception.class)
     public void releaseAllocate(Long inventoryId, BigDecimal qty, String refNo) {
         BigDecimal delta = QtyUtils.requirePositive(qty, "释放数量");
+        requireInventory(inventoryId);
         if (inventoryMapper.releaseAllocate(inventoryId, delta) == 0) {
             throw new BusinessException(BizCode.BIZ_FAIL, "释放分配失败：已分配数量不足 " + QtyUtils.plain(delta));
         }
@@ -98,6 +107,7 @@ public class InventoryCoreServiceImpl implements InventoryCoreService {
     @Transactional(rollbackFor = Exception.class)
     public void lock(Long inventoryId, BigDecimal qty, String lockType, String refNo) {
         BigDecimal delta = QtyUtils.requirePositive(qty, "冻结数量");
+        requireInventory(inventoryId);
         if (inventoryMapper.lockQty(inventoryId, delta) == 0) {
             throw new BusinessException(BizCode.BIZ_FAIL, "冻结失败：可用量不足，无法冻结 " + QtyUtils.plain(delta));
         }
@@ -108,6 +118,7 @@ public class InventoryCoreServiceImpl implements InventoryCoreService {
     @Transactional(rollbackFor = Exception.class)
     public void unlock(Long inventoryId, BigDecimal qty, String lockType, String refNo) {
         BigDecimal delta = QtyUtils.requirePositive(qty, "解冻数量");
+        requireInventory(inventoryId);
         if (inventoryMapper.unlockQty(inventoryId, delta) == 0) {
             throw new BusinessException(BizCode.BIZ_FAIL, "解冻失败：锁定量不足 " + QtyUtils.plain(delta));
         }
@@ -172,6 +183,8 @@ public class InventoryCoreServiceImpl implements InventoryCoreService {
         if (inv == null) {
             throw new BusinessException(BizCode.NOT_FOUND, "库存记录不存在：" + inventoryId);
         }
+        // V4.0 F-01：货主强隔离落到库存唯一写入口，任何绕过 Controller 的路径同样受控
+        ownerScopeGuard.assertOwnerAllowed(inv.getOwnerId());
         return inv;
     }
 
