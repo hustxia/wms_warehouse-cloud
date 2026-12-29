@@ -1,0 +1,10 @@
+{
+  "name": "织仓 PDA 在线作业",
+  "short_name": "织仓PDA",
+  "description": "WMS V3.1 条码扫码与现场作业手持终端",
+  "start_url": "/#/pda",
+  "display": "standalone",
+  "background_color": "#f4f6f8",
+  "theme_color": "#1b2430",
+  "lang": "zh-CN"
+}

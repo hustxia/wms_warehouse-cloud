@@ -84,7 +84,7 @@
 | `wms-pda` | 8146 | 条码/PDA 作业 + 任务池/绩效/看板（V3.1/V3.2） | `wms_barcode_rule/label_template/task_pool/pda_check_record` |
 | `wms-gateway` | 8100 | 统一入口，按路径前缀路由（`lb://服务名`）、统一鉴权、TraceId | - |
 
-前端：Vue 2.7 + Element UI（兄弟工程 `wms_warehouse-web`，代理指向网关 8100），含 `/pda` 移动端 PWA、`/v32` 9 个运营页面、`/v33` 开放接口/导入/打印 3 页与 `/v40` 看板/账单追溯/建议质检补偿 3 页；本仓库历史中的 `wms-web/` 为早期快照。
+前端：Vue 2.7 + Element UI，源码在本仓库 `wms-web/`（与云仓服务同仓发布，代理指向网关 8100）；含 `/pda` 移动端 PWA、`/v32` 9 个运营页面、`/v33` 开放接口/导入/打印 3 页、`/v40` 看板/账单追溯/建议质检补偿 3 页，以及按业务链路重组的 8 个业务域 36 个页面（运营总览/入库/出库/库存/盘点/基础资料/监控/集成，分组真源 `wms-web/src/router/menu-groups.js`）、运营工作台首页与分屏登录页。
 
 ## 架构总览
 
@@ -123,6 +123,9 @@ bash scripts/db-init.sh
 # 1. 打包（先停服务：运行中的 java 会锁住 target/*.jar）
 bash scripts/cloud-down.sh --with-web
 mvn package -DskipTests
+
+# 1.5 前端依赖（wms-web/node_modules 不入库；clone 后首次或 verify.sh 首次构建会自动 npm ci）
+(cd wms-web && npm ci)
 
 # 2. 一键启动 Nacos + RocketMQ + 7 个服务 + 前端 dev server
 bash scripts/cloud-up.sh --with-web          # http://127.0.0.1:9040
@@ -278,7 +281,7 @@ bash scripts/verify.sh                                          # 停服后可�
 
 ## 前端 V1.0 业务闭环（S7）
 
-前端在兄弟工程 `wms_warehouse-web`，代理已指向本网关 8100。4 个生成页只在页头与表格操作列
+前端源码在本仓库 `wms-web/`（`cloud-up.sh` / `verify.sh` 默认 `WEB_DIR=$ROOT/wms-web`，仍可用 `WEB_DIR` 覆盖回兄弟目录），代理已指向本网关 8100。4 个生成页只在页头与表格操作列
 各插入一行组件标签，业务逻辑集中在 `src/components/biz/` 的 5 个组件里，接口统一走
 `src/api/wms_biz.js`（10 个业务端点 + `requestId` 幂等键生成 + 明细全量筛选）：
 
@@ -452,6 +455,11 @@ bash scripts/verify.sh --ci --skip-build --with-ui   # 13 环节门禁（含 UI 
 
 ## 更新记录
 
+- 2026-12-29 前端并入同仓 `wms-web/`：
+  - 独立仓库 `wms_warehouse-web`（main `960e3bf`，95 个跟踪文件 / 1.3MB）整体导出覆盖 `wms-web/`，取代原早期快照；前端不再单独建仓，一次 clone 即含前后端；
+  - `scripts/cloud-up.sh`、`scripts/verify.sh` 的 `WEB_DIR` 默认优先取 `$ROOT/wms-web`（无则回退兄弟目录 `../wms_warehouse-web`，仍支持 `WEB_DIR` 显式覆盖）；verify 前端构建环节在 `node_modules` 缺失时自动 `npm ci`；
+  - 本地开发可用目录联接复用依赖（`mklink /J wms-web\node_modules ..\wms_warehouse-web\node_modules`，已被 `wms-web/.gitignore` 忽略）；
+  - README 同步：前端说明改为同仓路径，快速开始补 `cd wms-web && npm ci`。
 - 2026-12-29 前端交互重塑（业务菜单 / 首页工作台 / 登录页，`wms_warehouse-web`）：
   - 菜单从「按版本号分组」（V3.2 运营闭环 / V3.3 集成与初始化 / V4.0 规模化与协同智能 + wms 系统 6 个技术域）改为按业务链路归组的 8 个业务域：运营总览(4) / 入库作业(5) / 出库作业(7) / 库存管理(7) / 盘点管理(3) / 基础资料(5) / 监控预警(2) / 系统集成(3)，共 36 个页面；路由 path 全部不变（收藏夹 / e2e / 外链不受影响）；分组配置唯一真源 `src/router/menu-groups.js`，侧栏与首页业务导航同源，未登记的新页面自动落「更多功能」兜底组；
   - 页面标题业务化（入库单主表→入库单、库存事务流水表→库存流水、库存表→库存查询等），面包屑改为「业务域 / 页面业务名」，组图标按业务域着色；

@@ -29,7 +29,7 @@
           </el-menu-item>
           <el-submenu v-for="grp in sections" :key="grp.path" :index="grp.path">
             <template slot="title">
-              <i :class="grp.icon" class="group-icon"></i>
+              <i :class="grp.icon" class="group-icon" :style="{ color: grp.color }"></i>
               <span class="group-title">{{ grp.title }}</span>
               <span class="group-count" @click.stop>{{ grp.pages.length }}</span>
             </template>
@@ -59,10 +59,16 @@
           </el-breadcrumb>
         </div>
         <div class="header-right">
+          <el-tooltip content="站内通知" placement="bottom">
+            <button class="hbtn bell-btn" @click="goNotify">
+              <i class="el-icon-bell"></i>
+              <span v-if="unread > 0" class="bell-badge">{{ unread > 99 ? '99+' : unread }}</span>
+            </button>
+          </el-tooltip>
           <el-tooltip content="刷新当前页" placement="bottom">
             <button class="hbtn" @click="refreshPage"><i class="el-icon-refresh-right"></i></button>
           </el-tooltip>
-          <span class="env-tag">DEV</span>
+          <span class="env-tag">v4.0</span>
           <el-dropdown trigger="click" @command="onUserCmd">
             <div class="user-chip">
               <span class="avatar">{{ (userName || '管').charAt(0) }}</span>
@@ -110,21 +116,29 @@ function buildMenu(routes, parentPath) {
   return list
 }
 
-const ICONS = [
-  'el-icon-s-platform',
-  'el-icon-s-cooperation',
-  'el-icon-s-shop',
-  'el-icon-s-data',
-  'el-icon-s-check',
-  'el-icon-s-tools'
-]
+/** 展平菜单树，取出全部叶子页面（有 path 的末端节点） */
+function flattenLeaves(nodes, acc) {
+  ;(nodes || []).forEach(n => {
+    if (n.children && n.children.length) {
+      flattenLeaves(n.children, acc)
+    } else if (n.path) {
+      acc.push({ path: n.path, title: n.title })
+    }
+  })
+  return acc
+}
+
+import { buildMenuSections, locatePage } from '@/router/menu-groups'
+import { notifyUnread } from '@/api/wms_v32'
 
 export default {
   name: 'Layout',
   data() {
     return {
       userName: localStorage.getItem('username') || '管理员',
-      collapsed: localStorage.getItem('menu_collapsed') === '1'
+      collapsed: localStorage.getItem('menu_collapsed') === '1',
+      // V3.2 F-09：顶栏铃铛未读站内通知数
+      unread: 0
     }
   },
   computed: {
@@ -135,24 +149,21 @@ export default {
         .filter(m => m.path !== '/' && m.path !== '/home' && m.path !== '/login')
     },
     /*
-     * 侧栏分组：只有 1 个系统时，直接用它的业务域做一级分组（避免多套一层无意义的壳）；
-     * 多系统时每个系统自身就是一个分组。
+     * 侧栏分组：路由表是按版本迭代拼起来的（/v32 /v33 /v40 + wms 系统各业务域），
+     * 直接按路由树展示会得到「V3.2 运营闭环 / V3.3 集成与初始化 / V4.0 …」三个版本号分组。
+     * 现在把所有叶子页面按业务链路重新归组（配置见 router/menu-groups.js），
+     * 路径不变、页面不丢（未登记的页面自动落「更多功能」兜底组），
+     * 侧栏与首页业务导航共用同一份分组配置。
      */
     sections() {
-      const withIcons = list => list.map((m, i) => ({
-        path: m.path,
-        title: m.title,
-        icon: ICONS[i % ICONS.length],
-        pages: m.children && m.children.length
-          ? m.children.map(p => ({ path: p.path, title: p.title }))
-          : [{ path: m.path, title: m.title }]
-      }))
-      if (this.menus.length === 1 && this.menus[0].children.length) {
-        return withIcons(this.menus[0].children)
-      }
-      return withIcons(this.menus)
+      const leaves = flattenLeaves(this.menus, [])
+      return buildMenuSections(leaves)
     },
     crumbs() {
+      // 面包屑走业务名（「入库作业 / 入库单」），不再暴露版本号与表名
+      const hit = locatePage(this.sections, this.$route.path)
+      if (hit) return [hit.group.title, hit.page.title]
+      // 首页等不在业务菜单里的路由：保留路由表里的 title
       const list = this.$route.matched
         .map(item => (item.meta && item.meta.title) || '')
         .filter(Boolean)
@@ -187,8 +198,26 @@ export default {
       ))
       if (hit) this.$refs.menu.open(hit.path)
     })
+    // V3.2 铃铛未读数：进入即取一次，之后 60s 轮询；通知页已读后通过事件即时刷新
+    this.loadUnread()
+    this.unreadTimer = setInterval(() => { this.loadUnread() }, 60000)
+    this.$root.$on('notify-refresh', this.loadUnread)
+  },
+  beforeDestroy() {
+    if (this.unreadTimer) clearInterval(this.unreadTimer)
+    this.$root.$off('notify-refresh', this.loadUnread)
   },
   methods: {
+    async loadUnread() {
+      if (!localStorage.getItem('token')) return
+      try {
+        const res = await notifyUnread()
+        this.unread = Number((res.data && res.data.unread) || 0)
+      } catch (e) { /* 静默：通知不可用不阻塞主流程 */ }
+    },
+    goNotify() {
+      this.$router.push('/v32/alert?tab=notify')
+    },
     go(path) {
       if (path && this.$route.path !== path) this.$router.push(path)
     },
@@ -513,6 +542,25 @@ export default {
   color: var(--app-primary);
   border-color: var(--app-primary);
   background: var(--app-primary-soft);
+}
+.bell-btn {
+  position: relative;
+}
+.bell-badge {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  min-width: 16px;
+  height: 16px;
+  line-height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #e1251b;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 0 0 2px #fff;
 }
 .env-tag {
   padding: 2px 9px;

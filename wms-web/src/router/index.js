@@ -15,6 +15,14 @@ const routes = [
     meta: { title: '登录' }
   },
   {
+    // V3.1：PDA 移动端 Web/PWA 独立入口，扫码枪回车作业，不占 PC 侧栏
+    path: '/pda',
+    name: 'PdaWorkbench',
+    component: () => import('@/views/pda/index.vue'),
+    hidden: true,
+    meta: { title: 'PDA 作业' }
+  },
+  {
     path: '/',
     component: Layout,
     redirect: '/home',
@@ -25,6 +33,45 @@ const routes = [
         component: () => import('@/views/index.vue'),
         meta: { title: '首页' }
       }
+    ]
+  },
+  {
+    // V3.2：现场节点与运营闭环（月台预约 / 打包装车 / 订单池 / 任务调度 / 异常调整 / 预警通知 / 盘点计划 / 报表 / 看板）
+    path: '/v32',
+    component: Layout,
+    meta: { title: 'V3.2 运营闭环' },
+    children: [
+      { path: 'dashboard', name: 'V32Dashboard', component: () => import('@/views/v32/dashboard.vue'), meta: { title: '运营看板' } },
+      { path: 'dock', name: 'V32Dock', component: () => import('@/views/v32/dock.vue'), meta: { title: '月台与预约' } },
+      { path: 'pack-load', name: 'V32PackLoad', component: () => import('@/views/v32/pack-load.vue'), meta: { title: '打包与装车' } },
+      { path: 'order-pool', name: 'V32OrderPool', component: () => import('@/views/v32/order-pool.vue'), meta: { title: '订单池调度' } },
+      { path: 'task-dispatch', name: 'V32TaskDispatch', component: () => import('@/views/v32/task-dispatch.vue'), meta: { title: '任务看板调度' } },
+      { path: 'exception', name: 'V32Exception', component: () => import('@/views/v32/exception.vue'), meta: { title: '异常与调整单' } },
+      { path: 'alert', name: 'V32Alert', component: () => import('@/views/v32/alert.vue'), meta: { title: '预警与通知' } },
+      { path: 'stocktake-plan', name: 'V32StocktakePlan', component: () => import('@/views/v32/stocktake-plan.vue'), meta: { title: '盘点计划' } },
+      { path: 'reports', name: 'V32Reports', component: () => import('@/views/v32/reports.vue'), meta: { title: '运营报表' } }
+    ]
+  },
+  {
+    // V3.3：集成与初始化（开放接口/状态回传 / 打印机与任务 / 主数据导入向导）
+    path: '/v33',
+    component: Layout,
+    meta: { title: 'V3.3 集成与初始化' },
+    children: [
+      { path: 'open-api', name: 'V33OpenApi', component: () => import('@/views/v33/open-api.vue'), meta: { title: '开放接口与回传' } },
+      { path: 'import', name: 'V33Import', component: () => import('@/views/v33/import.vue'), meta: { title: '主数据导入' } },
+      { path: 'print', name: 'V33Print', component: () => import('@/views/v33/print.vue'), meta: { title: '打印机与任务' } }
+    ]
+  },
+  {
+    // V4.0：规模化与协同智能（多货主强隔离 / 账单与追溯 / 建议质检与补偿）
+    path: '/v40',
+    component: Layout,
+    meta: { title: 'V4.0 规模化与协同智能' },
+    children: [
+      { path: 'dashboard', name: 'V40Dashboard', component: () => import('@/views/v40/dashboard.vue'), meta: { title: '多货主看板' } },
+      { path: 'billing-trace', name: 'V40BillingTrace', component: () => import('@/views/v40/billing-trace.vue'), meta: { title: '账单与追溯' } },
+      { path: 'ops', name: 'V40Ops', component: () => import('@/views/v40/ops.vue'), meta: { title: '建议质检与补偿' } }
     ]
   },
   ...genRoutes

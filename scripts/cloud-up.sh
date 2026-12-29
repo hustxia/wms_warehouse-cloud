@@ -181,7 +181,11 @@ done
 echo "注册服务数：$count"
 
 if [ "$WITH_WEB" = "1" ]; then
-  WEB_DIR="${WEB_DIR:-$ROOT/../wms_warehouse-web}"
+  # 前端源码默认取仓库内 wms-web/（V4.0 起随云仓仓库同仓发布）；
+  # 老布局（兄弟目录 wms_warehouse-web）作为回退，WEB_DIR 可显式覆盖。
+  if [ -z "${WEB_DIR:-}" ]; then
+    if [ -d "$ROOT/wms-web" ]; then WEB_DIR="$ROOT/wms-web"; else WEB_DIR="$ROOT/../wms_warehouse-web"; fi
+  fi
   if netstat -ano | grep -q ":9040 .*LISTENING"; then
     echo "前端 dev server (9040) 已在运行，跳过"
   else

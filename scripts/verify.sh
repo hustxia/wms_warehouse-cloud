@@ -16,7 +16,11 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-WEB_DIR="${WEB_DIR:-$ROOT/../wms_warehouse-web}"
+# 前端源码默认取仓库内 wms-web/（V4.0 起随云仓仓库同仓发布）；
+# 老布局（兄弟目录 wms_warehouse-web）作为回退，WEB_DIR 可显式覆盖。
+if [ -z "${WEB_DIR:-}" ]; then
+  if [ -d "$ROOT/wms-web" ]; then WEB_DIR="$ROOT/wms-web"; else WEB_DIR="$ROOT/../wms_warehouse-web"; fi
+fi
 GATEWAY="${GATEWAY_URL:-http://127.0.0.1:8100}"
 INVENTORY_URL="${INVENTORY_URL:-http://127.0.0.1:8145}"
 PDA_URL="${PDA_URL:-http://127.0.0.1:8146}"
@@ -189,6 +193,11 @@ pass "全库对账 0 条差异（双库：主库连接 + wms_inventory 限定）
 
 section "8/9 前端构建"
 [ -d "$WEB_DIR" ] || { echo "  前端目录不存在：$WEB_DIR" >&2; exit 1; }
+# 同仓 wms-web/ 不含 node_modules（.gitignore 排除），首次构建自动按 lock 安装依赖
+if [ ! -d "$WEB_DIR/node_modules" ]; then
+  echo "  前端依赖未安装，执行 npm ci（$WEB_DIR）..."
+  ( cd "$WEB_DIR" && NODE_OPTIONS= npm ci --no-audit --no-fund ) 2>&1 | tail -5
+fi
 ( cd "$WEB_DIR" && NODE_OPTIONS= npm run build ) 2>&1 | tail -20
 pass "前端 build 成功"
 
