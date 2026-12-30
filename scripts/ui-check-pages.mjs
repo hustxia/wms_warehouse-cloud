@@ -105,6 +105,16 @@ const PAGES = [
   { name: '调拨差异', path: '/v41/diff', dir: 'v4.1',
     expectText: ['V4.1 调拨差异与处理', '差异单号', '差异数量'],
     expectButtons: ['查询', '重置'] },
+  // ---- V5.1 新增：退货预约 / 退货收货与质检 / 逆向处置与追溯 ----
+  { name: '退货预约', path: '/v51/request', dir: 'v5.1',
+    expectText: ['V5.1 退货预约（RMA）', '原出库单号', '新建退货预约'],
+    expectButtons: ['查询', '重置', '新建退货预约'] },
+  { name: '退货收货与质检', path: '/v51/receipt', dir: 'v5.1',
+    expectText: ['V5.1 退货收货与质检分流', '退货收货登记', '质检结果'],
+    expectButtons: ['查询', '重置', '退货收货登记'] },
+  { name: '逆向处置与追溯', path: '/v51/disposal', dir: 'v5.1',
+    expectText: ['V5.1 逆向处置与追溯', '逆向全链路追溯', '退货原因码分布'],
+    expectButtons: ['查询', '重置', '追溯', '新建报废 / 换货处置'] },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
