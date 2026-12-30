@@ -185,6 +185,10 @@ section "6.5/9 e2e（V4.0 规模化与协同智能：F-01~F-10 与 500 并发防
 ( cd "$ROOT" && node scripts/e2e-v40.mjs )
 pass "V4.0 全量断言通过（三货主隔离 / outbox / 离线补传 / 追溯 / 账单 / 建议 / 限流 / 质检 / 500 并发）"
 
+section "6.6/9 e2e（V4.1 仓间调拨与单据货主隔离：F-01~F-06）"
+( cd "$ROOT" && node scripts/e2e-v41.mjs )
+pass "V4.1 全量断言通过（调拨状态机 / 幂等 / 在途核销 / 短少差异 / 13 表 owner_id / 拦截器与端点越权）"
+
 section "7/9 对账与冲销"
 ( cd "$ROOT" && node scripts/reconcile.mjs --selftest )
 pass "造差异 → 冲销（含幂等）→ 0 条差异"
@@ -202,7 +206,7 @@ fi
 pass "前端 build 成功"
 
 if [ "$WITH_UI" = "1" ]; then
-  section "8.5 UI 实机走查（全量业务页：含 PDA 390px / 只读控件 / 只读业务弹窗 / V3.3 集成页）"
+  section "8.5 UI 实机走查（全量业务页：含 PDA 390px / 只读控件 / 只读业务弹窗 / V3.3 集成页 / V4.1 调拨三页）"
   ui_code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:9040/" || echo 000)
   [ "$ui_code" = "200" ] || { echo "  前端 dev server 9040 不可达，请先跑 cloud-up.sh --with-web" >&2; exit 1; }
   ui_token="verify-ui-$$-$(date +%s)"
@@ -211,9 +215,12 @@ if [ "$WITH_UI" = "1" ]; then
      VALUES ('$ui_token', 'admin', '127.0.0.1', DATE_ADD(NOW(), INTERVAL 1 HOUR));"
   ui_rc=0
   ( cd "$ROOT" && TOKEN="$ui_token" node scripts/ui-check-pages.mjs ) || ui_rc=$?
+  if [ "$ui_rc" = "0" ]; then
+    ( cd "$ROOT" && TOKEN="$ui_token" node scripts/e2e-v41-ui.mjs ) || ui_rc=$?
+  fi
   "$MYSQL_BIN" "${MYSQL_ARGS[@]}" -e "DELETE FROM sys_session WHERE token='$ui_token';"
   [ "$ui_rc" = "0" ] || { echo "  UI 实机走查失败（rc=$ui_rc）" >&2; exit 1; }
-  pass "全部业务页 console 零 error，含 PDA 390px 视口与只读控件/打印/效期/报表/集成页"
+  pass "全部业务页 console 零 error（19/19），且 V4.1 三页交互走通全状态机（33/33）"
 fi
 
 if [ "$BACKUP" = "1" ]; then

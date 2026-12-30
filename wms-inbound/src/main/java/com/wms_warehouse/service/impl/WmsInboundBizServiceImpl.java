@@ -146,6 +146,7 @@ public class WmsInboundBizServiceImpl implements WmsInboundBizService {
 
             WmsReceiptRecord record = new WmsReceiptRecord();
             record.setOrderId(orderId);
+            record.setOwnerId(order.getOwnerId());
             record.setItemId(item.getId());
             record.setSkuId(item.getSkuId());
             record.setBatchNo(item.getBatchNo() == null ? "" : item.getBatchNo());
@@ -250,6 +251,7 @@ public class WmsInboundBizServiceImpl implements WmsInboundBizService {
             WmsPutawayTask task = new WmsPutawayTask();
             task.setTaskNo(QtyUtils.nextNo("PT"));
             task.setOrderId(orderId);
+            task.setOwnerId(order.getOwnerId());
             task.setItemId(item.getId());
             task.setSkuId(item.getSkuId());
             task.setToLocation(reqItem.getLocationId());

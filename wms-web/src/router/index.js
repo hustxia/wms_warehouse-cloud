@@ -74,6 +74,17 @@ const routes = [
       { path: 'ops', name: 'V40Ops', component: () => import('@/views/v40/ops.vue'), meta: { title: '建议质检与补偿' } }
     ]
   },
+  {
+    // V4.1：仓间调拨与单据级货主隔离（调拨单 / 在途库存 / 调拨差异）
+    path: '/v41',
+    component: Layout,
+    meta: { title: 'V4.1 仓间调拨' },
+    children: [
+      { path: 'transfer', name: 'V41Transfer', component: () => import('@/views/v41/transfer.vue'), meta: { title: '仓间调拨单' } },
+      { path: 'transit', name: 'V41Transit', component: () => import('@/views/v41/transit.vue'), meta: { title: '在途库存' } },
+      { path: 'diff', name: 'V41Diff', component: () => import('@/views/v41/diff.vue'), meta: { title: '调拨差异' } }
+    ]
+  },
   ...genRoutes
 ]
 

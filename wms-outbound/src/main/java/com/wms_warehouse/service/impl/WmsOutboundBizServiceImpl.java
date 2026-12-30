@@ -258,6 +258,7 @@ public class WmsOutboundBizServiceImpl implements WmsOutboundBizService {
                 WmsPickTask task = new WmsPickTask();
                 task.setTaskNo(QtyUtils.nextNo("PK"));
                 task.setOrderId(orderId);
+                task.setOwnerId(order.getOwnerId());
                 task.setItemId(item.getId());
                 task.setAllocationId(slice.getAllocationId());
                 task.setSkuId(item.getSkuId());
@@ -389,6 +390,7 @@ public class WmsOutboundBizServiceImpl implements WmsOutboundBizService {
         WmsShipment shipment = new WmsShipment();
         shipment.setShipmentNo(QtyUtils.nextNo("SH"));
         shipment.setOrderId(orderId);
+        shipment.setOwnerId(order.getOwnerId());
         shipment.setCarrier(request.getCarrier());
         shipment.setTrackingNo(request.getTrackingNo());
         shipment.setPackageCount(1);

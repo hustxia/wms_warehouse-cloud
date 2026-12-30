@@ -84,13 +84,14 @@ export default {
       this.loading = true
       try {
         const params = this.ownerId ? { ownerId: this.ownerId } : {}
-        const d = await ownerDashboard(params)
+        const dr = await ownerDashboard(params)
+        const d = dr.data || dr
         this.summary = d.summary || {}
         this.rows = d.rows || []
-        const p = await ownerScopePage({ ...params, pageNum: 1, pageSize: 20 })
-        this.invRows = p.records || []
-        const a = await auditPage({ ...params, pageNum: 1, pageSize: 20 })
-        this.auditRows = a.records || []
+        const pr = await ownerScopePage({ ...params, pageNum: 1, pageSize: 20 })
+        this.invRows = (pr.data || pr).records || []
+        const ar = await auditPage({ ...params, pageNum: 1, pageSize: 20 })
+        this.auditRows = (ar.data || ar).records || []
       } finally { this.loading = false }
     }
   }

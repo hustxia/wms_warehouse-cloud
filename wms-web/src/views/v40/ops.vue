@@ -118,13 +118,13 @@ export default {
   mounted () { this.load() },
   methods: {
     async load () {
-      const [a, q, o, d] = await Promise.all([
+      const [ar, qr, or, dr] = await Promise.all([
         advicePage({}), qcPage({}), outboxPage({}), deadLetterPage({})
       ])
-      this.adviceRows = a.records || []
-      this.qcRows = q.records || []
-      this.outboxRows = o.records || []
-      this.deadRows = d.records || []
+      this.adviceRows = (ar.data || ar).records || []
+      this.qcRows = (qr.data || qr).records || []
+      this.outboxRows = (or.data || or).records || []
+      this.deadRows = (dr.data || dr).records || []
     },
     async doAdvice () { await adviceGenerate(this.advice); this.$message.success('建议已生成（未改动库存）'); this.load() },
     async doAdviceConfirm (row) {
@@ -134,9 +134,9 @@ export default {
     },
     async doQcHold () { await qcHold(this.qc); this.load() },
     async doQcApprove (row) { await qcApprove(row.id, { approved: true }); this.load() },
-    async doExpiryLock () { const r = await qcExpiryLock({ days: 30 }); this.$message.info(`扫描 ${r.scanned} 行，新建 ${r.created} 条`); this.load() },
+    async doExpiryLock () { const r = await qcExpiryLock({ days: 30 }); const d = r.data || r; this.$message.info(`扫描 ${d.scanned} 行，新建 ${d.created} 条`); this.load() },
     async doEnqueue () { await outboxEnqueue({ ...this.msg, payload: {} }); this.load() },
-    async doCompensate () { const r = await outboxCompensate({}); this.$message.info(`补偿 ${r.scanned} 条：成功 ${r.sent} / 退避 ${r.retried} / 死信 ${r.dead}`); this.load() },
+    async doCompensate () { const r = await outboxCompensate({}); const d = r.data || r; this.$message.info(`补偿 ${d.scanned} 条：成功 ${d.sent} / 退避 ${d.retried} / 死信 ${d.dead}`); this.load() },
     async doDeadReplay (id) { await deadLetterReplay(id); this.load() }
   }
 }

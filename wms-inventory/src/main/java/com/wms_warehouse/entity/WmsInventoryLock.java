@@ -69,4 +69,8 @@ public class WmsInventoryLock extends BaseEntity {
 
     // <gen:end key="entity-fields">
     // ===== 以下为手写区：写在 gen:end 之后的内容，重新生成不会被覆盖 =====
+
+    /** V4.1 F-06：货主ID（单据级隔离，从主单/库存继承，手写区保证生成器重跑不丢） */
+    private Long ownerId;
+
 }

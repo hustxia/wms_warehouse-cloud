@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>WMS V4.1 效果图 · 仓间调拨（调拨单 / 在途库存 / 调拨差异）</title>
+<style>
+:root{--app-primary:#e1251b;--app-primary-soft:rgba(225,37,27,.09);--bg:#f5f7fb;--line:#edf0f6;--text:#1f2937;--sub:#8a94a6;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;}
+body{background:var(--bg);color:var(--text);font-size:13px;}
+.sheet{max-width:1280px;margin:0 auto;padding:18px 20px 40px;}
+.sheet-title{display:flex;align-items:center;gap:10px;margin:22px 0 10px;color:#4b5563;font-weight:700;font-size:14px;}
+.sheet-title:first-child{margin-top:0;}
+.sheet-title i{width:6px;height:16px;border-radius:3px;background:var(--app-primary);display:inline-block;}
+.sheet-title small{color:var(--sub);font-weight:400;margin-left:auto;}
+.layout{display:flex;min-height:420px;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;}
+.sider{width:212px;background:#fff;border-right:1px solid var(--line);padding:0 10px;flex:0 0 212px;}
+.brand{display:flex;align-items:center;gap:10px;height:56px;border-bottom:1px solid #f0f3f9;}
+.brand-mark{width:32px;height:32px;line-height:32px;text-align:center;border-radius:9px;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--app-primary),#ff6a3d);}
+.brand-name{font-size:14px;font-weight:700;}.brand-sub{font-size:10px;color:#a5aec4;letter-spacing:2px;}
+.menu-group{margin:14px 8px 6px;font-size:12px;color:var(--sub);}
+.menu-item{padding:9px 12px;border-radius:8px;color:#4b5563;margin-bottom:2px;}
+.menu-item.active{background:var(--app-primary-soft);color:var(--app-primary);font-weight:600;}
+.main{flex:1;padding:14px 18px;min-width:0;}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.crumb{font-size:16px;font-weight:700;}.crumb span{font-size:12px;color:var(--sub);font-weight:400;margin-left:10px;}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px;}
+.card h3{font-size:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
+.card h3 small{color:var(--sub);font-weight:400;}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;}
+.filters input,.filters select{height:30px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#4b5563;background:#fff;min-width:118px;}
+.filters input::placeholder{color:#b6bfd0;}
+.btn{border:none;border-radius:8px;padding:7px 14px;background:var(--app-primary);color:#fff;cursor:pointer;font-size:12px;}
+.btn.ghost{background:#fff;color:#4b5563;border:1px solid #e2e7f0;}
+.btn.soft{background:var(--app-primary-soft);color:var(--app-primary);}
+table{width:100%;border-collapse:collapse;}
+th{background:#fafbfe;color:var(--sub);font-weight:500;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:12px;}
+td{padding:10px;border-bottom:1px solid #f4f6fb;font-size:12px;white-space:nowrap;}
+.num{font-variant-numeric:tabular-nums;}
+.tag{display:inline-block;padding:2px 9px;border-radius:6px;font-size:11px;}
+.t-blue{background:#eef4ff;color:#3b6fd4;}.t-green{background:#e9f9ef;color:#1a9e54;}.t-red{background:var(--app-primary-soft);color:var(--app-primary);}
+.t-orange{background:#fff4e6;color:#d97b12;}.t-gray{background:#f1f3f8;color:#8a94a6;}.t-purple{background:#f0edff;color:#6b4fd8;}
+.link{color:var(--app-primary);margin-right:10px;cursor:pointer;white-space:nowrap;}
+.link.muted{color:#a5aec4;}
+.pager{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:12px;color:var(--sub);font-size:12px;}
+.pager b{padding:3px 8px;border-radius:6px;background:var(--app-primary);color:#fff;font-weight:500;}
+.pager span{padding:3px 8px;border-radius:6px;background:#fff;border:1px solid #e2e7f0;}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px;}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;}
+.kpi label{font-size:12px;color:var(--sub);}.kpi b{display:block;font-size:22px;margin-top:6px;font-variant-numeric:tabular-nums;}
+.kpi small{color:var(--sub);font-size:11px;margin-left:4px;font-weight:400;}
+.kpi.hl b{color:var(--app-primary);}
+.flow{display:flex;align-items:center;gap:6px;color:var(--sub);font-size:12px;margin-left:4px;}
+.flow em{font-style:normal;padding:2px 8px;border-radius:6px;background:#f1f3f8;color:#4b5563;}
+.flow em.on{background:var(--app-primary-soft);color:var(--app-primary);font-weight:600;}
+.dialog{margin-top:0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;}
+.dialog h3{font-size:14px;margin-bottom:12px;display:flex;justify-content:space-between;}
+.form{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 14px;}
+.field label{display:block;font-size:12px;color:var(--sub);margin-bottom:4px;}
+.field label i{color:var(--app-primary);font-style:normal;margin-right:2px;}
+.field input,.field select{width:100%;height:32px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#374151;background:#fff;}
+.field input[readonly]{background:#fafbfe;color:#8a94a6;}
+.field.wide{grid-column:span 2;}
+.dialog-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
+.hint{font-size:12px;color:var(--sub);line-height:1.8;}
+.steps{display:flex;gap:6px;flex-wrap:wrap;}
+.steps span{font-size:11px;padding:2px 7px;border-radius:6px;background:#f1f3f8;color:#8a94a6;}
+.steps span.done{background:#e9f9ef;color:#1a9e54;}
+.steps span.cur{background:var(--app-primary-soft);color:var(--app-primary);font-weight:600;}
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <!-- ============ 页面 1：调拨单 ============ -->
+  <div class="sheet-title"><i></i>① 调拨管理 · 仓间调拨单<small>列表 + 行内动作（审核 / 出库 / 入库 / 短少确认 / 差异处理 / 取消）</small></div>
+  <div class="layout">
+    <aside class="sider">
+      <div class="brand"><div class="brand-mark">仓</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">WAREHOUSE</div></div></div>
+      <div class="menu-group">运营总览</div>
+      <div class="menu-item">运营看板</div>
+      <div class="menu-group">入库作业</div><div class="menu-item">入库单</div><div class="menu-item">收货记录</div>
+      <div class="menu-group">出库作业</div><div class="menu-item">出库单</div><div class="menu-item">拣货任务</div>
+      <div class="menu-group">库存管理</div><div class="menu-item">库存查询</div><div class="menu-item">移库单</div>
+      <div class="menu-group">调拨管理</div>
+      <div class="menu-item active">调拨单</div><div class="menu-item">在途库存</div><div class="menu-item">调拨差异</div>
+    </aside>
+    <main class="main">
+      <div class="topbar">
+        <div class="crumb">调拨单<span>调拨管理 / 仓间调拨 · 出库扣减 → 在途挂账 → 调入仓收货 / 短少差异</span></div>
+        <div><button class="btn">＋ 新建调拨单</button></div>
+      </div>
+      <div class="card">
+        <div class="filters">
+          <input placeholder="调拨单号">
+          <select><option>全部状态</option><option>待审核 CREATED</option><option>已审核 APPROVED</option><option>在途 IN_TRANSIT</option><option>已收货 RECEIVED</option><option>差异待处理 DIFF_PENDING</option><option>已关闭 CLOSED</option><option>已取消 CANCELLED</option></select>
+          <select><option>调出仓 / 调入仓</option><option>V4.1 华北调拨仓</option><option>V4.1 华南调拨仓</option></select>
+          <input placeholder="SKU">
+          <input placeholder="开始日期"><input placeholder="结束日期">
+          <button class="btn soft">查询</button><button class="btn ghost">重置</button>
+        </div>
+        <table>
+          <thead><tr><th>调拨单号</th><th>货主</th><th>调出 → 调入</th><th>SKU / 批次</th><th class="num">计划</th><th class="num">已调出</th><th class="num">已调入</th><th class="num">短少</th><th>状态</th><th>操作</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>WT20261229000001</td><td>默认货主</td><td>V4.1 华北调拨仓 → V4.1 华南调拨仓</td><td>SKU1001 · V41-SEED-01</td>
+              <td class="num">50</td><td class="num">0</td><td class="num">0</td><td class="num">0</td>
+              <td><span class="tag t-blue">待审核</span></td>
+              <td><span class="link">审核</span><span class="link">取消</span><span class="link muted">出库</span><span class="link muted">入库</span></td>
+            </tr>
+            <tr>
+              <td>WT20261229000002</td><td>默认货主</td><td>V4.1 华北调拨仓 → V4.1 华南调拨仓</td><td>SKU1001 · V41-SEED-01</td>
+              <td class="num">30</td><td class="num">0</td><td class="num">0</td><td class="num">0</td>
+              <td><span class="tag t-purple">已审核</span></td>
+              <td><span class="link">出库</span><span class="link">取消</span></td>
+            </tr>
+            <tr>
+              <td>WT20261229000107</td><td>华东美妆</td><td>V4.1 华北调拨仓 → V4.1 华南调拨仓</td><td>SKU1002 · B20261201</td>
+              <td class="num">100</td><td class="num">100</td><td class="num">40</td><td class="num">0</td>
+              <td><span class="tag t-orange">在途</span></td>
+              <td><span class="link">入库</span><span class="link">短少确认</span></td>
+            </tr>
+            <tr>
+              <td>WT20261229000108</td><td>华东美妆</td><td>V4.1 华北调拨仓 → V4.1 华南调拨仓</td><td>SKU1002 · B20261201</td>
+              <td class="num">80</td><td class="num">80</td><td class="num">80</td><td class="num">0</td>
+              <td><span class="tag t-green">已收货</span></td>
+              <td><span class="link">详情</span></td>
+            </tr>
+            <tr>
+              <td>WT20261229000109</td><td>华东美妆</td><td>V4.1 华北调拨仓 → V4.1 华南调拨仓</td><td>SKU1003 · B20261201</td>
+              <td class="num">60</td><td class="num">60</td><td class="num">52</td><td class="num">8</td>
+              <td><span class="tag t-red">差异待处理</span></td>
+              <td><span class="link">处理差异</span><span class="link">详情</span></td>
+            </tr>
+            <tr>
+              <td>WT20261229000110</td><td>默认货主</td><td>V4.1 华北调拨仓 → V4.1 华南调拨仓</td><td>SKU1001 · V41-SEED-01</td>
+              <td class="num">60</td><td class="num">60</td><td class="num">52</td><td class="num">8</td>
+              <td><span class="tag t-gray">已关闭</span></td>
+              <td><span class="link">详情</span></td>
+            </tr>
+            <tr>
+              <td>WT20261229000003</td><td>默认货主</td><td>V4.1 华北调拨仓 → V4.1 华南调拨仓</td><td>SKU1001 · V41-SEED-01</td>
+              <td class="num">10</td><td class="num">0</td><td class="num">0</td><td class="num">0</td>
+              <td><span class="tag t-gray">已取消</span></td>
+              <td><span class="link">详情</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="pager">共 7 条　<span>‹</span><b>1</b><span>›</span>　20 条/页</div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ============ 弹窗：新建调拨单 ============ -->
+  <div class="sheet-title"><i></i>② 新建调拨单弹窗<small>调出仓 ≠ 调入仓；库位随仓联动；planQty &gt; 0</small></div>
+  <div class="dialog">
+    <h3>新建调拨单<span class="flow"><em class="on">创建</em>→<em>审核</em>→<em>出库</em>→<em>在途</em>→<em>收货</em></span></h3>
+    <div class="form">
+      <div class="field"><label><i>*</i>货主</label><select><option>默认货主（OWN-1001）</option></select></div>
+      <div class="field"><label><i>*</i>调出仓</label><select><option>V4.1 华北调拨仓</option></select></div>
+      <div class="field"><label><i>*</i>调入仓</label><select><option>V4.1 华南调拨仓</option></select></div>
+      <div class="field"><label><i>*</i>SKU</label><select><option>SKU1001 · 无线蓝牙耳机</option></select></div>
+      <div class="field"><label><i>*</i>调出库位</label><select><option>V41-N-A01（华北）</option></select></div>
+      <div class="field"><label><i>*</i>调入库位</label><select><option>V41-S-B01（华南）</option></select></div>
+      <div class="field"><label>批次号</label><input value="V41-SEED-01"></div>
+      <div class="field"><label><i>*</i>计划调拨数量</label><input value="50"></div>
+      <div class="field"><label>承运商</label><input placeholder="如：顺丰干线"></div>
+      <div class="field wide"><label>申请原因</label><input placeholder="如：华南仓补货"></div>
+      <div class="field"><label>备注</label><input placeholder="选填"></div>
+    </div>
+    <div class="dialog-foot"><button class="btn ghost">取消</button><button class="btn">提交申请</button></div>
+  </div>
+
+  <!-- ============ 页面 2：在途库存 ============ -->
+  <div class="sheet-title"><i></i>③ 调拨管理 · 在途库存<small>只在途台账挂账，不占任何仓库库位；恒等式 在途 = 调出 − 已收 − 短少</small></div>
+  <div class="layout">
+    <aside class="sider">
+      <div class="brand"><div class="brand-mark">仓</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">WAREHOUSE</div></div></div>
+      <div class="menu-group">入库作业</div><div class="menu-item">入库单</div>
+      <div class="menu-group">库存管理</div><div class="menu-item">库存查询</div><div class="menu-item">移库单</div>
+      <div class="menu-group">调拨管理</div>
+      <div class="menu-item">调拨单</div><div class="menu-item active">在途库存</div><div class="menu-item">调拨差异</div>
+    </aside>
+    <main class="main">
+      <div class="topbar"><div class="crumb">在途库存<span>调拨管理 / 在途台账 · 按货主 / 调出仓 / 调入仓汇总</span></div></div>
+      <div class="kpis">
+        <div class="kpi hl"><label>在途总量</label><b>60<small>件</small></b></div>
+        <div class="kpi"><label>在途批次</label><b>1<small>条</small></b></div>
+        <div class="kpi"><label>调出仓 · 华北</label><b>60</b></div>
+        <div class="kpi"><label>调入仓 · 华南</label><b>60</b></div>
+      </div>
+      <div class="card">
+        <h3>在途明细<small>默认仅显示在途量 &gt; 0 的记录</small></h3>
+        <div class="filters">
+          <select><option>全部货主</option><option>默认货主</option><option>华东美妆</option></select>
+          <input placeholder="调出仓 / 调入仓">
+          <input placeholder="SKU / 批次">
+          <button class="btn soft">查询</button><button class="btn ghost">含已结清</button>
+        </div>
+        <table>
+          <thead><tr><th>调拨单号</th><th>货主</th><th>调出 → 调入</th><th>SKU / 批次</th><th class="num">调出</th><th class="num">已收</th><th class="num">短少</th><th class="num">在途</th><th>状态</th><th>调出时间</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>WT20261229000107</td><td>华东美妆</td><td>V4.1 华北调拨仓 → V4.1 华南调拨仓</td><td>SKU1002 · B20261201</td>
+              <td class="num">100</td><td class="num">40</td><td class="num">0</td><td class="num"><b>60</b></td>
+              <td><span class="tag t-orange">在途</span></td><td>2026-12-29 10:42</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="pager">共 1 条　<span>‹</span><b>1</b><span>›</span>　20 条/页</div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ============ 页面 3：调拨差异 ============ -->
+  <div class="sheet-title"><i></i>④ 调拨管理 · 调拨差异<small>短少确认生成差异单 → 填写责任方与处理说明 → 关闭调拨单</small></div>
+  <div class="layout">
+    <aside class="sider">
+      <div class="brand"><div class="brand-mark">仓</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">WAREHOUSE</div></div></div>
+      <div class="menu-group">库存管理</div><div class="menu-item">库存查询</div>
+      <div class="menu-group">调拨管理</div>
+      <div class="menu-item">调拨单</div><div class="menu-item">在途库存</div><div class="menu-item active">调拨差异</div>
+    </aside>
+    <main class="main">
+      <div class="topbar"><div class="crumb">调拨差异<span>调拨管理 / 在途短少差异单 · 处理闭环</span></div></div>
+      <div class="card">
+        <div class="filters">
+          <select><option>全部状态</option><option>待处理 PENDING</option><option>已处理 RESOLVED</option></select>
+          <input placeholder="调拨单号">
+          <button class="btn soft">查询</button><button class="btn ghost">重置</button>
+        </div>
+        <table>
+          <thead><tr><th>差异单号</th><th>调拨单号</th><th>货主</th><th>调出 → 调入</th><th>SKU / 批次</th><th>类型</th><th class="num">差异数量</th><th>责任方</th><th>状态</th><th>操作</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>TD20261229000021</td><td>WT20261229000109</td><td>华东美妆</td><td>华北 → 华南</td><td>SKU1003 · B20261201</td>
+              <td><span class="tag t-red">短少</span></td><td class="num"><b>8</b></td><td>待定</td>
+              <td><span class="tag t-orange">待处理</span></td><td><span class="link">处理</span></td>
+            </tr>
+            <tr>
+              <td>TD20261229000018</td><td>WT20261229000110</td><td>默认货主</td><td>华北 → 华南</td><td>SKU1001 · V41-SEED-01</td>
+              <td><span class="tag t-red">短少</span></td><td class="num">8</td><td>承运商</td>
+              <td><span class="tag t-green">已处理</span></td><td><span class="link">详情</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="pager">共 2 条　<span>‹</span><b>1</b><span>›</span>　20 条/页</div>
+      </div>
+      <div class="card" style="margin-bottom:0">
+        <h3>处理差异弹窗（示意）<small>责任方必选；处理说明写入差异单与调拨单关闭原因</small></h3>
+        <div class="form" style="grid-template-columns:repeat(3,1fr)">
+          <div class="field"><label>责任方</label><select><option>承运商 CARRIER</option><option>仓库 WAREHOUSE</option><option>货主 OWNER</option><option>待定 UNKNOWN</option></select></div>
+          <div class="field wide"><label>处理说明</label><input value="干线运输途中破损缺失，已向承运商发起理赔"></div>
+        </div>
+        <div class="dialog-foot"><button class="btn ghost">取消</button><button class="btn">确认处理</button></div>
+      </div>
+    </main>
+  </div>
+
+</div>
+</body>
+</html>

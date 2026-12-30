@@ -102,16 +102,16 @@ export default {
   mounted () { this.load() },
   methods: {
     async load () {
-      const [b, s] = await Promise.all([billingPage({}), snPage({})])
-      this.bills = b.records || []
-      this.snRows = s.records || []
+      const [br, sr] = await Promise.all([billingPage({}), snPage({})])
+      this.bills = (br.data || br).records || []
+      this.snRows = (sr.data || sr).records || []
     },
     download (url) { window.open(url, '_blank') },
     async doGenerate () { await billingGenerate(this.billForm); this.$message.success('账单已生成'); this.load() },
     async doConfirm (id) { await billingConfirm(id); this.load() },
     async doVoid (id) { await billingVoid(id); this.load() },
-    async doForward () { const r = await traceForward(this.trace); this.traceNodes = r.nodes || [] },
-    async doBackward () { const r = await traceBackward(this.trace); this.traceNodes = r.materialBatches || [] },
+    async doForward () { const r = await traceForward(this.trace); this.traceNodes = (r.data || r).nodes || [] },
+    async doBackward () { const r = await traceBackward(this.trace); this.traceNodes = (r.data || r).materialBatches || [] },
     async doSnRegister () { await snRegister(this.snForm); this.$message.success('SN 已登记'); this.load() }
   }
 }
