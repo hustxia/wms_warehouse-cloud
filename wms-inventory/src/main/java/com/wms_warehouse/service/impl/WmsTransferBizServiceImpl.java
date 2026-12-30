@@ -99,6 +99,9 @@ public class WmsTransferBizServiceImpl implements WmsTransferBizService {
         DocStateMachine.move(DocStateMachine.TRANSFER, order.getStatus(), "DOING");
         order.setStatus("DOING");
         order.setOperatorId(UserContext.getUserId());
+        if (order.getOwnerId() == null) {
+            order.setOwnerId(from.getOwnerId()); // V4.1 F-06：同仓移库单归属来源库存货主
+        }
         transferOrderService.updateById(order);
 
         // 一条业务动作 = 一出一入两条流水，均经库存唯一入口

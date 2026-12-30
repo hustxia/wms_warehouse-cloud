@@ -156,6 +156,7 @@ public class WmsStocktakeBizServiceImpl implements WmsStocktakeBizService {
             WmsInventoryLock lock = new WmsInventoryLock();
             lock.setLockNo(QtyUtils.nextNo("LK"));
             lock.setInventoryId(inv.getId());
+            lock.setOwnerId(inv.getOwnerId());
             lock.setSkuId(inv.getSkuId());
             lock.setLocationId(inv.getLocationId());
             lock.setLockedQty(available);

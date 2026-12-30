@@ -74,7 +74,7 @@ public class V32PackLoadService {
             theory = theory.add(unitWeight.multiply(qty));
         }
         List<Map<String, Object>> order = jdbcTemplate.queryForList(
-                "SELECT order_no, warehouse_id FROM wms_outbound_order WHERE id=? AND deleted=0", orderId);
+                "SELECT order_no, warehouse_id, owner_id FROM wms_outbound_order WHERE id=? AND deleted=0", orderId);
         if (order.isEmpty()) throw new BusinessException(BizCode.NOT_FOUND, "出库单不存在：" + orderId);
         Long id = IdWorker.getId();
         String no = "PK-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"))
@@ -82,10 +82,11 @@ public class V32PackLoadService {
         BigDecimal tolerance = body.get("weightTolerancePct") == null ? new BigDecimal("5.00")
                 : new BigDecimal(String.valueOf(body.get("weightTolerancePct")));
         jdbcTemplate.update(
-                "INSERT INTO wms_package (id, package_no, order_id, order_no, warehouse_id, item_json, theory_weight, "
+                "INSERT INTO wms_package (id, package_no, order_id, order_no, warehouse_id, owner_id, item_json, theory_weight, "
                         + "weight_tolerance_pct, status, request_id, operator, create_by) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'CREATED', ?, ?, ?)",
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'CREATED', ?, ?, ?)",
                 id, no, orderId, str(order.get(0).get("order_no")), num(order.get(0).get("warehouse_id")),
+                num(order.get(0).get("owner_id")),
                 items.toString(), theory.setScale(3, RoundingMode.HALF_UP), tolerance,
                 requestId, operator(), operator());
         return Map.of("id", String.valueOf(id), "packageNo", no,

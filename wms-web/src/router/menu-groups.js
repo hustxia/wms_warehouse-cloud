@@ -75,6 +75,18 @@ export const BUSINESS_GROUPS = [
     ]
   },
   {
+    key: 'transfer',
+    title: '调拨管理',
+    icon: 'el-icon-sort',
+    color: '#3b82f6',
+    desc: '仓间调拨 → 在途核销 → 短少差异',
+    pages: [
+      { path: '/v41/transfer', title: '仓间调拨单' },
+      { path: '/v41/transit', title: '在途库存' },
+      { path: '/v41/diff', title: '调拨差异' }
+    ]
+  },
+  {
     key: 'stocktake',
     title: '盘点管理',
     icon: 'el-icon-s-claim',

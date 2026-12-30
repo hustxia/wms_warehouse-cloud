@@ -82,13 +82,20 @@ public class V32AdjustService {
         Long id = IdWorker.getId();
         String no = "ADJ-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"))
                 + "-" + String.format("%06d", Math.abs(id % 1000000));
+        // V4.1 F-06：调整单货主取自目标库存行（跨库只读同一实例）；历史无对应库存时为 NULL，仅超管可见
+        String adjustBatch = str(body.get("batchNo")) == null ? "" : str(body.get("batchNo"));
+        List<Long> adjustOwners = jdbcTemplate.queryForList(
+                "SELECT owner_id FROM wms_inventory.wms_inventory WHERE warehouse_id=? AND sku_id=? "
+                        + "AND location_id=? AND batch_no=? AND deleted=0 AND owner_id IS NOT NULL LIMIT 1",
+                Long.class, num(body.get("warehouseId")), num(body.get("skuId")), num(body.get("locationId")), adjustBatch);
+        Long adjustOwnerId = adjustOwners.isEmpty() ? null : adjustOwners.get(0);
         int n = jdbcTemplate.update(
                 "INSERT INTO wms_inventory_adjust (id, adjust_no, warehouse_id, sku_id, location_id, batch_no, "
-                        + "adjust_type, qty, reason_code, reason, status, approval_status, request_id, create_by) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', '0', ?, ?)",
+                        + "adjust_type, qty, reason_code, reason, status, approval_status, request_id, owner_id, create_by) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', '0', ?, ?, ?)",
                 id, no, num(body.get("warehouseId")), num(body.get("skuId")), num(body.get("locationId")),
-                str(body.get("batchNo")), type, qty, requireStr(body, "reasonCode"), str(body.get("reason")),
-                requestId, operator());
+                adjustBatch, type, qty, requireStr(body, "reasonCode"), str(body.get("reason")),
+                requestId, adjustOwnerId, operator());
         if (n != 1) throw new BusinessException(BizCode.BIZ_FAIL, "调整单创建失败");
         return Map.of("id", String.valueOf(id), "adjustNo", no, "status", "DRAFT", "approvalStatus", "0");
     }

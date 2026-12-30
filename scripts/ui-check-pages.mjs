@@ -95,6 +95,16 @@ const PAGES = [
   { name: '建议质检与补偿', path: '/v40/ops', dir: 'v4.0',
     expectText: ['V4.0 建议、质检与消息补偿', '上架 / 补货建议', '质检冻结', '消息补偿'],
     expectButtons: ['生成建议', '登记冻结', '执行补偿', '入队消息'] },
+  // ---- V4.1 新增：仓间调拨 / 在途库存 / 调拨差异 ----
+  { name: '仓间调拨单', path: '/v41/transfer', dir: 'v4.1',
+    expectText: ['V4.1 仓间调拨单', '调出 → 调入', '新建调拨单'],
+    expectButtons: ['查询', '重置', '新建调拨单'] },
+  { name: '在途库存', path: '/v41/transit', dir: 'v4.1',
+    expectText: ['V4.1 在途库存与汇总', '当前在途总量', '在途明细'],
+    expectButtons: ['查询', '重置'] },
+  { name: '调拨差异', path: '/v41/diff', dir: 'v4.1',
+    expectText: ['V4.1 调拨差异与处理', '差异单号', '差异数量'],
+    expectButtons: ['查询', '重置'] },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -328,7 +338,7 @@ async function main() {
     const bad = checks.filter(([ok]) => !ok);
     if (bad.length) failures++;
     console.log(`  ${bad.length ? 'FAIL' : 'PASS'}  ${page.name}  表格 ${p.rowCount} 行 / 只读控件 ${p.disabledInDialog} 个 / 截图 ${png}`);
-    for (const [, msg] of checks) console.log(`        - ${msg}`);
+    for (const [okCheck, msg] of checks) console.log(`        ${okCheck ? '-' : '✗'} ${msg}`);
     for (const e of [...errs.console, ...errs.page, ...errs.http, ...errs.net]) console.log(`        ! ${e}`);
     void openResult;
   }

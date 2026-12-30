@@ -73,6 +73,7 @@ public class InventoryAllocationServiceImpl implements InventoryAllocationServic
             allocation.setOrderId(request.getOrderId());
             allocation.setItemId(request.getItemId());
             allocation.setInventoryId(inv.getId());
+            allocation.setOwnerId(inv.getOwnerId());
             allocation.setSkuId(request.getSkuId());
             allocation.setLocationId(inv.getLocationId());
             allocation.setBatchNo(inv.getBatchNo() == null ? "" : inv.getBatchNo());
