@@ -85,6 +85,17 @@ const routes = [
       { path: 'diff', name: 'V41Diff', component: () => import('@/views/v41/diff.vue'), meta: { title: '调拨差异' } }
     ]
   },
+  {
+    // V5.1：退货与逆向物流闭环（退货预约 / 退货收货与质检 / 逆向处置与追溯）
+    path: '/v51',
+    component: Layout,
+    meta: { title: 'V5.1 退货与逆向物流' },
+    children: [
+      { path: 'request', name: 'V51Request', component: () => import('@/views/v51/request.vue'), meta: { title: '退货预约' } },
+      { path: 'receipt', name: 'V51Receipt', component: () => import('@/views/v51/receipt.vue'), meta: { title: '退货收货与质检' } },
+      { path: 'disposal', name: 'V51Disposal', component: () => import('@/views/v51/disposal.vue'), meta: { title: '逆向处置与追溯' } }
+    ]
+  },
   ...genRoutes
 ]
 

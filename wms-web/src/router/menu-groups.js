@@ -87,6 +87,18 @@ export const BUSINESS_GROUPS = [
     ]
   },
   {
+    key: 'reverse',
+    title: '逆向物流',
+    icon: 'el-icon-refresh-left',
+    color: '#0ea5e9',
+    desc: '退货预约 → 质检分流 → 报废/换货 → 逆向追溯',
+    pages: [
+      { path: '/v51/request', title: '退货预约' },
+      { path: '/v51/receipt', title: '退货收货与质检' },
+      { path: '/v51/disposal', title: '逆向处置与追溯' }
+    ]
+  },
+  {
     key: 'stocktake',
     title: '盘点管理',
     icon: 'el-icon-s-claim',

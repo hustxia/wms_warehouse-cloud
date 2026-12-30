@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>WMS V5.1 效果图 · 退货与逆向物流闭环（退货预约 / 退货收货质检 / 逆向处置与追溯）</title>
+<style>
+:root{--app-primary:#e1251b;--app-primary-soft:rgba(225,37,27,.09);--bg:#f5f7fb;--line:#edf0f6;--text:#1f2937;--sub:#8a94a6;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;}
+body{background:var(--bg);color:var(--text);font-size:13px;}
+.sheet{max-width:1280px;margin:0 auto;padding:18px 20px 40px;}
+.sheet-title{display:flex;align-items:center;gap:10px;margin:22px 0 10px;color:#4b5563;font-weight:700;font-size:14px;}
+.sheet-title:first-child{margin-top:0;}
+.sheet-title i{width:6px;height:16px;border-radius:3px;background:var(--app-primary);display:inline-block;}
+.sheet-title small{color:var(--sub);font-weight:400;margin-left:auto;}
+.layout{display:flex;min-height:420px;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;}
+.sider{width:212px;background:#fff;border-right:1px solid var(--line);padding:0 10px;flex:0 0 212px;}
+.brand{display:flex;align-items:center;gap:10px;height:56px;border-bottom:1px solid #f0f3f9;}
+.brand-mark{width:32px;height:32px;line-height:32px;text-align:center;border-radius:9px;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--app-primary),#ff6a3d);}
+.brand-name{font-size:14px;font-weight:700;}.brand-sub{font-size:10px;color:#a5aec4;letter-spacing:2px;}
+.menu-group{margin:14px 8px 6px;font-size:12px;color:var(--sub);}
+.menu-item{padding:9px 12px;border-radius:8px;color:#4b5563;margin-bottom:2px;}
+.menu-item.active{background:var(--app-primary-soft);color:var(--app-primary);font-weight:600;}
+.main{flex:1;padding:14px 18px;min-width:0;}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.crumb{font-size:16px;font-weight:700;}.crumb span{font-size:12px;color:var(--sub);font-weight:400;margin-left:10px;}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px;}
+.card h3{font-size:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
+.card h3 small{color:var(--sub);font-weight:400;}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;}
+.filters input,.filters select{height:30px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#4b5563;background:#fff;min-width:118px;}
+.filters input::placeholder{color:#b6bfd0;}
+.btn{border:none;border-radius:8px;padding:7px 14px;background:var(--app-primary);color:#fff;cursor:pointer;font-size:12px;}
+.btn.ghost{background:#fff;color:#4b5563;border:1px solid #e2e7f0;}
+.btn.soft{background:var(--app-primary-soft);color:var(--app-primary);}
+table{width:100%;border-collapse:collapse;}
+th{background:#fafbfe;color:var(--sub);font-weight:500;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:12px;}
+td{padding:10px;border-bottom:1px solid #f4f6fb;font-size:12px;white-space:nowrap;}
+.num{font-variant-numeric:tabular-nums;}
+.tag{display:inline-block;padding:2px 9px;border-radius:6px;font-size:11px;}
+.t-blue{background:#eef4ff;color:#3b6fd4;}.t-green{background:#e9f9ef;color:#1a9e54;}.t-red{background:var(--app-primary-soft);color:var(--app-primary);}
+.t-orange{background:#fff4e6;color:#d97b12;}.t-gray{background:#f1f3f8;color:#8a94a6;}.t-purple{background:#f0edff;color:#6b4fd8;}
+.link{color:var(--app-primary);margin-right:10px;cursor:pointer;white-space:nowrap;}
+.link.muted{color:#a5aec4;}
+.pager{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:12px;color:var(--sub);font-size:12px;}
+.pager b{padding:3px 8px;border-radius:6px;background:var(--app-primary);color:#fff;font-weight:500;}
+.pager span{padding:3px 8px;border-radius:6px;background:#fff;border:1px solid #e2e7f0;}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px;}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;}
+.kpi label{font-size:12px;color:var(--sub);}.kpi b{display:block;font-size:22px;margin-top:6px;font-variant-numeric:tabular-nums;}
+.kpi small{color:var(--sub);font-size:11px;margin-left:4px;font-weight:400;}
+.kpi.hl b{color:var(--app-primary);}
+.flow{display:flex;align-items:center;gap:6px;color:var(--sub);font-size:12px;margin-left:4px;}
+.flow em{font-style:normal;padding:2px 8px;border-radius:6px;background:#f1f3f8;color:#4b5563;}
+.flow em.on{background:var(--app-primary-soft);color:var(--app-primary);font-weight:600;}
+.dialog{margin-top:0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;}
+.dialog h3{font-size:14px;margin-bottom:12px;display:flex;justify-content:space-between;}
+.form{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 14px;}
+.field label{display:block;font-size:12px;color:var(--sub);margin-bottom:4px;}
+.field label i{color:var(--app-primary);font-style:normal;margin-right:2px;}
+.field input,.field select{width:100%;height:32px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#374151;background:#fff;}
+.field input[readonly]{background:#fafbfe;color:#8a94a6;}
+.field.wide{grid-column:span 2;}
+.dialog-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
+.hint{font-size:12px;color:var(--sub);line-height:1.8;}
+.steps{display:flex;gap:6px;flex-wrap:wrap;}
+.steps span{font-size:11px;padding:2px 7px;border-radius:6px;background:#f1f3f8;color:#8a94a6;}
+.steps span.done{background:#e9f9ef;color:#1a9e54;}
+.steps span.cur{background:var(--app-primary-soft);color:var(--app-primary);font-weight:600;}
+.two-col{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;}
+</style>
+</head>
+<body>
+<div class="sheet">
+
+<div class="sheet-title"><i></i>页面一：退货预约（RMA）<small>逆向入口 · 与采购入库单彻底隔离</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">REVERSE LOGISTICS</div></div></div>
+    <div class="menu-group">运营总览</div><div class="menu-item">运营工作台</div>
+    <div class="menu-group">入库 / 出库 / 库存</div><div class="menu-item">入库单 · 收货上架</div><div class="menu-item">出库单 · 拣货发运</div><div class="menu-item">库存台账</div>
+    <div class="menu-group">调拨管理</div><div class="menu-item">仓间调拨单</div><div class="menu-item">在途库存</div><div class="menu-item">调拨差异</div>
+    <div class="menu-group" style="color:var(--app-primary);font-weight:600">逆向物流</div>
+    <div class="menu-item active">退货预约</div><div class="menu-item">退货收货与质检</div><div class="menu-item">逆向处置与追溯</div>
+  </aside>
+  <main class="main">
+    <div class="topbar"><div class="crumb">逆向物流 / 退货预约<span>创建 RMA、审核与取消，只有审核通过才能收货</span></div><button class="btn">＋ 新建退货预约</button></div>
+    <div class="kpis">
+      <div class="kpi hl"><label>待审核预约</label><b>1</b><small>张</small></div>
+      <div class="kpi"><label>已审核待收货</label><b>1</b><small>张</small></div>
+      <div class="kpi"><label>本月退货计划量</label><b>77</b><small>件</small></div>
+      <div class="kpi"><label>原因码覆盖</label><b>8</b><small>个</small></div>
+    </div>
+    <div class="card">
+      <h3>预约查询 <small>状态机：CREATED → APPROVED / REJECTED / CANCELLED → RECEIVED</small></h3>
+      <div class="filters">
+        <input placeholder="RMA 单号"><input placeholder="原出库单号"><select><option>全部货主</option><option>V5.1 逆向演示货主</option></select>
+        <select><option>全部状态</option><option>待审核</option><option>已审核</option><option>已收货</option></select>
+        <button class="btn">查询</button><button class="btn ghost">重置</button>
+      </div>
+      <table>
+        <thead><tr><th>退货预约单号</th><th>货主</th><th>原出库单号</th><th>退货类型</th><th>SKU / 批次</th><th>计划量</th><th>原因码</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>RMA20261230000001</td><td>V5.1 逆向演示货主</td><td>OUT20261220000001</td><td><span class="tag t-blue">客户退货</span></td><td>不锈钢板材 / V51-SEED-01</td><td class="num">40.000</td><td>运输破损</td><td><span class="tag t-orange">待审核</span></td><td><span class="link">审核</span><span class="link">拒绝</span><span class="link muted">取消</span></td></tr>
+          <tr><td>RMA20261230000002</td><td>V5.1 逆向演示货主</td><td>OUT20261221000002</td><td><span class="tag t-blue">客户退货</span></td><td>不锈钢板材 / V51-SEED-02</td><td class="num">25.000</td><td>质量不合格</td><td><span class="tag t-green">已审核</span></td><td><span class="link">登记收货</span><span class="link muted">取消</span></td></tr>
+          <tr><td>RMA20261230000003</td><td>V5.1 逆向演示货主</td><td>OUT20261222000003</td><td><span class="tag t-purple">换货</span></td><td>包装纸箱 / V51-SEED-03</td><td class="num">12.000</td><td>规格不符</td><td><span class="tag t-blue">已收货</span></td><td><span class="link muted">查看收货单</span></td></tr>
+        </tbody>
+      </table>
+      <div class="pager"><span>共 3 条</span><span>1</span><b>1</b></div>
+    </div>
+    <div class="dialog">
+      <h3>新建退货预约 <small>requestId 幂等保护，重复提交不建重复单</small></h3>
+      <div class="form">
+        <div class="field"><label><i>*</i>货主</label><select><option>V5.1 逆向演示货主</option></select></div>
+        <div class="field"><label>原出库单号</label><input value="OUT20261220000001"></div>
+        <div class="field"><label><i>*</i>退货类型</label><select><option>客户退货 CUSTOMER_RETURN</option><option>退供应商 SUPPLIER_RETURN</option><option>换货 EXCHANGE</option></select></div>
+        <div class="field"><label><i>*</i>退货仓</label><select><option>V5.1 逆向退货仓</option></select></div>
+        <div class="field"><label><i>*</i>SKU</label><select><option>不锈钢板材</option></select></div>
+        <div class="field"><label>批次号</label><input value="V51-SEED-01"></div>
+        <div class="field"><label><i>*</i>计划退货量</label><input value="40.000"></div>
+        <div class="field"><label><i>*</i>退货原因码</label><select><option>运输破损 DAMAGED</option><option>错发漏发 WRONG_ITEM</option><option>质量不合格 QUALITY_FAIL</option><option>规格不符 SPEC_MISMATCH</option></select></div>
+        <div class="field"><label>预计到货</label><input value="2026-12-31 10:00:00"></div>
+        <div class="field wide"><label>原因说明</label><input value="外箱挤压破损，客户申请退货"></div>
+      </div>
+      <div class="dialog-foot"><button class="btn ghost">取消</button><button class="btn">提交预约</button></div>
+    </div>
+  </main>
+</div>
+</div>
+
+<div class="sheet-title"><i></i>页面二：退货收货与质检分流<small>独立退货收货单 · 良品 / 不良品库位分流 · 库存只经 InventoryCoreService</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">REVERSE LOGISTICS</div></div></div>
+    <div class="menu-group">逆向物流</div>
+    <div class="menu-item">退货预约</div><div class="menu-item active">退货收货与质检</div><div class="menu-item">逆向处置与追溯</div>
+  </aside>
+  <main class="main">
+    <div class="topbar"><div class="crumb">逆向物流 / 退货收货与质检<span>收货 → 质检判定 → 分流上架（RETURN_IN + QC_FAIL 冻结）</span></div><button class="btn">＋ 退货收货登记</button></div>
+    <div class="flow"><em class="done">RMA 审核</em>›<em class="done">收货登记</em>›<em class="on">质检判定</em>›<em>分流上架</em>›<em>报废 / 换货</em></div>
+    <div class="card" style="margin-top:12px">
+      <h3>退货收货单 <small>qc_result = GOOD / DAMAGED / SCRAP，枚举下拉单一真源</small></h3>
+      <div class="filters">
+        <input placeholder="收货单号"><input placeholder="RMA 单号"><select><option>全部质检结果</option><option>待检</option><option>良品</option><option>不良品</option><option>待报废</option></select>
+        <select><option>全部状态</option><option>已收货</option><option>质检完成</option><option>已上架</option></select>
+        <button class="btn">查询</button><button class="btn ghost">重置</button>
+      </div>
+      <table>
+        <thead><tr><th>收货单号</th><th>关联 RMA</th><th>货主</th><th>SKU / 批次</th><th>计划 / 实收</th><th>质检结果</th><th>上架库位</th><th>上架量</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>RR20261230000001</td><td>RMA20261230000003</td><td>V5.1 逆向演示货主</td><td>包装纸箱 / V51-SEED-03</td><td class="num">12 / 12</td><td><span class="tag t-gray">待检</span></td><td>—</td><td class="num">0</td><td><span class="tag t-blue">已收货</span></td><td><span class="link">质检判定</span><span class="link muted">上架</span></td></tr>
+          <tr><td>RR20261230000002</td><td>RMA20261230000002</td><td>V5.1 逆向演示货主</td><td>不锈钢板材 / V51-SEED-02</td><td class="num">25 / 23</td><td><span class="tag t-green">良品 GOOD</span></td><td>V51-R-GOOD</td><td class="num">23.000</td><td><span class="tag t-green">已上架</span></td><td><span class="link">换货出库</span><span class="link">追溯</span></td></tr>
+          <tr><td>RR20261230000003</td><td>RMA20261230000001</td><td>V5.1 逆向演示货主</td><td>不锈钢板材 / V51-SEED-01</td><td class="num">40 / 40</td><td><span class="tag t-red">待报废 SCRAP</span></td><td>V51-R-BAD</td><td class="num">40.000</td><td><span class="tag t-green">已上架</span></td><td><span class="link">报废处置</span><span class="link">追溯</span></td></tr>
+        </tbody>
+      </table>
+      <div class="pager"><span>共 3 条</span><span>1</span><b>1</b></div>
+    </div>
+    <div class="dialog">
+      <h3>质检判定 <small>DAMAGED / SCRAP 上架到不良品库位并自动 QC_FAIL 冻结</small></h3>
+      <div class="form">
+        <div class="field"><label>退货收货单</label><input value="RR20261230000001" readonly></div>
+        <div class="field"><label><i>*</i>质检结果</label><select><option>良品 GOOD</option><option>不良品 DAMAGED</option><option>待报废 SCRAP</option></select></div>
+        <div class="field wide"><label>质检说明</label><input value="包装完好，可回良品库位"></div>
+      </div>
+      <div class="dialog-foot"><button class="btn ghost">取消</button><button class="btn">确认判定</button></div>
+    </div>
+  </main>
+</div>
+</div>
+
+<div class="sheet-title"><i></i>页面三：逆向处置与追溯<small>报废 SCRAP_OUT / 换货 EXCHANGE_OUT · 原因码分析与全链路追溯</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">REVERSE LOGISTICS</div></div></div>
+    <div class="menu-group">逆向物流</div>
+    <div class="menu-item">退货预约</div><div class="menu-item">退货收货与质检</div><div class="menu-item active">逆向处置与追溯</div>
+  </aside>
+  <main class="main">
+    <div class="topbar"><div class="crumb">逆向物流 / 逆向处置与追溯<span>每一次处置都有库存流水可自证，原因码可汇总</span></div><button class="btn soft">按原因码统计</button></div>
+    <div class="kpis">
+      <div class="kpi hl"><label>累计报废</label><b>40</b><small>件 · SCRAP_OUT</small></div>
+      <div class="kpi"><label>累计换货出库</label><b>23</b><small>件 · EXCHANGE_OUT</small></div>
+      <div class="kpi"><label>关联原出库单</label><b>3</b><small>张</small></div>
+      <div class="kpi"><label>流水守恒</label><b>0</b><small>条差异</small></div>
+    </div>
+    <div class="two-col">
+      <div class="card">
+        <h3>逆向处置单 <small>一张收货单一次全额处置</small></h3>
+        <div class="filters"><input placeholder="处置单号"><select><option>全部处置类型</option><option>报废</option><option>换货出库</option></select><button class="btn">查询</button></div>
+        <table>
+          <thead><tr><th>处置单号</th><th>收货单号</th><th>类型</th><th>数量</th><th>扣减库位</th><th>流水类型</th><th>状态</th></tr></thead>
+          <tbody>
+            <tr><td>RD20261230000001</td><td>RR20261230000003</td><td><span class="tag t-red">报废</span></td><td class="num">40.000</td><td>V51-R-BAD</td><td>SCRAP_OUT</td><td><span class="tag t-green">完成</span></td></tr>
+            <tr><td>RD20261230000002</td><td>RR20261230000002</td><td><span class="tag t-blue">换货出库</span></td><td class="num">23.000</td><td>V51-R-GOOD</td><td>EXCHANGE_OUT</td><td><span class="tag t-green">完成</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>退货原因码分布 <small>按 reason_code 汇总</small></h3>
+        <table>
+          <thead><tr><th>原因码</th><th>次数</th><th>退货量</th></tr></thead>
+          <tbody>
+            <tr><td>运输破损 DAMAGED</td><td class="num">1</td><td class="num">40.000</td></tr>
+            <tr><td>质量不合格 QUALITY_FAIL</td><td class="num">1</td><td class="num">25.000</td></tr>
+            <tr><td>规格不符 SPEC_MISMATCH</td><td class="num">1</td><td class="num">12.000</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <h3>逆向全链路追溯 <small>输入 RMA / 原出库单 / 批次号，串联预约 → 收货 → 处置 → 库存流水</small></h3>
+      <div class="filters"><input value="RMA20261230000001"><button class="btn">追溯</button></div>
+      <div class="steps">
+        <span class="done">RMA20261230000001 预约审核</span><span class="done">RR20261230000003 收货 40</span>
+        <span class="done">质检 SCRAP → V51-R-BAD</span><span class="done">RETURN_IN +40 / QC_FAIL LOCK +40</span>
+        <span class="cur">RD20261230000001 报废 40</span><span class="cur">SCRAP_OUT -40</span>
+      </div>
+      <div class="hint" style="margin-top:10px">库存恒等式：每条流水 qty_before + qty_change = qty_after；在库量 = 最近流水 qty_after（对账脚本 0 差异）。</div>
+    </div>
+  </main>
+</div>
+</div>
+
+</div>
+</body>
+</html>
