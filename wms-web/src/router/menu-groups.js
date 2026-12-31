@@ -123,6 +123,18 @@ export const BUSINESS_GROUPS = [
     ]
   },
   {
+    key: 'vas-processing',
+    title: '增值与加工',
+    icon: 'el-icon-s-tools',
+    color: '#d97706',
+    desc: '增值工单/组套拆套 → 越库与直通 → 寄售 VMI 与生产 MES',
+    pages: [
+      { path: '/v54/vas', title: '增值与组合加工' },
+      { path: '/v54/crossdock', title: '越库与直通' },
+      { path: '/v54/consignment', title: '寄售与 VMI' }
+    ]
+  },
+  {
     key: 'stocktake',
     title: '盘点管理',
     icon: 'el-icon-s-claim',

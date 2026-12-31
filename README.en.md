@@ -6,17 +6,17 @@
 
 📌 [Quick Start](#quick-start) · [Highlights](#highlights) · [Architecture](#architecture) · [Docs](#docs) · [Contributing](#contributing) · [Author & Donation](#author--contact) · [License](#license)
 
-![Java](https://img.shields.io/badge/Java-21-orange.svg) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg) ![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg) ![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1-d77310.svg) ![e2e](https://img.shields.io/badge/e2e-5037%2F5037%20passing-brightgreen.svg) ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
+![Java](https://img.shields.io/badge/Java-21-orange.svg) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg) ![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg) ![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1-d77310.svg) ![e2e](https://img.shields.io/badge/e2e-5342%2F5342%20passing-brightgreen.svg) ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
 
 ---
 
 > **For Java microservice teams that need production-grade inventory consistency.**
 >
-> Not another CRUD demo: a single inventory write entry, FEFO batch allocation, RocketMQ transactional messages, HMAC-signed internal APIs, PDA scanning checks, multi-owner isolation, reverse logistics and QC closed loops — guarded by **5,037 end-to-end assertions and an 18-stage CI gate**.
+> Not another CRUD demo: a single inventory write entry, FEFO batch allocation, RocketMQ transactional messages, HMAC-signed internal APIs, PDA scanning checks, multi-owner isolation, reverse logistics and QC closed loops, value-added services and consignment isolation — guarded by **5,342 end-to-end assertions and a 19-stage CI gate**.
 
 ## What it is
 
-Split from a monolith into **8 Spring Cloud services** with **93 master tables + a separate `wms_inventory` database**. It covers receiving and put-away, allocation/picking/shipping, stocktaking, inter-warehouse transfer, returns, QC sampling and master data.
+Split from a monolith into **8 Spring Cloud services** with **99 master tables + a separate `wms_inventory` database**. It covers receiving and put-away, allocation/picking/shipping, stocktaking, inter-warehouse transfer, returns, QC sampling and master data, VAS/kitting, cross-docking, consignment VMI and production/MES issues.
 
 <img src="docs/evidence/ui/首页工作台.png" width="70%" alt="Dashboard: inventory overview and workflow navigation">
 
@@ -72,7 +72,7 @@ flowchart TB
 
 | Doc | Content |
 |---|---|
-| [CHANGELOG.md](docs/CHANGELOG.md) | Version history V1.0 → V5.3, implementation details and fixes |
+| [CHANGELOG.md](docs/CHANGELOG.md) | Version history V1.0 → V5.4, implementation details and fixes |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, topology, authentication and tech stack |
 | [DESIGN.md](docs/DESIGN.md) | Consistency boundaries, idempotency and state machines |
 | [VERIFICATION.md](docs/VERIFICATION.md) | e2e commands, assertion counts and verification evidence |

@@ -117,6 +117,17 @@ const routes = [
       { path: 'audit', name: 'V53Audit', component: () => import('@/views/v53/audit.vue'), meta: { title: '审计与配置' } }
     ]
   },
+  {
+    // V5.4：增值服务与组合加工（增值与组合加工 / 越库与直通 / 寄售与 VMI）
+    path: '/v54',
+    component: Layout,
+    meta: { title: 'V5.4 增值服务与组合加工' },
+    children: [
+      { path: 'vas', name: 'V54Vas', component: () => import('@/views/v54/vas.vue'), meta: { title: '增值与组合加工' } },
+      { path: 'crossdock', name: 'V54Crossdock', component: () => import('@/views/v54/crossdock.vue'), meta: { title: '越库与直通' } },
+      { path: 'consignment', name: 'V54Consignment', component: () => import('@/views/v54/consignment.vue'), meta: { title: '寄售与 VMI' } }
+    ]
+  },
   ...genRoutes
 ]
 

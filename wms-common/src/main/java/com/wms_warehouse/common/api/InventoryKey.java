@@ -1,6 +1,5 @@
 package com.wms_warehouse.common.api;
 
-import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -14,7 +13,6 @@ import java.time.LocalDate;
  */
 @Data
 @NoArgsConstructor
-@AllArgsConstructor
 public class InventoryKey {
 
     private Long warehouseId;
@@ -31,4 +29,26 @@ public class InventoryKey {
     private LocalDate productionDate;
 
     private LocalDate expiryDate;
+
+    /** V5.4：库存所有权类型 OWNED（默认）/ CONSIGNMENT（寄售，不参与普通可用量） */
+    private String ownerType = "OWNED";
+
+    /** 兼容历史 7 参调用：所有权默认 OWNED */
+    public InventoryKey(Long warehouseId, Long ownerId, Long skuId, Long locationId,
+                        String batchNo, LocalDate productionDate, LocalDate expiryDate) {
+        this.warehouseId = warehouseId;
+        this.ownerId = ownerId;
+        this.skuId = skuId;
+        this.locationId = locationId;
+        this.batchNo = batchNo;
+        this.productionDate = productionDate;
+        this.expiryDate = expiryDate;
+        this.ownerType = "OWNED";
+    }
+
+    public InventoryKey(Long warehouseId, Long ownerId, Long skuId, Long locationId,
+                        String batchNo, LocalDate productionDate, LocalDate expiryDate, String ownerType) {
+        this(warehouseId, ownerId, skuId, locationId, batchNo, productionDate, expiryDate);
+        this.ownerType = ownerType == null || ownerType.isBlank() ? "OWNED" : ownerType;
+    }
 }

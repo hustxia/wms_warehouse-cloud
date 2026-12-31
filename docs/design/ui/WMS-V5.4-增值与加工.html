@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>WMS V5.4 效果图 · 增值服务与组合加工（增值与组合加工 / 越库与直通 / 寄售与 VMI）</title>
+<style>
+:root{--app-primary:#e1251b;--app-primary-soft:rgba(225,37,27,.09);--bg:#f5f7fb;--line:#edf0f6;--text:#1f2937;--sub:#8a94a6;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;}
+body{background:var(--bg);color:var(--text);font-size:13px;}
+.sheet{max-width:1280px;margin:0 auto;padding:18px 20px 40px;}
+.sheet-title{display:flex;align-items:center;gap:10px;margin:22px 0 10px;color:#4b5563;font-weight:700;font-size:14px;}
+.sheet-title:first-child{margin-top:0;}
+.sheet-title i{width:6px;height:16px;border-radius:3px;background:var(--app-primary);display:inline-block;}
+.sheet-title small{color:var(--sub);font-weight:400;margin-left:auto;}
+.layout{display:flex;min-height:420px;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:14px;}
+.sider{width:212px;background:#fff;border-right:1px solid var(--line);padding:0 10px;flex:0 0 212px;}
+.brand{display:flex;align-items:center;gap:10px;height:56px;border-bottom:1px solid #f0f3f9;}
+.brand-mark{width:32px;height:32px;line-height:32px;text-align:center;border-radius:9px;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--app-primary),#ff6a3d);}
+.brand-name{font-size:14px;font-weight:700;}.brand-sub{font-size:10px;color:#a5aec4;letter-spacing:2px;}
+.menu-group{margin:14px 8px 6px;font-size:12px;color:var(--sub);}
+.menu-item{padding:9px 12px;border-radius:8px;color:#4b5563;margin-bottom:2px;}
+.menu-item.active{background:var(--app-primary-soft);color:var(--app-primary);font-weight:600;}
+.main{flex:1;padding:14px 18px;min-width:0;}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.crumb{font-size:16px;font-weight:700;}.crumb span{font-size:12px;color:var(--sub);font-weight:400;margin-left:10px;}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px;}
+.card h3{font-size:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
+.card h3 small{font-size:11px;color:var(--sub);font-weight:400;}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center;}
+.filters input,.filters select{height:30px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#4b5563;background:#fff;min-width:118px;}
+.filters input::placeholder{color:#b6bfd0;}
+.filters .note{font-size:11px;color:var(--sub);}
+.btn{border:none;border-radius:8px;padding:7px 14px;background:var(--app-primary);color:#fff;cursor:pointer;font-size:12px;}
+.btn.ghost{background:#fff;color:#4b5563;border:1px solid #e2e7f0;}
+.btn.soft{background:var(--app-primary-soft);color:var(--app-primary);}
+table{width:100%;border-collapse:collapse;}
+th{background:#fafbfe;color:var(--sub);font-weight:500;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:12px;}
+td{padding:10px;border-bottom:1px solid #f4f6fb;font-size:12px;white-space:nowrap;vertical-align:top;}
+.num{font-variant-numeric:tabular-nums;}
+.sub{color:var(--sub);font-size:11px;}
+.r{text-align:right;}
+.tag{display:inline-block;padding:2px 9px;border-radius:6px;font-size:11px;}
+.t-blue{background:#eef4ff;color:#3b6fd4;}.t-green{background:#e9f9ef;color:#1a9e54;}.t-red{background:var(--app-primary-soft);color:var(--app-primary);}
+.t-orange{background:#fff4e6;color:#d97b12;}.t-gray{background:#f1f3f8;color:#8a94a6;}.t-purple{background:#f0edff;color:#6b4fd8;}
+.link{color:var(--app-primary);margin-right:10px;cursor:pointer;white-space:nowrap;}
+.link.danger{color:#d9534f;}.link.muted{color:#a5aec4;}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin-bottom:12px;font-size:13px;color:#64748b;}
+.tabs span{padding:6px 0;cursor:pointer;}
+.tabs span.on{color:var(--app-primary);font-weight:600;border-bottom:2px solid var(--app-primary);}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px;}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;}
+.kpi label{font-size:12px;color:var(--sub);}.kpi b{display:block;font-size:22px;margin-top:6px;font-variant-numeric:tabular-nums;}
+.kpi small{color:var(--sub);font-size:11px;margin-left:4px;font-weight:400;}
+.kpi.hl b{color:var(--app-primary);}
+.dialog{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;}
+.dialog h3{font-size:14px;margin-bottom:12px;display:flex;justify-content:space-between;}
+.form{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 14px;}
+.field label{display:block;font-size:12px;color:var(--sub);margin-bottom:4px;}
+.field label i{color:var(--app-primary);font-style:normal;margin-right:2px;}
+.field input,.field select{width:100%;height:32px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#374151;background:#fff;}
+.field input[readonly]{background:#fafbfe;color:#8a94a6;}
+.field.wide{grid-column:span 2;}
+.dialog-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
+.hint{font-size:12px;color:var(--sub);line-height:1.8;}
+.tip{background:#f1f5f9;border-radius:8px;padding:8px 10px;font-size:12px;color:#475569;margin-bottom:10px;}
+.alert{display:flex;gap:8px;align-items:flex-start;border-radius:8px;padding:9px 12px;font-size:12px;margin-top:6px;}
+.alert.ok{background:#e9f9ef;color:#1a9e54;}
+.alert.err{background:var(--app-primary-soft);color:var(--app-primary);}
+.dialog-prev{margin-top:12px;}
+.dialog-prev .sheet-title{margin-top:0;}
+</style>
+<body>
+<div class="sheet">
+
+<!-- ============ 页面一：增值与组合加工 ============ -->
+<div class="sheet-title"><i></i>页面一：增值与组合加工 <small>贴标/换标 · 组套/拆套一减一增 · 包装称重/工时计费 · 生产入出库与 MES 领退料</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">VALUE ADDED</div></div></div>
+    <div class="menu-group">运营总览</div><div class="menu-item">运营工作台</div>
+    <div class="menu-group">入库 / 出库 / 库存</div><div class="menu-item">入库单 · 收货上架</div><div class="menu-item">出库单 · 拣货发运</div><div class="menu-item">库存台账</div>
+    <div class="menu-group">调拨管理</div><div class="menu-item">仓间调拨单</div><div class="menu-item">在途库存</div><div class="menu-item">调拨差异</div>
+    <div class="menu-group">逆向物流</div><div class="menu-item">退货预约</div><div class="menu-item">退货收货与质检</div><div class="menu-item">逆向处置与追溯</div>
+    <div class="menu-group">质量管理</div><div class="menu-item">质检作业</div><div class="menu-item">质检基础配置</div>
+    <div class="menu-group">作业补缺</div><div class="menu-item">审批与审核</div><div class="menu-item">库内作业</div><div class="menu-item">审计与配置</div>
+    <div class="menu-group" style="color:var(--app-primary);font-weight:600">增值与加工</div>
+    <div class="menu-item active">增值与组合加工</div><div class="menu-item">越库与直通</div><div class="menu-item">寄售与 VMI</div>
+  </aside>
+  <main class="main">
+    <div class="topbar"><div class="crumb">增值与加工 / 增值与组合加工<span>增值工单 · 耗料与计费 · 生产与 MES 领退料</span></div></div>
+    <div class="kpis">
+      <div class="kpi hl"><label>增值工单总数</label><b>4</b><small>含示范 2 条</small></div>
+      <div class="kpi"><label>已完工</label><b>2</b><small>完工才允许关联出库</small></div>
+      <div class="kpi"><label>应收合计（示范）</label><b>¥ 16.50</b><small>只追加明细，不做资金流</small></div>
+      <div class="kpi"><label>组套/拆套流水</label><b>4</b><small>一减一增，恒等式成立</small></div>
+    </div>
+    <div class="card">
+      <div class="tabs"><span class="on">增值工单</span><span>收费明细</span><span>生产与 MES</span></div>
+      <div class="filters">
+        <select><option>工单类型</option><option>贴标 LABEL</option><option>组套 KIT</option><option>拆套 UNPACK</option><option>加工 PROCESS</option></select>
+        <select><option>状态</option><option>草拟</option><option>进行中</option><option>已完工</option><option>已取消</option></select>
+        <input placeholder="工单号 / 关联出库单号">
+        <button class="btn">查询</button><button class="btn ghost">重置</button><button class="btn soft">新建增值工单</button>
+        <span class="note">完工门禁：关联出库单在工单未完工前禁止分配/拣货</span>
+      </div>
+      <table>
+        <thead><tr><th>工单号</th><th>类型</th><th>标签模板</th><th>主SKU / 批次</th><th>计划量</th><th> Kit 比例</th><th>计费口径</th><th>关联出库单</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>VAS-SEED-LABEL</td><td>贴标</td><td>LBL-STD-100</td><td>SKU-1001 / V54-SEED</td><td class="num">10</td><td class="sub">—</td><td>按件 ¥0.50</td><td class="sub">—</td><td><span class="tag t-green">已完工</span></td><td><span class="link">明细</span><span class="link muted">—</span></td></tr>
+          <tr><td>VAS-SEED-KIT</td><td>组套</td><td class="sub">—</td><td>SKU-1001 / V54-KIT</td><td class="num">2</td><td class="num">1 : 2</td><td>按件 ¥2.00</td><td class="sub">—</td><td><span class="tag t-green">已完工</span></td><td><span class="link">明细</span><span class="link muted">—</span></td></tr>
+          <tr><td>VAS20261231000013</td><td>换标</td><td>LBL-NEW-2026</td><td>SKU-1001 / B2601</td><td class="num">6</td><td class="sub">—</td><td>按工时 1.5h × ¥8</td><td>OUT20261231000021</td><td><span class="tag t-blue">进行中</span></td><td><span class="link">完工</span><span class="link danger">取消</span></td></tr>
+          <tr><td>VAS20261231000014</td><td>称重</td><td class="sub">—</td><td>SKU-1002 / B2602</td><td class="num">8</td><td class="sub">—</td><td>首重1kg ¥10 + 续重¥2/kg</td><td class="sub">—</td><td><span class="tag t-orange">草拟</span></td><td><span class="link">开始</span><span class="link danger">取消</span></td></tr>
+        </tbody>
+      </table>
+      <div class="alert err">关联出库单 OUT20261231000021 存在未完工工单 VAS20261231000013：分配/拣货返回 40001「关联增值工单未完工，禁止出库」。</div>
+    </div>
+
+    <div class="dialog-prev">
+      <div class="sheet-title" style="margin-top:0"><i></i>弹窗预览：新建增值工单（贴标 / 组套 / 拆套 / 称重 / 加工）</div>
+      <div class="dialog">
+        <h3>新建增值工单 <span class="sub">写端点统一注入 requestId 幂等键</span></h3>
+        <div class="form">
+          <div class="field"><label><i>*</i>工单类型</label><select><option>组套 KIT</option><option>贴标 LABEL</option><option>换标 RELABEL</option><option>拆套 UNPACK</option><option>包装 PACK</option><option>称重 WEIGH</option><option>简单加工 PROCESS</option></select></div>
+          <div class="field"><label><i>*</i>仓库 / 货主</label><select><option>WH-DEMO (1001) / OW-DEMO (1001)</option></select></div>
+          <div class="field"><label><i>*</i>主 SKU / 批次</label><input value="SKU-1001 / V54-KIT"></div>
+          <div class="field"><label><i>*</i>计划数量</label><input value="2"></div>
+          <div class="field"><label>组套原料 SKU</label><input value="SKU-1002"></div>
+          <div class="field"><label>Kit 比例（每套原料数）</label><input value="2"></div>
+          <div class="field"><label>标签模板</label><input placeholder="LABEL/RELABEL 必填，如 LBL-STD-100"></div>
+          <div class="field"><label>关联出库单号</label><input placeholder="选填：未完工禁止该单出库"></div>
+          <div class="field"><label><i>*</i>计费口径</label><select><option>按件 PIECE</option><option>按工时 HOUR</option><option>首重续重 WEIGHT</option></select></div>
+          <div class="field"><label><i>*</i>单价 / 首重价</label><input value="2.00"></div>
+          <div class="field"><label>工时 / 实重 kg</label><input placeholder="HOUR 填工时；WEIGHT 填实重"></div>
+          <div class="field"><label>续重单价</label><input placeholder="WEIGHT 口径必填"></div>
+          <div class="field wide"><label>耗料明细（可选，完工时逐条扣 VAS_MATERIAL_OUT）</label><input value="SKU-1002 / B2602 / 库位1001 / 4 件"></div>
+        </div>
+        <div class="dialog-foot"><button class="btn ghost">取消</button><button class="btn">保存工单</button></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ============ 页面二：越库与直通 ============ -->
+<div class="sheet-title"><i></i>页面二：越库与直通 <small>到货即出库不落真实库位（location_id=0）· 直通短暂落集货位 · 一进一出流水恒等式</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">VALUE ADDED</div></div></div>
+    <div class="menu-group">运营总览</div><div class="menu-item">运营工作台</div>
+    <div class="menu-group">入库 / 出库 / 库存</div><div class="menu-item">入库单 · 收货上架</div><div class="menu-item">出库单 · 拣货发运</div><div class="menu-item">库存台账</div>
+    <div class="menu-group">调拨管理</div><div class="menu-item">仓间调拨单</div><div class="menu-item">在途库存</div><div class="menu-item">调拨差异</div>
+    <div class="menu-group">逆向物流</div><div class="menu-item">退货预约</div><div class="menu-item">退货收货与质检</div><div class="menu-item">逆向处置与追溯</div>
+    <div class="menu-group">质量管理</div><div class="menu-item">质检作业</div><div class="menu-item">质检基础配置</div>
+    <div class="menu-group">作业补缺</div><div class="menu-item">审批与审核</div><div class="menu-item">库内作业</div><div class="menu-item">审计与配置</div>
+    <div class="menu-group" style="color:var(--app-primary);font-weight:600">增值与加工</div>
+    <div class="menu-item">增值与组合加工</div><div class="menu-item active">越库与直通</div><div class="menu-item">寄售与 VMI</div>
+  </aside>
+  <main class="main">
+    <div class="topbar"><div class="crumb">增值与加工 / 越库与直通<span>预约到货 → 越库任务池 → 完成确认</span></div></div>
+    <div class="kpis">
+      <div class="kpi hl"><label>越库任务</label><b>3</b><small>CROSS_DOCK</small></div>
+      <div class="kpi"><label>直通任务</label><b>2</b><small>FLOW_THROUGH</small></div>
+      <div class="kpi"><label>越库落真实库位</label><b>0</b><small>虚拟通道 location_id=0</small></div>
+      <div class="kpi"><label>对账差异</label><b>0</b><small>一进一出，最终库存归零</small></div>
+    </div>
+    <div class="card">
+      <div class="filters">
+        <select><option>作业模式</option><option>越库 CROSS_DOCK</option><option>直通 FLOW_THROUGH</option></select>
+        <select><option>状态</option><option>草拟</option><option>已完成</option><option>已取消</option></select>
+        <input placeholder="任务号 / 入库单号 / 出库单号">
+        <button class="btn">查询</button><button class="btn ghost">重置</button><button class="btn soft">新建越库任务</button>
+      </div>
+      <div class="tip">入口校验：入库单与出库单须同仓、同货主、同 SKU、同批次，越库数量 ≤ min(入库预期量, 出库计划量)；允许部分越库，无匹配出库单直接拒 40001。</div>
+      <table>
+        <thead><tr><th>任务号</th><th>模式</th><th>入库单</th><th>出库单</th><th>SKU / 批次</th><th>计划量</th><th>已确认</th><th>集货位</th><th>流水 location</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>CD-SEED-DOCK</td><td>越库</td><td>IN-SEED-1</td><td>OUT-SEED-1</td><td>SKU-1001 / V54-SEED</td><td class="num">5</td><td class="num">5</td><td class="sub">—</td><td class="num">0（虚拟通道）</td><td><span class="tag t-green">已完成</span></td><td><span class="link muted">—</span></td></tr>
+          <tr><td>CD-SEED-FLOW</td><td>直通</td><td>IN-SEED-2</td><td>OUT-SEED-2</td><td>SKU-1002 / V54-SEED</td><td class="num">3</td><td class="num">3</td><td class="num">1002</td><td class="num">1002（集货位）</td><td><span class="tag t-green">已完成</span></td><td><span class="link muted">—</span></td></tr>
+          <tr><td>CD20261231000013</td><td>越库</td><td>IN20261231000007</td><td>OUT20261231000022</td><td>SKU-1001 / B2601</td><td class="num">4</td><td class="num">0</td><td class="sub">—</td><td class="sub">待确认</td><td><span class="tag t-orange">草拟</span></td><td><span class="link">确认完成</span><span class="link danger">取消</span></td></tr>
+        </tbody>
+      </table>
+      <div class="alert ok">确认后经 InventoryCoreService 写 CROSS_DOCK_IN / CROSS_DOCK_OUT 两条等额流水，qty_after − qty_before = qty_change，最终 qty_on_hand = 0；取消不动库存。</div>
+    </div>
+  </main>
+</div>
+
+<!-- ============ 页面三：寄售与 VMI ============ -->
+<div class="sheet-title"><i></i>页面三：寄售与 VMI <small>owner_type=CONSIGNMENT 独立库存行 · 独立台账 · 不参与普通可用量与 FEFO</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">VALUE ADDED</div></div></div>
+    <div class="menu-group">运营总览</div><div class="menu-item">运营工作台</div>
+    <div class="menu-group">入库 / 出库 / 库存</div><div class="menu-item">入库单 · 收货上架</div><div class="menu-item">出库单 · 拣货发运</div><div class="menu-item">库存台账</div>
+    <div class="menu-group">调拨管理</div><div class="menu-item">仓间调拨单</div><div class="menu-item">在途库存</div><div class="menu-item">调拨差异</div>
+    <div class="menu-group">逆向物流</div><div class="menu-item">退货预约</div><div class="menu-item">退货收货与质检</div><div class="menu-item">逆向处置与追溯</div>
+    <div class="menu-group">质量管理</div><div class="menu-item">质检作业</div><div class="menu-item">质检基础配置</div>
+    <div class="menu-group">作业补缺</div><div class="menu-item">审批与审核</div><div class="menu-item">库内作业</div><div class="menu-item">审计与配置</div>
+    <div class="menu-group" style="color:var(--app-primary);font-weight:600">增值与加工</div>
+    <div class="menu-item">增值与组合加工</div><div class="menu-item">越库与直通</div><div class="menu-item active">寄售与 VMI</div>
+  </aside>
+  <main class="main">
+    <div class="topbar"><div class="crumb">增值与加工 / 寄售与 VMI<span>库存所有权与结算所有权分离 · 独立台账</span></div></div>
+    <div class="kpis">
+      <div class="kpi hl"><label>寄售库存行数</label><b>2</b><small>owner_type=CONSIGNMENT</small></div>
+      <div class="kpi"><label>寄售在库量</label><b>35</b><small>独立于自有库存</small></div>
+      <div class="kpi"><label>普通可用量</label><b>0</b><small>FEFO / 分配 / 冻结均排除</small></div>
+      <div class="kpi"><label>台账条目</label><b>3</b><small>只追加，不提供改删</small></div>
+    </div>
+    <div class="card">
+      <div class="tabs"><span class="on">寄售库存</span><span>寄售台账</span><span>生产与 MES</span></div>
+      <div class="filters">
+        <select><option>货主</option><option>OW-DEMO (1001)</option></select>
+        <select><option>仓库</option><option>WH-DEMO (1001)</option></select>
+        <button class="btn">查询</button><button class="btn ghost">重置</button><button class="btn soft">寄售入库</button>
+        <span class="note">库存行 owner_type=CONSIGNMENT；normalAvailable 恒为 0</span>
+      </div>
+      <table>
+        <thead><tr><th>库存ID</th><th>货主 / 仓库</th><th>SKU / 批次</th><th>库位</th><th>所有权类型</th><th>寄售在库量</th><th>普通可用量</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td class="num">549301</td><td>1001 / 1001</td><td>SKU-1001 / V54-CONSIGN</td><td class="num">1001</td><td><span class="tag t-purple">CONSIGNMENT</span></td><td class="num">20</td><td class="num">0</td><td><span class="link">寄售出库</span></td></tr>
+          <tr><td class="num">549302</td><td>1001 / 1001</td><td>SKU-1002 / V54-CONSIGN</td><td class="num">1002</td><td><span class="tag t-purple">CONSIGNMENT</span></td><td class="num">15</td><td class="num">0</td><td><span class="link">寄售出库</span></td></tr>
+        </tbody>
+      </table>
+      <div class="alert err">普通 FEFO 与分配入口在 Mapper SQL 层排除 CONSIGNMENT；直接传寄售库存 ID 分配/冻结返回 40001。本版不做寄售结算清分与转自有。</div>
+    </div>
+    <div class="card">
+      <h3>寄售台账（只追加）<small>CONSIGN_IN / CONSIGN_OUT，与库存流水一一对应</small></h3>
+      <table>
+        <thead><tr><th>台账号</th><th>货主</th><th>SKU / 批次</th><th>交易类型</th><th>数量</th><th>关联单号</th><th>操作人</th><th>时间</th></tr></thead>
+        <tbody>
+          <tr><td>CS-SEED-1</td><td class="num">1001</td><td>SKU-1001 / V54-CONSIGN</td><td><span class="tag t-green">CONSIGN_IN</span></td><td class="num">20</td><td>IN-SEED-CS</td><td>admin</td><td class="sub">2026-12-31 10:12</td></tr>
+          <tr><td>CS20261231000012</td><td class="num">1001</td><td>SKU-1002 / V54-CONSIGN</td><td><span class="tag t-green">CONSIGN_IN</span></td><td class="num">15</td><td>IN20261231000031</td><td>admin</td><td class="sub">2026-12-31 11:05</td></tr>
+          <tr><td>CS20261231000013</td><td class="num">1001</td><td>SKU-1001 / V54-CONSIGN</td><td><span class="tag t-blue">CONSIGN_OUT</span></td><td class="num">5</td><td>OUT20261231000033</td><td>admin</td><td class="sub">2026-12-31 11:40</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+</div>
+</body>
+</html>

@@ -85,4 +85,7 @@ public class WmsInventory extends BaseEntity {
 
     // <gen:end key="entity-fields">
     // ===== 以下为手写区：写在 gen:end 之后的内容，重新生成不会被覆盖 =====
+
+    /** V5.4：库存所有权类型 OWNED（默认）/ CONSIGNMENT（寄售，不参与普通可用量） */
+    private String ownerType;
 }

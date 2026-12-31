@@ -36,10 +36,11 @@ public interface WmsInventoryMapper extends BaseMapper<WmsInventory> {
     @Insert("""
             INSERT INTO wms_inventory
                 (warehouse_id, owner_id, sku_id, location_id, batch_no, production_date, expiry_date,
-                 qty_on_hand, qty_allocated, qty_locked, version, updated_at, create_time, deleted)
+                 owner_type, qty_on_hand, qty_allocated, qty_locked, version, updated_at, create_time, deleted)
             VALUES
                 (#{key.warehouseId}, #{key.ownerId}, #{key.skuId}, #{key.locationId}, #{key.batchNo},
                  #{key.productionDate,jdbcType=DATE}, #{key.expiryDate,jdbcType=DATE},
+                 COALESCE(#{key.ownerType}, 'OWNED'),
                  #{qty}, 0, 0, 0, NOW(), NOW(), 0)
             ON DUPLICATE KEY UPDATE
                 qty_on_hand = CASE WHEN deleted = 1 THEN #{qty} ELSE qty_on_hand + #{qty} END,
@@ -56,6 +57,7 @@ public interface WmsInventoryMapper extends BaseMapper<WmsInventory> {
               AND sku_id       = #{key.skuId}
               AND location_id  = #{key.locationId}
               AND batch_no     = #{key.batchNo}
+              AND owner_type   = COALESCE(#{key.ownerType}, 'OWNED')
               AND deleted      = 0
             """)
     WmsInventory selectByBizKey(@Param("key") InventoryKey key);
@@ -85,6 +87,7 @@ public interface WmsInventoryMapper extends BaseMapper<WmsInventory> {
                 updated_at    = NOW()
             WHERE id = #{id}
               AND deleted = 0
+              AND (owner_type IS NULL OR owner_type <> 'CONSIGNMENT')
               AND qty_on_hand - qty_allocated - qty_locked >= #{qty}
             """)
     int allocate(@Param("id") Long id, @Param("qty") BigDecimal qty);
@@ -109,6 +112,7 @@ public interface WmsInventoryMapper extends BaseMapper<WmsInventory> {
                 updated_at = NOW()
             WHERE id = #{id}
               AND deleted = 0
+              AND (owner_type IS NULL OR owner_type <> 'CONSIGNMENT')
               AND qty_on_hand - qty_allocated - qty_locked >= #{qty}
             """)
     int lockQty(@Param("id") Long id, @Param("qty") BigDecimal qty);
@@ -137,6 +141,7 @@ public interface WmsInventoryMapper extends BaseMapper<WmsInventory> {
               AND warehouse_id = #{warehouseId}
               AND owner_id     = #{ownerId}
               AND sku_id       = #{skuId}
+              AND (owner_type IS NULL OR owner_type <> 'CONSIGNMENT')
               AND qty_on_hand - qty_allocated - qty_locked > 0
             ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END,
                      expiry_date ASC,
