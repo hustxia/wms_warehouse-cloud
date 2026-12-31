@@ -8,6 +8,7 @@ import com.wms_warehouse.service.WmsInventoryTxnService;
 import com.wms_warehouse.entity.WmsInventoryTxn;
 import com.wms_warehouse.vo.WmsInventoryTxnVO;
 import com.wms_warehouse.common.result.Result;
+import com.wms_warehouse.common.ref.RefNameResolver;
 import com.wms_warehouse.common.log.Log;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -54,6 +55,9 @@ public class WmsInventoryTxnController {
     // Service 注入无条件保留（理由见 import 区注释）
     @Autowired
     private WmsInventoryTxnService wmsInventoryTxnService;
+
+    @Autowired
+    private RefNameResolver refNameResolver;
     // <gen:begin key="controller-body">
 
 @Operation(summary = "分页查询库存事务流水表")
@@ -73,6 +77,7 @@ public Result<Page<WmsInventoryTxnVO>> page(@RequestBody WmsInventoryTxnPageDTO 
             })
             .toList();
     voPage.setRecords(records);
+    fillRefNames(records);
     return Result.ok(voPage);
 }
 
@@ -139,6 +144,7 @@ public Result<WmsInventoryTxnVO> getById(@PathVariable("id") Long id) {
     }
     WmsInventoryTxnVO vo = new WmsInventoryTxnVO();
     BeanUtils.copyProperties(entity, vo);
+    fillRefNames(List.of(vo));
     return Result.ok(vo);
 }
 
@@ -187,4 +193,11 @@ public Result<Void> delete(@PathVariable("id") Long id) {
         return value.isEmpty() ? null : value;
     }
     // ===== 以下为手写区：自定义接口写在这里，重新生成不会被覆盖 =====
+    /** 关联字段名称回填：页面只显示 id 不显示名称的问题统一在这里修 */
+    private void fillRefNames(List<WmsInventoryTxnVO> rows) {
+        refNameResolver.fillWarehouses(rows, WmsInventoryTxnVO::getWarehouseId, WmsInventoryTxnVO::setWarehouseName);
+        refNameResolver.fillOwners(rows, WmsInventoryTxnVO::getOwnerId, WmsInventoryTxnVO::setOwnerName);
+        refNameResolver.fillSkus(rows, WmsInventoryTxnVO::getSkuId, WmsInventoryTxnVO::setSkuName);
+        refNameResolver.fillLocations(rows, WmsInventoryTxnVO::getLocationId, WmsInventoryTxnVO::setLocationCode);
+    }
 }

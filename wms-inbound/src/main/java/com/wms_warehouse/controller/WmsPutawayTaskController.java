@@ -8,6 +8,7 @@ import com.wms_warehouse.service.WmsPutawayTaskService;
 import com.wms_warehouse.entity.WmsPutawayTask;
 import com.wms_warehouse.vo.WmsPutawayTaskVO;
 import com.wms_warehouse.common.result.Result;
+import com.wms_warehouse.common.ref.RefNameResolver;
 import com.wms_warehouse.common.log.Log;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -54,6 +55,9 @@ public class WmsPutawayTaskController {
     // Service 注入无条件保留（理由见 import 区注释）
     @Autowired
     private WmsPutawayTaskService wmsPutawayTaskService;
+
+    @Autowired
+    private RefNameResolver refNameResolver;
     // <gen:begin key="controller-body">
 
 @Operation(summary = "分页查询上架任务表")
@@ -73,6 +77,7 @@ public Result<Page<WmsPutawayTaskVO>> page(@RequestBody WmsPutawayTaskPageDTO dt
             })
             .toList();
     voPage.setRecords(records);
+    fillRefNames(records);
     return Result.ok(voPage);
 }
 
@@ -137,6 +142,7 @@ public Result<WmsPutawayTaskVO> getById(@PathVariable("id") Long id) {
     }
     WmsPutawayTaskVO vo = new WmsPutawayTaskVO();
     BeanUtils.copyProperties(entity, vo);
+    fillRefNames(List.of(vo));
     return Result.ok(vo);
 }
 
@@ -185,4 +191,9 @@ public Result<Void> delete(@PathVariable("id") Long id) {
         return value.isEmpty() ? null : value;
     }
     // ===== 以下为手写区：自定义接口写在这里，重新生成不会被覆盖 =====
+    /** 关联字段名称回填：页面只显示 id 不显示名称的问题统一在这里修 */
+    private void fillRefNames(List<WmsPutawayTaskVO> rows) {
+        refNameResolver.fillSkus(rows, WmsPutawayTaskVO::getSkuId, WmsPutawayTaskVO::setSkuName);
+        refNameResolver.fillUsers(rows, WmsPutawayTaskVO::getAssigneeId, WmsPutawayTaskVO::setAssigneeName);
+    }
 }

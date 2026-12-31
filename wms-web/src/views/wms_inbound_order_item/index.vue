@@ -35,12 +35,12 @@
         <el-table-column prop="id" label="ID" width="180" />
         <el-table-column prop="orderId" label="入库单" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="lineNo" label="行号" width="110" align="right" show-overflow-tooltip />
-        <el-table-column prop="skuId" label="SKU ID" width="124" align="right" show-overflow-tooltip />
+        <el-table-column prop="skuName" label="SKU" width="124" align="right" show-overflow-tooltip />
         <el-table-column prop="batchNo" label="批次号" min-width="140" show-overflow-tooltip />
         <el-table-column prop="expectedQty" label="预期数量" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="receivedQty" label="实收数量" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="putawayQty" label="已上架数量" width="110" align="right" show-overflow-tooltip />
-        <el-table-column prop="locationId" label="指定上架库位" width="180" align="right" show-overflow-tooltip />
+        <el-table-column prop="locationCode" label="指定上架库位" width="180" align="right" show-overflow-tooltip />
         <el-table-column prop="status" label="状态" min-width="260" show-overflow-tooltip
           :formatter="(row) => enumText('status', row.status)" />
         <el-table-column prop="updateTime" label="更新时间" width="170" align="center" />
@@ -144,8 +144,8 @@
           <span class="detail-value">{{ detail.lineNo }}</span>
         </div>
         <div class="detail-row">
-          <span class="detail-label">SKU ID</span>
-          <span class="detail-value">{{ detail.skuId }}</span>
+          <span class="detail-label">SKU</span>
+          <span class="detail-value">{{ detail.skuName }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">批次号</span>
@@ -165,7 +165,7 @@
         </div>
         <div class="detail-row">
           <span class="detail-label">指定上架库位</span>
-          <span class="detail-value">{{ detail.locationId }}</span>
+          <span class="detail-value">{{ detail.locationCode }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">状态</span>

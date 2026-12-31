@@ -34,10 +34,10 @@
       >
         <el-table-column prop="id" label="ID" width="180" />
         <el-table-column prop="transferNo" label="移库单号" min-width="140" show-overflow-tooltip />
-        <el-table-column prop="warehouseId" label="仓库" width="110" align="right" show-overflow-tooltip />
+        <el-table-column prop="warehouseName" label="仓库" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="fromLocation" label="来源库位" width="124" align="right" show-overflow-tooltip />
         <el-table-column prop="toLocation" label="目标库位" width="124" align="right" show-overflow-tooltip />
-        <el-table-column prop="skuId" label="SKU ID" width="124" align="right" show-overflow-tooltip />
+        <el-table-column prop="skuName" label="SKU" width="124" align="right" show-overflow-tooltip />
         <el-table-column prop="batchNo" label="批次号" min-width="140" show-overflow-tooltip />
         <el-table-column prop="transferQty" label="移库数量" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="status" label="状态" min-width="260" show-overflow-tooltip />
@@ -151,7 +151,7 @@
         </div>
         <div class="detail-row">
           <span class="detail-label">仓库</span>
-          <span class="detail-value">{{ detail.warehouseId }}</span>
+          <span class="detail-value">{{ detail.warehouseName }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">来源库位</span>
@@ -162,8 +162,8 @@
           <span class="detail-value">{{ detail.toLocation }}</span>
         </div>
         <div class="detail-row">
-          <span class="detail-label">SKU ID</span>
-          <span class="detail-value">{{ detail.skuId }}</span>
+          <span class="detail-label">SKU</span>
+          <span class="detail-value">{{ detail.skuName }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">批次号</span>

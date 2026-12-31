@@ -8,6 +8,7 @@ import com.wms_warehouse.service.WmsLocationService;
 import com.wms_warehouse.entity.WmsLocation;
 import com.wms_warehouse.vo.WmsLocationVO;
 import com.wms_warehouse.common.result.Result;
+import com.wms_warehouse.common.ref.RefNameResolver;
 import com.wms_warehouse.common.log.Log;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -56,6 +57,9 @@ public class WmsLocationController {
     private WmsLocationService wmsLocationService;
     @Autowired
     private com.wms_warehouse.common.util.DictTexts dictTexts;
+
+    @Autowired
+    private RefNameResolver refNameResolver;
     // <gen:begin key="controller-body">
 
 @Operation(summary = "分页查询库位表")
@@ -75,6 +79,7 @@ public Result<Page<WmsLocationVO>> page(@RequestBody WmsLocationPageDTO dto) {
             })
             .toList();
     voPage.setRecords(records);
+    fillRefNames(records);
     return Result.ok(voPage);
 }
 
@@ -135,6 +140,7 @@ public Result<WmsLocationVO> getById(@PathVariable("id") Long id) {
     }
     WmsLocationVO vo = new WmsLocationVO();
     BeanUtils.copyProperties(entity, vo);
+    fillRefNames(List.of(vo));
     return Result.ok(vo);
 }
 
@@ -183,4 +189,9 @@ public Result<Void> delete(@PathVariable("id") Long id) {
         return value.isEmpty() ? null : value;
     }
     // ===== 以下为手写区：自定义接口写在这里，重新生成不会被覆盖 =====
+    /** 关联字段名称回填：页面只显示 id 不显示名称的问题统一在这里修 */
+    private void fillRefNames(List<WmsLocationVO> rows) {
+        refNameResolver.fillWarehouses(rows, WmsLocationVO::getWarehouseId, WmsLocationVO::setWarehouseName);
+        refNameResolver.fillZones(rows, WmsLocationVO::getZoneId, WmsLocationVO::setZoneName);
+    }
 }

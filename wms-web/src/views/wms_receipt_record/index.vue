@@ -35,10 +35,10 @@
         <el-table-column prop="id" label="ID" width="180" />
         <el-table-column prop="orderId" label="入库单" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="itemId" label="入库单明细" width="138" align="right" show-overflow-tooltip />
-        <el-table-column prop="skuId" label="SKU ID" width="124" align="right" show-overflow-tooltip />
+        <el-table-column prop="skuName" label="SKU" width="124" align="right" show-overflow-tooltip />
         <el-table-column prop="batchNo" label="批次号" min-width="140" show-overflow-tooltip />
         <el-table-column prop="receivedQty" label="收货数量" width="110" align="right" show-overflow-tooltip />
-        <el-table-column prop="locationId" label="暂存库位" width="110" align="right" show-overflow-tooltip />
+        <el-table-column prop="locationCode" label="暂存库位" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="operatorId" label="操作人" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="receivedAt" label="收货时间" width="170" align="center" show-overflow-tooltip />
         <el-table-column prop="updateTime" label="更新时间" width="170" align="center" />
@@ -135,8 +135,8 @@
           <span class="detail-value">{{ detail.itemId }}</span>
         </div>
         <div class="detail-row">
-          <span class="detail-label">SKU ID</span>
-          <span class="detail-value">{{ detail.skuId }}</span>
+          <span class="detail-label">SKU</span>
+          <span class="detail-value">{{ detail.skuName }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">批次号</span>
@@ -148,7 +148,7 @@
         </div>
         <div class="detail-row">
           <span class="detail-label">暂存库位</span>
-          <span class="detail-value">{{ detail.locationId }}</span>
+          <span class="detail-value">{{ detail.locationCode }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">操作人</span>

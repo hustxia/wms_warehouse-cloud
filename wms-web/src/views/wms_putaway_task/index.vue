@@ -36,14 +36,14 @@
         <el-table-column prop="taskNo" label="上架任务号" min-width="140" show-overflow-tooltip />
         <el-table-column prop="orderId" label="入库单" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="itemId" label="入库单明细" width="138" align="right" show-overflow-tooltip />
-        <el-table-column prop="skuId" label="SKU ID" width="124" align="right" show-overflow-tooltip />
+        <el-table-column prop="skuName" label="SKU" width="124" align="right" show-overflow-tooltip />
         <el-table-column prop="fromLocation" label="来源库位" width="166" align="right" show-overflow-tooltip />
         <el-table-column prop="toLocation" label="目标库位" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="batchNo" label="批次号" min-width="140" show-overflow-tooltip />
         <el-table-column prop="taskQty" label="任务数量" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="doneQty" label="已完成数量" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="status" label="状态" min-width="260" show-overflow-tooltip />
-        <el-table-column prop="assigneeId" label="作业员" width="110" align="right" show-overflow-tooltip />
+        <el-table-column prop="assigneeName" label="作业员" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="createdAt" label="创建时间" width="170" align="center" show-overflow-tooltip />
         <el-table-column prop="finishedAt" label="完成时间" width="170" align="center" show-overflow-tooltip />
         <el-table-column prop="updateTime" label="更新时间" width="170" align="center" />
@@ -169,8 +169,8 @@
           <span class="detail-value">{{ detail.itemId }}</span>
         </div>
         <div class="detail-row">
-          <span class="detail-label">SKU ID</span>
-          <span class="detail-value">{{ detail.skuId }}</span>
+          <span class="detail-label">SKU</span>
+          <span class="detail-value">{{ detail.skuName }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">来源库位</span>
@@ -198,7 +198,7 @@
         </div>
         <div class="detail-row">
           <span class="detail-label">作业员</span>
-          <span class="detail-value">{{ detail.assigneeId }}</span>
+          <span class="detail-value">{{ detail.assigneeName }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">创建时间</span>

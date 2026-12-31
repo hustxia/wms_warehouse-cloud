@@ -10,6 +10,7 @@ import com.wms_warehouse.service.WmsWaveService;
 import com.wms_warehouse.entity.WmsWave;
 import com.wms_warehouse.vo.WmsWaveVO;
 import com.wms_warehouse.common.result.Result;
+import com.wms_warehouse.common.ref.RefNameResolver;
 import com.wms_warehouse.common.log.Log;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -56,6 +57,9 @@ public class WmsWaveController {
     // Service 注入无条件保留（理由见 import 区注释）
     @Autowired
     private WmsWaveService wmsWaveService;
+
+    @Autowired
+    private RefNameResolver refNameResolver;
     // <gen:begin key="controller-body">
 
 @Operation(summary = "分页查询波次表")
@@ -75,6 +79,7 @@ public Result<Page<WmsWaveVO>> page(@RequestBody WmsWavePageDTO dto) {
             })
             .toList();
     voPage.setRecords(records);
+    fillRefNames(records);
     return Result.ok(voPage);
 }
 
@@ -125,6 +130,7 @@ public Result<WmsWaveVO> getById(@PathVariable("id") Long id) {
     }
     WmsWaveVO vo = new WmsWaveVO();
     BeanUtils.copyProperties(entity, vo);
+    fillRefNames(List.of(vo));
     return Result.ok(vo);
 }
 
@@ -182,5 +188,10 @@ public Result<Void> delete(@PathVariable("id") Long id) {
     @PostMapping("/generate")
     public Result<java.util.Map<String, Object>> generate(@Valid @RequestBody GenerateWaveRequest request) {
         return Result.ok(wmsWaveBizService.generate(request));
+    }
+
+    /** 关联字段名称回填：页面只显示 id 不显示名称的问题统一在这里修 */
+    private void fillRefNames(List<WmsWaveVO> rows) {
+        refNameResolver.fillWarehouses(rows, WmsWaveVO::getWarehouseId, WmsWaveVO::setWarehouseName);
     }
 }

@@ -10,6 +10,7 @@ import com.wms_warehouse.service.WmsPickTaskService;
 import com.wms_warehouse.entity.WmsPickTask;
 import com.wms_warehouse.vo.WmsPickTaskVO;
 import com.wms_warehouse.common.result.Result;
+import com.wms_warehouse.common.ref.RefNameResolver;
 import com.wms_warehouse.common.log.Log;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -56,6 +57,9 @@ public class WmsPickTaskController {
     // Service 注入无条件保留（理由见 import 区注释）
     @Autowired
     private WmsPickTaskService wmsPickTaskService;
+
+    @Autowired
+    private RefNameResolver refNameResolver;
     // <gen:begin key="controller-body">
 
 @Operation(summary = "分页查询拣货任务表")
@@ -75,6 +79,7 @@ public Result<Page<WmsPickTaskVO>> page(@RequestBody WmsPickTaskPageDTO dto) {
             })
             .toList();
     voPage.setRecords(records);
+    fillRefNames(records);
     return Result.ok(voPage);
 }
 
@@ -141,6 +146,7 @@ public Result<WmsPickTaskVO> getById(@PathVariable("id") Long id) {
     }
     WmsPickTaskVO vo = new WmsPickTaskVO();
     BeanUtils.copyProperties(entity, vo);
+    fillRefNames(List.of(vo));
     return Result.ok(vo);
 }
 
@@ -199,5 +205,12 @@ public Result<Void> delete(@PathVariable("id") Long id) {
     public Result<java.util.Map<String, Object>> confirm(@PathVariable("id") Long id,
                                                           @Valid @RequestBody PickTaskConfirmRequest request) {
         return Result.ok(wmsWaveBizService.confirmTask(id, request.getRequestId()));
+    }
+
+    /** 关联字段名称回填：页面只显示 id 不显示名称的问题统一在这里修 */
+    private void fillRefNames(List<WmsPickTaskVO> rows) {
+        refNameResolver.fillSkus(rows, WmsPickTaskVO::getSkuId, WmsPickTaskVO::setSkuName);
+        refNameResolver.fillLocations(rows, WmsPickTaskVO::getLocationId, WmsPickTaskVO::setLocationCode);
+        refNameResolver.fillUsers(rows, WmsPickTaskVO::getAssigneeId, WmsPickTaskVO::setAssigneeName);
     }
 }

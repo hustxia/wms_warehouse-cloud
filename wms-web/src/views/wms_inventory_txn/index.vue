@@ -35,10 +35,10 @@
         <el-table-column prop="id" label="ID" width="180" />
         <el-table-column prop="txnNo" label="事务流水号" min-width="140" show-overflow-tooltip />
         <el-table-column prop="txnType" label="类型" min-width="260" show-overflow-tooltip />
-        <el-table-column prop="warehouseId" label="仓库" width="110" align="right" show-overflow-tooltip />
-        <el-table-column prop="ownerId" label="货主" width="110" align="right" show-overflow-tooltip />
-        <el-table-column prop="skuId" label="SKU ID" width="124" align="right" show-overflow-tooltip />
-        <el-table-column prop="locationId" label="库位" width="110" align="right" show-overflow-tooltip />
+        <el-table-column prop="warehouseName" label="仓库" width="110" align="right" show-overflow-tooltip />
+        <el-table-column prop="ownerName" label="货主" width="110" align="right" show-overflow-tooltip />
+        <el-table-column prop="skuName" label="SKU" width="124" align="right" show-overflow-tooltip />
+        <el-table-column prop="locationCode" label="库位" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="batchNo" label="批次号" min-width="140" show-overflow-tooltip />
         <el-table-column prop="qtyChange" label="变动数量" width="152" align="right" show-overflow-tooltip />
         <el-table-column prop="qtyBefore" label="变动前数量" width="110" align="right" show-overflow-tooltip />
@@ -172,19 +172,19 @@
         </div>
         <div class="detail-row">
           <span class="detail-label">仓库</span>
-          <span class="detail-value">{{ detail.warehouseId }}</span>
+          <span class="detail-value">{{ detail.warehouseName }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">货主</span>
-          <span class="detail-value">{{ detail.ownerId }}</span>
+          <span class="detail-value">{{ detail.ownerName }}</span>
         </div>
         <div class="detail-row">
-          <span class="detail-label">SKU ID</span>
-          <span class="detail-value">{{ detail.skuId }}</span>
+          <span class="detail-label">SKU</span>
+          <span class="detail-value">{{ detail.skuName }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">库位</span>
-          <span class="detail-value">{{ detail.locationId }}</span>
+          <span class="detail-value">{{ detail.locationCode }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">批次号</span>

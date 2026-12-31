@@ -35,7 +35,7 @@
       >
         <el-table-column prop="id" label="ID" width="180" />
         <el-table-column prop="waveNo" label="波次号" min-width="140" show-overflow-tooltip />
-        <el-table-column prop="warehouseId" label="仓库" width="110" align="right" show-overflow-tooltip />
+        <el-table-column prop="warehouseName" label="仓库" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="waveType" label="类型" min-width="250" show-overflow-tooltip
           :formatter="(row) => enumText('waveType', row.waveType)" />
         <el-table-column prop="orderCount" label="订单数量" width="110" align="right" show-overflow-tooltip />
@@ -113,7 +113,7 @@
         </div>
         <div class="detail-row">
           <span class="detail-label">仓库</span>
-          <span class="detail-value">{{ detail.warehouseId }}</span>
+          <span class="detail-value">{{ detail.warehouseName }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">类型</span>

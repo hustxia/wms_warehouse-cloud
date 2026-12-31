@@ -13,6 +13,7 @@ import com.wms_warehouse.service.WmsOutboundOrderService;
 import com.wms_warehouse.entity.WmsOutboundOrder;
 import com.wms_warehouse.vo.WmsOutboundOrderVO;
 import com.wms_warehouse.common.result.Result;
+import com.wms_warehouse.common.ref.RefNameResolver;
 import com.wms_warehouse.common.log.Log;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -60,6 +61,9 @@ public class WmsOutboundOrderController {
     // Service 注入无条件保留（理由见 import 区注释）
     @Autowired
     private WmsOutboundOrderService wmsOutboundOrderService;
+
+    @Autowired
+    private RefNameResolver refNameResolver;
     // <gen:begin key="controller-body">
 
 @Operation(summary = "分页查询出库单主表")
@@ -79,6 +83,7 @@ public Result<Page<WmsOutboundOrderVO>> page(@RequestBody WmsOutboundOrderPageDT
             })
             .toList();
     voPage.setRecords(records);
+    fillRefNames(records);
     return Result.ok(voPage);
 }
 
@@ -141,6 +146,7 @@ public Result<WmsOutboundOrderVO> getById(@PathVariable("id") Long id) {
     }
     WmsOutboundOrderVO vo = new WmsOutboundOrderVO();
     BeanUtils.copyProperties(entity, vo);
+    fillRefNames(List.of(vo));
     return Result.ok(vo);
 }
 
@@ -245,5 +251,12 @@ public Result<Void> delete(@PathVariable("id") Long id) {
                         .eq(com.wms_warehouse.entity.WmsOutboundOrderItem::getOrderId, id)
                         .orderByAsc(com.wms_warehouse.entity.WmsOutboundOrderItem::getLineNo)));
         return Result.ok(result);
+    }
+
+    /** 关联字段名称回填：页面只显示 id 不显示名称的问题统一在这里修 */
+    private void fillRefNames(List<WmsOutboundOrderVO> rows) {
+        refNameResolver.fillWarehouses(rows, WmsOutboundOrderVO::getWarehouseId, WmsOutboundOrderVO::setWarehouseName);
+        refNameResolver.fillOwners(rows, WmsOutboundOrderVO::getOwnerId, WmsOutboundOrderVO::setOwnerName);
+        refNameResolver.fillCustomers(rows, WmsOutboundOrderVO::getCustomerId, WmsOutboundOrderVO::setCustomerName);
     }
 }
