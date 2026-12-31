@@ -1,96 +1,107 @@
 # wms_warehouse-cloud · 开源 WMS 仓储管理系统（Spring Cloud 微服务版）
 
-> **不是 CRUD 演示，而是能自证正确的 WMS。**
-> 库存唯一写入口 · FEFO 批次分配 · RocketMQ 事务消息 · 服务间 HMAC 签名 · 拣货/PDA 扫码防错 · 异常审批与预警 · 运营看板 · 仓间调拨 · 退货与逆向物流闭环，
-> 全部由 **3693 条端到端断言 + 16 环节质量门禁**守着——改坏了会红，不是"看起来能跑"。
+> **不是 CRUD 演示，而是能自证正确的 WMS。**  
+> 库存唯一写入口 · FEFO 批次分配 · RocketMQ 事务消息 · 服务间 HMAC 签名 · 拣货/PDA 扫码防错 · 异常审批与预警 · 运营看板 · 仓间调拨 · 退货与逆向物流闭环 · 质检抽样与主数据基座，  
+> 全部由 **4297 条端到端断言 + 17 环节质量门禁**守着——改坏了会红，不是"看起来能跑"。
 
-[![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://openjdk.org/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg)](https://spring.io/projects/spring-boot)
-[![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg)](https://spring.io/projects/spring-cloud)
-[![Nacos](https://img.shields.io/badge/Nacos-注册中心%2B配置-1f7fd6.svg)](https://nacos.io/)
-[![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1%20事务消息-d77310.svg)](https://rocketmq.apache.org/)
-[![MySQL](https://img.shields.io/badge/MySQL-8.0-4479a1.svg)](https://www.mysql.com/)
-[![Vue](https://img.shields.io/badge/Vue-2.7-42b883.svg)](https://vuejs.org/)
-[![e2e](https://img.shields.io/badge/e2e-3693%2F3693%20passing-brightgreen.svg)](#质量门禁可以说可验证的底气)
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](./LICENSE)
+![Java](https://img.shields.io/badge/Java-21-orange.svg)
 
-> 由单体 `wms_warehouse-server` 按业务域拆分而来：8 个模块、67 张主库表 + 库存域独立库（`wms_inventory`），从 V1.0 到 V5.1 持续演进，
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg)
+
+![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg)
+
+![Nacos](https://img.shields.io/badge/Nacos-注册中心%2B配置-1f7fd6.svg)
+
+![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1%20事务消息-d77310.svg)
+
+![MySQL](https://img.shields.io/badge/MySQL-8.0-4479a1.svg)
+
+![Vue](https://img.shields.io/badge/Vue-2.7-42b883.svg)
+
+![e2e](https://img.shields.io/badge/e2e-4297%2F4297%20passing-brightgreen.svg)
+
+![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
+
+> 由单体 `wms_warehouse-server` 按业务域拆分而来：8 个模块、80 张主库表 + 库存域独立库（`wms_inventory`），从 V1.0 到 V5.2 持续演进，  
 > 每一步都留下需求、设计、迁移与实机验证证据。
 
-> **English**: wms_warehouse-cloud — an open-source WMS built as Spring Cloud microservices (Spring Boot 3.2.5, Spring Cloud 2023, Nacos, OpenFeign, RocketMQ 5, MySQL 8, Vue). It covers receiving and put-away, FEFO batch allocation, a single inventory write entry, stocktaking, picking and PDA scanning, multi-owner isolation with billing and end-to-end traceability, inter-warehouse transfer with document-level owner isolation, and a return / reverse-logistics closed loop, backed by RocketMQ transactional messages, HMAC-signed internal APIs and 3,693 end-to-end assertions enforced by CI.
-
-<!-- 搜索关键词：WMS 仓储管理系统 仓库管理 库存管理 微服务 Spring Cloud Nacos RocketMQ 事务消息 FEFO 批次 盘点 PDA 拣货 Java 21 Spring Boot 3 毕业设计 warehouse management system inventory logistics microservices spring boot java -->
+> **English**: wms_warehouse-cloud — an open-source WMS built as Spring Cloud microservices (Spring Boot 3.2.5, Spring Cloud 2023, Nacos, OpenFeign, RocketMQ 5, MySQL 8, Vue). It covers receiving and put-away, FEFO batch allocation, a single inventory write entry, stocktaking, picking and PDA scanning, multi-owner isolation with billing and end-to-end traceability, inter-warehouse transfer with document-level owner isolation, a return / reverse-logistics closed loop, and a QC sampling / master-data foundation, backed by RocketMQ transactional messages, HMAC-signed internal APIs and 4,297 end-to-end assertions enforced by CI.
 
 ## 为什么值得看
 
-| 你可能踩过的坑 | 这个项目怎么处理 |
-|---|---|
-| 多个服务各写库存，账实不符查不出来 | 库存**只有一个写入口** `InventoryCoreService`，每次变更必落 `wms_inventory_txn`，对账脚本可增量比对并冲销 |
-| Feign 调库存成功、本地事务回滚，多出一笔库存 | 入库上架 / 出库拣货 / 波次确认改 **RocketMQ 事务消息**（半消息→本地事务→投递），死信可幂等重放，`reconcile.mjs` 兜底 |
-| 服务间接口裸奔，网关挡住就以为安全 | 网关统一校验 token + 透传，`/internal/**` 走 **HMAC-SHA256 签名 + nonce 防重放**，`PermissionChecker` 映射缺失读写都拒绝（fail-closed） |
-| 单据状态能跳步、按钮能绕过 | 状态机 + **前后端双层只读**（前端剔除受保护字段，后端 `RequestBodyAdvice` 拒绝携带），越级流转直接 `40001` |
-| 上了 PDA 就开始裸写库存 | PDA 只读主数据做防错，写操作全部走签名内部接口；SKU/库位/批次/数量**四重校验**，不符零写入 |
-| 测试靠手点，回归靠运气 | 一套 `e2e-cloud.mjs` + `e2e-v40.mjs` + `e2e-v41.mjs` + `e2e-v51.mjs` + `verify.sh --ci`：**3693/3693** 断言、并发防超卖、负向验证、备份恢复演练，任一环失败非零退出 |
+| 你可能踩过的坑                   | 这个项目怎么处理                                                                                                                                           |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 多个服务各写库存，账实不符查不出来         | 库存**只有一个写入口** `InventoryCoreService`，每次变更必落 `wms_inventory_txn`，对账脚本可增量比对并冲销                                                                       |
+| Feign 调库存成功、本地事务回滚，多出一笔库存 | 入库上架 / 出库拣货 / 波次确认改 **RocketMQ 事务消息**（半消息→本地事务→投递），死信可幂等重放，`reconcile.mjs` 兜底                                                                      |
+| 服务间接口裸奔，网关挡住就以为安全         | 网关统一校验 token + 透传，`/internal/**` 走 **HMAC-SHA256 签名 + nonce 防重放**，`PermissionChecker` 映射缺失读写都拒绝（fail-closed）                                       |
+| 单据状态能跳步、按钮能绕过             | 状态机 + **前后端双层只读**（前端剔除受保护字段，后端 `RequestBodyAdvice` 拒绝携带），越级流转直接 `40001`                                                                            |
+| 上了 PDA 就开始裸写库存            | PDA 只读主数据做防错，写操作全部走签名内部接口；SKU/库位/批次/数量**四重校验**，不符零写入                                                                                               |
+| 测试靠手点，回归靠运气               | 一套 `e2e-cloud.mjs` + `e2e-v40.mjs` + `e2e-v41.mjs` + `e2e-v51.mjs` + `e2e-v52.mjs` + `verify.sh --ci`：**4297/4297** 断言、并发防超卖、负向验证、备份恢复演练，任一环失败非零退出 |
 
 ## 界面速览
 
-| 登录页（品牌分屏 + 演示账号提示） | 首页工作台（实时库存概览 + 作业流程 + 业务导航） |
-|---|---|
+| 登录页（品牌分屏 + 演示账号提示）               | 首页工作台（实时库存概览 + 作业流程 + 业务导航）          |
+| -------------------------------- | ------------------------------------ |
 | ![登录页](docs/evidence/ui/登录页.png) | ![首页工作台](docs/evidence/ui/首页工作台.png) |
 
-| V3.2 运营看板（60s 轮询） | V3.2 现场节点（月台/预约） |
-|---|---|
+| V3.2 运营看板（60s 轮询）                    | V3.2 现场节点（月台/预约）                        |
+| ------------------------------------ | --------------------------------------- |
 | ![运营看板](docs/evidence/v3.2/运营看板.png) | ![现场节点](docs/evidence/v3.2/S4-现场节点.png) |
 
-| V3.1 PDA 扫码作业（390px 视口） | 入库单（收货 → 上架闭环） |
-|---|---|
+| V3.1 PDA 扫码作业（390px 视口）                     | 入库单（收货 → 上架闭环）                     |
+| ------------------------------------------- | ---------------------------------- |
 | ![PDA 扫码作业](docs/evidence/v3.1/PDA扫码作业.png) | ![入库单](docs/evidence/v1.1/入库单.png) |
 
-| 库存中心（恒等式 + 效期） | V3.2 运营报表（CSV 导出） |
-|---|---|
+| 库存中心（恒等式 + 效期）                   | V3.2 运营报表（CSV 导出）                    |
+| -------------------------------- | ------------------------------------ |
 | ![库存](docs/evidence/v1.1/库存.png) | ![运营报表](docs/evidence/v3.2/运营报表.png) |
 
-| V3.2 异常与审批（内置流程） | 波次合并（拆拣货任务） |
-|---|---|
+| V3.2 异常与审批（内置流程）                          | 波次合并（拆拣货任务）                        |
+| ----------------------------------------- | ---------------------------------- |
 | ![异常与审批](docs/evidence/v3.2/S4-异常与审批.png) | ![波次表](docs/evidence/v1.2/波次表.png) |
 
-| V5.1 退货收货与质检 | V5.1 逆向处置与追溯 |
-|---|---|
+| V5.1 退货收货与质检                               | V5.1 逆向处置与追溯                               |
+| ------------------------------------------ | ------------------------------------------ |
 | ![退货收货与质检](docs/evidence/v5.1/退货收货与质检.png) | ![逆向处置与追溯](docs/evidence/v5.1/逆向处置与追溯.png) |
 
-> 全部实机截图：`docs/evidence/v1.1/`（4 张）、`docs/evidence/v1.2/`（8 张，含打印弹窗）、`docs/evidence/v3.1/`、`docs/evidence/v3.2/`（4 张）、`docs/evidence/v3.3/`、`docs/evidence/v4.0/`、`docs/evidence/v4.1/`、`docs/evidence/v5.1/`（3 张）、`docs/evidence/ui/`（登录页与首页工作台，2026-12-29 菜单按业务链路改版）；交互效果图见 `docs/design/ui/*.html`。
+| V5.2 质检作业（建单冻结 / 抽样 / 判定 / 报告） | V5.2 主数据基座（六档案 + 温区校验） |
+|---|---|
+| ![质检作业](docs/evidence/v5.2/质检作业.png) | ![主数据基座](docs/evidence/v5.2/主数据基座.png) |
+
+> 全部实机截图：`docs/evidence/v1.1/`（4 张）、`docs/evidence/v1.2/`（8 张，含打印弹窗）、`docs/evidence/v3.1/`、`docs/evidence/v3.2/`（4 张）、`docs/evidence/v3.3/`、`docs/evidence/v4.0/`、`docs/evidence/v4.1/`、`docs/evidence/v5.1/`（3 张）、`docs/evidence/v5.2/`（3 张：质检作业 / 质检基础配置 / 主数据基座）、`docs/evidence/ui/`（登录页与首页工作台，2026-12-29 菜单按业务链路改版）；交互效果图见 `docs/design/ui/*.html`。
 
 ## 核心亮点
 
-| 亮点 | 实现 | 价值 |
-|---|---|---|
-| **库存唯一写入口** | `InventoryCoreService` 六个方法（increase/decrease/allocate/releaseAllocate/lock/unlock）独占库存写入，每次必落流水 | 杜绝多服务并发改库存导致账实不符 |
-| **FEFO 批次分配** | `InventoryAllocationService` 按效期正序切片，分配→拣货→占用释放全链路 | 先到期先出，降低临期损耗 |
-| **不可绕过的业务闭环** | 状态机 + 双层只读 + `wms_request_log` 幂等键 + 100/150 并发防超卖 | 既防误改也防绕过 |
-| **生产可用（V2.0）** | 事务消息 · 库存域独立库 `wms_inventory` · 死信重放 · `X-Trace-Id` 全链路 · `/actuator/wms-health` · 备份恢复演练 · 网关鉴权 + HMAC 签名 | 从"演示可跑"到"可观测、可恢复、可防重放" |
-| **条码与 PDA 在线作业（V3.1）** | 条码规则（MOD10/MOD37）· 标签模板 · 扫码四重防错 · 任务池抢单互斥 · 收货/上架/拣货/复核/发运 | 扫码枪即插即用，PDA 双端作业与后台同一套库存口径 |
-| **现场节点与运营闭环（V3.2）** | 月台与预约收货 · 打包称重（偏差 5% 拦截）· 集货装车 · 订单三池 · 任务调度 · 异常单/调整单审批 · 预警与站内通知 · 盘点计划 · 7 张报表 + 统一 CSV · 5+2 看板 | 覆盖仓内真实作业节点，异常有闭环、指标能上墙 |
-| **集成与初始化（V3.3）** | 开放接口（应用凭证 + HMAC 签名 + 外部单号映射 + 幂等下单/取消/查询）· 状态回传 PULL/PUSH（退避重试与人工重投）· 打印机档案与服务端模板渲染 · Excel 导入向导（preview + MD5 幂等提交）· 库位利用率补齐（`noCapacityCount`/`zoneSummary`） | 把外部系统、硬件与初始化数据接进同一套受控链路 |
-| **规模化与协同智能（V4.0）** | 多货主强隔离（五维库存唯一键 + `OwnerScopeGuard` 越权 403/40001）· outbox 本地消息表与死信补偿 · PDA 离线补传幂等 · 全链路正反向追溯与 SN 唯一约束 · 货主计费账单（冲红重出）· 上架/补货建议与覆盖审计 · 开放 API 限流与日志 · 质检冻结审批 · 多维看板 · 500 并发防超卖 | 从单仓工具升级为可多货主运营、可追溯、可计费的平台 |
-| **仓间调拨与单据货主隔离（V4.1）** | 跨仓调拨单状态机与 `requestId` 幂等 · 调出扣减 + 独立在途台账 + 分批调入核销 · 在途短少差异与责任认定 · 13 张单据表 `owner_id` 回填与 MyBatis `OwnerScopeInterceptor` SQL 级强隔离 | 跨仓物流有账可查，货主数据从字段级延伸到单据级 |
-| **退货与逆向物流闭环（V5.1）** | 退货预约状态机（创建/审核/拒绝/取消）· 独立退货收货单（不写正向入库单）· 质检分流 GOOD/BAD 与上架冻结 · 报废 / 换货处置（报废先精确解冻再扣减）· `rmaNo / sourceOrderNo / batchNo` 三路逆向追溯 · 原因码分布报表 · 全端点 `V51ApiPerms` fail-closed 与货主隔离 | 退货有单据可追、有问题货有处置闭环、库存守恒可验证 |
-| **可证明的增量对账** | `scripts/reconcile.mjs` + `/internal/inventory/reconcile-adjust` 冲销端点 | 显式承认远程提交缺口并给出修正手段，而非假装没有 |
-| **一套脚本跑完质量门禁** | `verify.sh --ci`：建库→编译→起服务→e2e→对账→前端构建→UI 走查→备份演练→负向验证 | 新人 clone 后一条命令即可判断"是不是好的" |
+| 亮点                     | 实现                                                                                                                                                                                                                                                                                      | 价值                                                       |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| **库存唯一写入口**            | `InventoryCoreService` 六个方法（increase/decrease/allocate/releaseAllocate/lock/unlock）独占库存写入，每次必落流水                                                                                                                                                                                        | 杜绝多服务并发改库存导致账实不符                                         |
+| **FEFO 批次分配**          | `InventoryAllocationService` 按效期正序切片，分配→拣货→占用释放全链路                                                                                                                                                                                                                                      | 先到期先出，降低临期损耗                                             |
+| **不可绕过的业务闭环**          | 状态机 + 双层只读 + `wms_request_log` 幂等键 + 100/150 并发防超卖                                                                                                                                                                                                                                      | 既防误改也防绕过                                                 |
+| **生产可用（V2.0）**         | 事务消息 · 库存域独立库 `wms_inventory` · 死信重放 · `X-Trace-Id` 全链路 · `/actuator/wms-health` · 备份恢复演练 · 网关鉴权 + HMAC 签名                                                                                                                                                                              | 从"演示可跑"到"可观测、可恢复、可防重放"                                   |
+| **条码与 PDA 在线作业（V3.1）** | 条码规则（MOD10/MOD37）· 标签模板 · 扫码四重防错 · 任务池抢单互斥 · 收货/上架/拣货/复核/发运                                                                                                                                                                                                                             | 扫码枪即插即用，PDA 双端作业与后台同一套库存口径                               |
+| **现场节点与运营闭环（V3.2）**    | 月台与预约收货 · 打包称重（偏差 5% 拦截）· 集货装车 · 订单三池 · 任务调度 · 异常单/调整单审批 · 预警与站内通知 · 盘点计划 · 7 张报表 + 统一 CSV · 5+2 看板                                                                                                                                                                                     | 覆盖仓内真实作业节点，异常有闭环、指标能上墙                                   |
+| **集成与初始化（V3.3）**       | 开放接口（应用凭证 + HMAC 签名 + 外部单号映射 + 幂等下单/取消/查询）· 状态回传 PULL/PUSH（退避重试与人工重投）· 打印机档案与服务端模板渲染 · Excel 导入向导（preview + MD5 幂等提交）· 库位利用率补齐（`noCapacityCount`/`zoneSummary`）                                                                                                                         | 把外部系统、硬件与初始化数据接进同一套受控链路                                  |
+| **规模化与协同智能（V4.0）**     | 多货主强隔离（五维库存唯一键 + `OwnerScopeGuard` 越权 403/40001）· outbox 本地消息表与死信补偿 · PDA 离线补传幂等 · 全链路正反向追溯与 SN 唯一约束 · 货主计费账单（冲红重出）· 上架/补货建议与覆盖审计 · 开放 API 限流与日志 · 质检冻结审批 · 多维看板 · 500 并发防超卖                                                                                                            | 从单仓工具升级为可多货主运营、可追溯、可计费的平台                                |
+| **仓间调拨与单据货主隔离（V4.1）**  | 跨仓调拨单状态机与 `requestId` 幂等 · 调出扣减 + 独立在途台账 + 分批调入核销 · 在途短少差异与责任认定 · 13 张单据表 `owner_id` 回填与 MyBatis `OwnerScopeInterceptor` SQL 级强隔离                                                                                                                                                       | 跨仓物流有账可查，货主数据从字段级延伸到单据级                                  |
+| **退货与逆向物流闭环（V5.1）**    | 退货预约状态机（创建/审核/拒绝/取消）· 独立退货收货单（不写正向入库单）· 质检分流 GOOD/BAD 与上架冻结 · 报废 / 换货处置（报废先精确解冻再扣减）· `rmaNo / sourceOrderNo / batchNo` 三路逆向追溯 · 原因码分布报表 · 全端点 `V51ApiPerms` fail-closed 与货主隔离                                                                                                           | 退货有单据可追、有问题货有处置闭环、库存守恒可验证                                |
+| **质检深化与主数据基座（V5.2）**   | 主数据六档案（供应商/客户/承运商/包装单位/班组/人员）+ 库位温区与 SKU 温区隔离校验 · 质检单状态机 `CREATED→SAMPLING→JUDGED→CLOSED`（建单即按 `min(可用,送检量)` 冻结库存）· 抽样规则（品类优先 + 阶梯表/比例上取整 + clamp）与检验项模板 · 免检规则（SKU 优先于供应商，命中直判 PASS 并留痕）· 让步接收走内置审批流（角色校验失败业务码 403，通过才解冻）· 出库不合格拦截与放行 · 质检报告 / 批次追溯 / 货主隔离 · `V52ApiPerms` fail-closed | 质检从"记录结果"升级为"抽样有依据、冻结有口径、让步有审批、免检有留痕"的受控流程，主数据不再靠 SQL 维护 |
+| **可证明的增量对账**           | `scripts/reconcile.mjs` + `/internal/inventory/reconcile-adjust` 冲销端点                                                                                                                                                                                                                   | 显式承认远程提交缺口并给出修正手段，而非假装没有                                 |
+| **一套脚本跑完质量门禁**         | `verify.sh --ci`：建库→编译→起服务→e2e→对账→前端构建→UI 走查→备份演练→负向验证                                                                                                                                                                                                                                  | 新人 clone 后一条命令即可判断"是不是好的"                                |
 
 ## 功能全景
 
-| 模块 | 端口 | 职责 | 主要表 |
-|---|---|---|---|
-| `wms-common` | - | 公共基座：Result/BaseEntity/TokenStore/AuthContextFilter/日志切面/数据权限/状态机/幂等/HMAC 签名/MQ 台账/CSV 导出 | - |
-| `wms-system` | 8141 | 登录鉴权（图形验证码）、字典、操作/登录日志、内置审批流、站内通知 | `sys_*`、`notify_*`(V3.2) |
-| `wms-master` | 8142 | 基础资料：仓库/库区/库位/货主/SKU | `wms_warehouse/zone/location/owner/sku` |
-| `wms-inbound` | 8143 | 入库：收货→上架；月台与预约收货（V3.2） | `wms_inbound_order(+item)/receipt_record/putaway_task`、`wms_dock`/`wms_receipt_appointment` |
-| `wms-outbound` | 8144 | 出库：分配→拣货→发运；波次、打包称重、集货装车、订单三池（V3.2） | `wms_outbound_order(+item)/pick_task/wave/shipment`、`wms_package`/`wms_load_order` |
-| `wms-inventory` | 8145 | 库存中心：唯一写入口、FEFO、盘点；异常单/调整单/预警/盘点计划/报表/看板（V3.2）；outbox/追溯/账单/建议/质检冻结/看板（V4.0）；仓间调拨、在途与差异（V4.1）；退货预约、退货收货与质检、逆向处置与追溯（V5.1） | `wms_inventory/lock/txn/allocation/stocktake_*/transfer_order` + 12 张 V3.2 表 + 多货主/outbox/追溯/账单/建议/质检表（V4.0）+ `wms_wh_transfer`/`wms_transit_stock`/`wms_transfer_diff`（V4.1）+ `wms_return_reason`/`wms_return_request`/`wms_return_receipt`/`wms_return_disposal`（V5.1） |
-| `wms-pda` | 8146 | 条码/PDA 作业 + 任务池/绩效/看板（V3.1/V3.2） | `wms_barcode_rule/label_template/task_pool/pda_check_record` |
-| `wms-gateway` | 8100 | 统一入口，按路径前缀路由（`lb://服务名`）、统一鉴权、TraceId | - |
+| 模块              | 端口   | 职责                                                                                                                                                          | 主要表                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wms-common`    | -    | 公共基座：Result/BaseEntity/TokenStore/AuthContextFilter/日志切面/数据权限/状态机/幂等/HMAC 签名/MQ 台账/CSV 导出                                                                   | -                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `wms-system`    | 8141 | 登录鉴权（图形验证码）、字典、操作/登录日志、内置审批流、站内通知                                                                                                                           | `sys_*`、`notify_*`(V3.2)                                                                                                                                                                                                                                                                                                                                                                                                |
+| `wms-master`    | 8142 | 基础资料：仓库/库区/库位/货主/SKU；供应商/客户/承运商/包装单位/班组/人员、库位温区与温区校验（V5.2）                                                                                                  | `wms_warehouse/zone/location/owner/sku`、`wms_supplier/customer/carrier/pack_unit/team/staff`（V5.2）                                                                                                                                                                                                                                                                                                                      |
+| `wms-inbound`   | 8143 | 入库：收货→上架；月台与预约收货（V3.2）                                                                                                                                      | `wms_inbound_order(+item)/receipt_record/putaway_task`、`wms_dock`/`wms_receipt_appointment`                                                                                                                                                                                                                                                                                                                             |
+| `wms-outbound`  | 8144 | 出库：分配→拣货→发运；波次、打包称重、集货装车、订单三池（V3.2）                                                                                                                         | `wms_outbound_order(+item)/pick_task/wave/shipment`、`wms_package`/`wms_load_order`                                                                                                                                                                                                                                                                                                                                      |
+| `wms-inventory` | 8145 | 库存中心：唯一写入口、FEFO、盘点；异常单/调整单/预警/盘点计划/报表/看板（V3.2）；outbox/追溯/账单/建议/质检冻结/看板（V4.0）；仓间调拨、在途与差异（V4.1）；退货预约、退货收货与质检、逆向处置与追溯（V5.1）；质检单/抽样规则/检验项/免检规则/让步审批/报告与追溯（V5.2） | `wms_inventory/lock/txn/allocation/stocktake_*/transfer_order` + 12 张 V3.2 表 + 多货主/outbox/追溯/账单/建议/质检表（V4.0）+ `wms_wh_transfer`/`wms_transit_stock`/`wms_transfer_diff`（V4.1）+ `wms_return_reason`/`wms_return_request`/`wms_return_receipt`/`wms_return_disposal`（V5.1）+ 主库 `wms_qc_sampling_rule`/`wms_qc_inspect_item`/`wms_qc_order`/`wms_qc_item`/`wms_qc_concession`/`wms_qc_exemption`/`wms_qc_exempt_log`（V5.2） |
+| `wms-pda`       | 8146 | 条码/PDA 作业 + 任务池/绩效/看板（V3.1/V3.2）                                                                                                                            | `wms_barcode_rule/label_template/task_pool/pda_check_record`                                                                                                                                                                                                                                                                                                                                                            |
+| `wms-gateway`   | 8100 | 统一入口，按路径前缀路由（`lb://服务名`）、统一鉴权、TraceId                                                                                                                       | -                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
-前端：Vue 2.7 + Element UI，源码在本仓库 `wms-web/`（与云仓服务同仓发布，代理指向网关 8100）；含 `/pda` 移动端 PWA、`/v32` 9 个运营页面、`/v33` 开放接口/导入/打印 3 页、`/v40` 看板/账单追溯/建议质检补偿 3 页、`/v41` 调拨 3 页、`/v51` 退货预约/退货收货与质检/逆向处置与追溯 3 页，以及按业务链路重组的 10 个业务域 40 个页面（运营总览/入库/出库/库存/调拨/逆向物流/盘点/基础资料/监控/集成，分组真源 `wms-web/src/router/menu-groups.js`）、运营工作台首页与分屏登录页。
+前端：Vue 2.7 + Element UI，源码在本仓库 `wms-web/`（与云仓服务同仓发布，代理指向网关 8100）；含 `/pda` 移动端 PWA、`/v32` 9 个运营页面、`/v33` 开放接口/导入/打印 3 页、`/v40` 看板/账单追溯/建议质检补偿 3 页、`/v41` 调拨 3 页、`/v51` 退货预约/退货收货与质检/逆向处置与追溯 3 页、`/v52` 质检作业/质检基础配置/主数据基座 3 页，以及按业务链路重组的 11 个业务域 43 个页面（运营总览/入库/出库/库存/调拨/逆向物流/质量管理/盘点/基础资料/监控/集成，分组真源 `wms-web/src/router/menu-groups.js`）、运营工作台首页与分屏登录页。
 
 ## 架构总览
 
@@ -150,54 +161,59 @@ bash scripts/cloud-down.sh --only 8143 8144 8145               # 只停指定端
 - **`SERVER_PORT` 环境变量**会被 Spring Boot 宽松绑定成 `server.port` 并抢端口，脚本给每个进程显式传 `--server.port`。
 - **多网卡机器**必须加 `--spring.cloud.nacos.discovery.ip=127.0.0.1`，否则网关按虚拟网卡地址转发必然 503。
 
+
 ## 质量门禁（"可以说可验证"的底气）
 
 ```bash
-bash scripts/verify.sh --ci --skip-build --with-ui   # 16 环节门禁（服务与前端在跑时）
+bash scripts/verify.sh --ci --skip-build --with-ui   # 17 环节门禁（服务与前端在跑时）
 node scripts/e2e-cloud.mjs                          # 单独跑 e2e（V1.0~V3.3），默认恢复 seed 现场，可反复执行
 node scripts/e2e-v40.mjs                            # 单独跑 e2e（V4.0 多货主/outbox/追溯/账单/建议/质检/并发）
 node scripts/e2e-v41.mjs                            # 单独跑 e2e（V4.1 仓间调拨与单据级货主隔离）
 node scripts/e2e-v51.mjs                            # 单独跑 e2e（V5.1 退货预约/收货质检/逆向处置/追溯/原因码报表）
+node scripts/e2e-v52.mjs                            # 单独跑 e2e（V5.2 主数据档案/温区校验/质检单冻结抽样判定/让步审批/抽样规则/免检/报告追溯）
 bash scripts/backup-drill.sh                        # 备份 → 破坏 → 对账报差异 → 恢复 → 0 差异
 bash scripts/reconcile.mjs                          # 增量对账（货主×仓库×SKU×批次 四维，--selftest 自包含）
 ```
 
-| 版本 | e2e 断言 | `verify.sh` 环节 | 备注 |
-|---|---|---|---|
-| V1.0 | 118/118 | - | 三条业务闭环 + FEFO + 幂等回放 + 流水恒等式 |
-| V1.1 | 134/134 | 9 环节 | 双层只读、100/150 并发防超卖、增量对账与冲销 |
-| V1.2 | 205/205 | 9 环节 | 移库/波次/拣货任务确认、报表与效期、四类单据打印 |
-| V2.0 | 259/259 | 12 环节 | 事务消息、独立库、死信重放、可观测、备份演练、CI |
-| V3.1 | 424/424 | 13 环节 | 条码/标签/扫码防错/任务池/PDA 收货上架拣货复核发运 |
-| V3.2 | 814/814 | 13 环节 | 月台预约、打包称重、订单池、异常审批、预警通知、盘点计划、报表 CSV、看板 |
-| V3.3 | 1481/1481 | 13 环节（UI 13/13 页 18 张截图） | 开放接口签名下单、状态回传 PULL/PUSH、打印机与模板渲染、Excel 导入、库位利用率 |
-| **V4.0** | **3263/3263**（e2e-cloud 1482 + e2e-v40 1781） | **14 环节全绿**（UI 16/16 页 21 张截图） | 三货主强隔离、outbox 与死信补偿、离线补传幂等、正反向追溯与 SN、货主账单、上架建议、质检冻结、开放 API 限流、500 并发 |
-| **V4.1** | **3486/3486**（e2e-cloud 1483 + e2e-v40 1781 + e2e-v41 222，另有页面交互 33/33） | **15 环节全绿**（UI 19/19 页 24 张截图） | 仓间调拨状态机与幂等、在途核销与短少差异、13 张表 `owner_id` 回填与 SQL 级单据隔离、调拨三页全链路交互 |
-| **V5.1** | **3693/3693**（e2e-cloud 1499 + e2e-v40 1789 + e2e-v41 222 + e2e-v51 183，另有页面交互 33 + 64） | **16 环节全绿**（UI 22/22 页 27 张截图，耗时 728s） | 退货预约状态机、独立退货收货与质检分流、报废/换货处置与冻结库存精确解冻、三路逆向追溯、原因码报表、`V51ApiPerms` fail-closed |
 
-覆盖内容（节选）：网关路由 + 401/403 边界 + `/internal/**` 不路由；收货 → 重复提交回放 → 越级上架拦截 → 上架加库存/落流水；
-FEFO 分配按数据库效期正序核对切片 → 取消分配 → 重新分配 → 拣货扣减 → 发运 → 重复发运回放；
-盘点快照 → 冻结 → 实盘 → 先解冻再调整；每条流水 `qty_after - qty_before = qty_change`、`qty_available` 生成列恒等式；
+
+| 版本       | e2e 断言                                                                                  | `verify.sh` 环节                         | 备注                                                                          |
+| -------- | --------------------------------------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------- |
+| V1.0     | 118/118                                                                                 | -                                      | 三条业务闭环 + FEFO + 幂等回放 + 流水恒等式                                                |
+| V1.1     | 134/134                                                                                 | 9 环节                                   | 双层只读、100/150 并发防超卖、增量对账与冲销                                                  |
+| V1.2     | 205/205                                                                                 | 9 环节                                   | 移库/波次/拣货任务确认、报表与效期、四类单据打印                                                   |
+| V2.0     | 259/259                                                                                 | 12 环节                                  | 事务消息、独立库、死信重放、可观测、备份演练、CI                                                   |
+| V3.1     | 424/424                                                                                 | 13 环节                                  | 条码/标签/扫码防错/任务池/PDA 收货上架拣货复核发运                                               |
+| V3.2     | 814/814                                                                                 | 13 环节                                  | 月台预约、打包称重、订单池、异常审批、预警通知、盘点计划、报表 CSV、看板                                      |
+| V3.3     | 1481/1481                                                                               | 13 环节（UI 13/13 页 18 张截图）               | 开放接口签名下单、状态回传 PULL/PUSH、打印机与模板渲染、Excel 导入、库位利用率                             |
+| **V4.0** | **3263/3263**（e2e-cloud 1482 + e2e-v40 1781）                                            | **14 环节全绿**（UI 16/16 页 21 张截图）         | 三货主强隔离、outbox 与死信补偿、离线补传幂等、正反向追溯与 SN、货主账单、上架建议、质检冻结、开放 API 限流、500 并发        |
+| **V4.1** | **3486/3486**（e2e-cloud 1483 + e2e-v40 1781 + e2e-v41 222，另有页面交互 33/33）                 | **15 环节全绿**（UI 19/19 页 24 张截图）         | 仓间调拨状态机与幂等、在途核销与短少差异、13 张表 `owner_id` 回填与 SQL 级单据隔离、调拨三页全链路交互               |
+| **V5.1** | **3693/3693**（e2e-cloud 1499 + e2e-v40 1789 + e2e-v41 222 + e2e-v51 183，另有页面交互 33 + 64） | **16 环节全绿**（UI 22/22 页 27 张截图，耗时 728s） | 退货预约状态机、独立退货收货与质检分流、报废/换货处置与冻结库存精确解冻、三路逆向追溯、原因码报表、`V51ApiPerms` fail-closed |
+| **V5.2** | **4297/4297**（e2e-cloud 1484 + e2e-v40 1781 + e2e-v41 222 + e2e-v51 183 + e2e-v52 627，另有页面交互 33 + 64 + 118） | **17 环节全绿**（UI 25/25 页 30 张截图，耗时 897s） | 主数据六档案与温区隔离校验、质检单状态机 `CREATED→SAMPLING→JUDGED→CLOSED`、建单按 `min(可用,送检量)` 冻结与解冻、抽样规则/检验项模板、免检留痕、让步接收走内置审批流（角色不足 403）、出库不合格拦截与放行、报告/批次追溯、`V52ApiPerms` fail-closed |
+
+覆盖内容（节选）：网关路由 + 401/403 边界 + `/internal/**` 不路由；收货 → 重复提交回放 → 越级上架拦截 → 上架加库存/落流水；  
+FEFO 分配按数据库效期正序核对切片 → 取消分配 → 重新分配 → 拣货扣减 → 发运 → 重复发运回放；  
+盘点快照 → 冻结 → 实盘 → 先解冻再调整；每条流水 `qty_after - qty_before = qty_change`、`qty_available` 生成列恒等式；  
 100 并发全成功、150 并发成功 100 / 拒绝 50 且原因均为「库存不足」；HMAC 签名重放/篡改/过期全部 403。
 
 ## 关键设计
 
 ### 鉴权：拆分零改造的关键
 
-单体鉴权是 **DB 会话式**：`/auth/login` 签发 token 写 `sys_session`，各请求由 `AuthContextFilter` + `TokenStore`（内存缓存 60s + 回源查库）校验。
-拆分后所有服务共库、`sys_session` 谁都能查 → **网关不鉴权、各业务服务本地校验**，公共鉴权代码原样下沉 `wms-common`，一行没改。
+单体鉴权是 **DB 会话式**：`/auth/login` 签发 token 写 `sys_session`，各请求由 `AuthContextFilter` + `TokenStore`（内存缓存 60s + 回源查库）校验。  
+拆分后所有服务共库、`sys_session` 谁都能查 → **网关不鉴权、各业务服务本地校验**，公共鉴权代码原样下沉 `wms-common`，一行没改。  
 V2.0 起进一步收紧：网关 `GatewayAuthFilter` 统一校验 Bearer 并透传 `X-User-Name`；`/internal/**` 需 `X-Internal-Caller/Timestamp/Nonce/Signature`（HMAC-SHA256，5 分钟窗口，nonce 落唯一键防重放）；`PermissionChecker` 映射缺失读写都拒绝。
 
 ### 内部接口（网关不路由，仅内网可达）
 
-| 接口 | 提供方 | 消费方 |
-|---|---|---|
-| `POST /internal/inventory/{increase,decrease,allocate,release-allocate,lock,unlock}` | wms-inventory | 入库、出库、PDA |
-| `POST /internal/inventory/{allocate-item,pick-item,release-order}` | wms-inventory | 出库 |
-| `POST /internal/inventory/{reconcile-adjust,fefo-candidates}` | wms-inventory | 对账冲销 / 只读排查 |
-| `GET /internal/master/{location,sku,zone}/**` | wms-master | 入库、库存、PDA |
-| `POST /internal/flow/**` | wms-system | 异常单/调整单审批 |
-| `GET /internal/mq/messages`、`POST /internal/mq/replay/{eventId}` | wms-inventory | 死信排查与幂等重放 |
+| 接口                                                                                   | 提供方           | 消费方         |
+| ------------------------------------------------------------------------------------ | ------------- | ----------- |
+| `POST /internal/inventory/{increase,decrease,allocate,release-allocate,lock,unlock}` | wms-inventory | 入库、出库、PDA   |
+| `POST /internal/inventory/{allocate-item,pick-item,release-order}`                   | wms-inventory | 出库          |
+| `POST /internal/inventory/{reconcile-adjust,fefo-candidates}`                        | wms-inventory | 对账冲销 / 只读排查 |
+| `GET /internal/master/{location,sku,zone}/**`                                        | wms-master    | 入库、库存、PDA   |
+| `POST /internal/flow/**`                                                             | wms-system    | 异常单/调整单审批   |
+| `GET /internal/mq/messages`、`POST /internal/mq/replay/{eventId}`                     | wms-inventory | 死信排查与幂等重放   |
 
 ### 一致性边界（必须知道的取舍）
 
@@ -213,44 +229,46 @@ V2.0 起进一步收紧：网关 `GatewayAuthFilter` 统一校验 Bearer 并透�
 
 ## 版本演进
 
-| 版本 | 日期 | 主题 | 关键交付 |
-|---|---|---|---|
-| V1.0 | 2026-11-07 | 单体拆分 + 业务闭环 | 库存唯一入口、FEFO、盘点闭环、内部接口白名单 |
-| V1.1 | 2026-11-08 | 可信闭环 | 前后端双层只读、并发防超卖、增量对账 + 冲销、一键建库、安全默认值 |
-| V1.2 | 2026-12-25 | 作业补全 | 同仓移库、波次合并拆拣货任务、5 个报表/效期端点、四类单据打印（零 DDL） |
-| V2.0 | 2026-12-26 | 生产可用 | 事务消息、库存独立库、死信重放、`X-Trace-Id`、健康聚合、备份演练、CI 门禁、迁移版本化、网关鉴权 + HMAC |
-| V3.1 | 2026-12-26 | 条码与 PDA 在线作业 | `wms-pda`（8146）、条码规则/标签模板/扫码四重防错/任务池、PDA 收货上架拣货复核发运、390px PWA |
-| V3.2 | 2026-12-27 | 现场节点与运营闭环 | 月台与预约、打包称重与集货装车、订单三池、任务调度、异常单/调整单审批、预警与站内通知、盘点计划与盲盘、7 张报表 + 统一 CSV、5+2 看板 |
-| V3.3 | 2026-12-29 | 集成与初始化 | 开放接口签名下单/取消/查询、状态回传 PULL/PUSH 与人工重投、打印机档案与服务端模板渲染、Excel 导入向导（preview + MD5 幂等提交）、库位利用率补齐 |
-| V4.0 | 2026-12-29 | 规模化与协同智能 | 三货主强隔离与 `owner_operator` 角色、outbox 本地消息表与死信补偿、PDA 离线补传幂等、正反向全链路追溯与 SN 唯一约束、货主计费账单与冲红、上架/补货建议与覆盖审计、开放 API 限流与调用日志、质检冻结/批次审批、多维看板、500 并发防超卖、四维对账 |
-| V4.1 | 2026-12-30 | 仓间调拨与单据货主隔离 | 三张调拨新表 + 13 张表 `owner_id` 补列回填、调拨状态机与在途台账、分批入库与短少差异、`OwnerScopeInterceptor` SQL 级隔离与 `AuditMetaObjectHandler` 归属填充、前端调拨三页 |
-| V5.1 | 2026-12-30 | 退货与逆向物流闭环 | `wms_return_reason/request/receipt/disposal` 四张退货域表、预约→收货→质检→上架→报废/换货处置状态机、独立收货单不写正向入库单、质检不合格上架即冻结、报废先 `UNLOCK` 再 `SCRAP_OUT`、三路逆向追溯与原因码报表、`V51ApiPerms` fail-closed、前端逆向物流三页 |
+| 版本   | 日期         | 主题           | 关键交付                                                                                                                                                                          |
+| ---- | ---------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| V1.0 | 2026-11-07 | 单体拆分 + 业务闭环  | 库存唯一入口、FEFO、盘点闭环、内部接口白名单                                                                                                                                                      |
+| V1.1 | 2026-11-08 | 可信闭环         | 前后端双层只读、并发防超卖、增量对账 + 冲销、一键建库、安全默认值                                                                                                                                            |
+| V1.2 | 2026-12-25 | 作业补全         | 同仓移库、波次合并拆拣货任务、5 个报表/效期端点、四类单据打印（零 DDL）                                                                                                                                       |
+| V2.0 | 2026-12-26 | 生产可用         | 事务消息、库存独立库、死信重放、`X-Trace-Id`、健康聚合、备份演练、CI 门禁、迁移版本化、网关鉴权 + HMAC                                                                                                                |
+| V3.1 | 2026-12-26 | 条码与 PDA 在线作业 | `wms-pda`（8146）、条码规则/标签模板/扫码四重防错/任务池、PDA 收货上架拣货复核发运、390px PWA                                                                                                                 |
+| V3.2 | 2026-12-27 | 现场节点与运营闭环    | 月台与预约、打包称重与集货装车、订单三池、任务调度、异常单/调整单审批、预警与站内通知、盘点计划与盲盘、7 张报表 + 统一 CSV、5+2 看板                                                                                                     |
+| V3.3 | 2026-12-29 | 集成与初始化       | 开放接口签名下单/取消/查询、状态回传 PULL/PUSH 与人工重投、打印机档案与服务端模板渲染、Excel 导入向导（preview + MD5 幂等提交）、库位利用率补齐                                                                                      |
+| V4.0 | 2026-12-29 | 规模化与协同智能     | 三货主强隔离与 `owner_operator` 角色、outbox 本地消息表与死信补偿、PDA 离线补传幂等、正反向全链路追溯与 SN 唯一约束、货主计费账单与冲红、上架/补货建议与覆盖审计、开放 API 限流与调用日志、质检冻结/批次审批、多维看板、500 并发防超卖、四维对账                                |
+| V4.1 | 2026-12-30 | 仓间调拨与单据货主隔离  | 三张调拨新表 + 13 张表 `owner_id` 补列回填、调拨状态机与在途台账、分批入库与短少差异、`OwnerScopeInterceptor` SQL 级隔离与 `AuditMetaObjectHandler` 归属填充、前端调拨三页                                                     |
+| V5.1 | 2026-12-30 | 退货与逆向物流闭环    | `wms_return_reason/request/receipt/disposal` 四张退货域表、预约→收货→质检→上架→报废/换货处置状态机、独立收货单不写正向入库单、质检不合格上架即冻结、报废先 `UNLOCK` 再 `SCRAP_OUT`、三路逆向追溯与原因码报表、`V51ApiPerms` fail-closed、前端逆向物流三页 |
+| V5.2 | 2026-12-31 | 质检深化与主数据基座 | 主库新增 13 表（供应商/客户/承运商/包装单位/班组/人员 + 抽样规则/检验项/质检单/明细/让步/免检/免检日志）、库位温区与 SKU 温区隔离校验、质检单状态机与建单冻结（`LOCK/UNLOCK` 流水、`qty_change=0`）、让步接收内置审批流与角色校验、出库拦截与放行、质检报告与批次追溯、`V52ApiPerms` fail-closed、前端质量管理三页 |
 
 ## 实现细节（按版本）
 
 > 以下为实现细节、取舍说明与历史记录，按版本顺序排列；只关心上手的读者可以跳过直接看「文档导航」。
+
 ## 业务闭环（V1.0，2026-11-07 从单体迁移）
 
 > 版本路线图：[`docs/WMS-版本路线图.md`](./docs/WMS-版本路线图.md)（V1.0 基线 → V1.1 可信闭环 → V1.2 作业补全 → V2.0 生产可用 → V3.1 条码与 PDA 在线作业）。
 
-单据从「能录入」变成「有因果」：收货 → 上架 → 分配 → 拣货 → 发运，盘点的冻结 → 实盘 → 调整。
+单据从「能录入」变成「有因果」：收货 → 上架 → 分配 → 拣货 → 发运，盘点的冻结 → 实盘 → 调整。  
 代码按**归属**拆到各服务，库存的写入口只存在于 wms-inventory 一个进程内。
 
-| 能力 | 位置 | 说明 |
-|---|---|---|
-| 状态机 / 数量工具 / 错误码 | wms-common `common.statemachine` `common.util` `common.result` | 三张单据共用一套流转表，非法流转直接拒绝 |
-| 幂等键（wms_request_log） | wms-common `common.idempotent` | 各服务共用一张表，重复提交返回上次结果 |
-| 库存唯一入口 `InventoryCoreService` | wms-inventory | 六个方法：increase/decrease/allocate/releaseAllocate/lock/unlock，每个都写 `wms_inventory_txn` |
-| FEFO 分配 / 拣货占用 | wms-inventory `InventoryAllocationService` | 分配策略与 `wms_allocation` 明细都归库存中心 |
-| 盘点闭环 | wms-inventory `WmsStocktakeBizService` | 快照 → 冻结 → 实盘 → 先解冻再调整 |
-| 入库闭环 | wms-inbound `WmsInboundBizService` | 收货累加、上架加库存，经 Feign 调库存服务 |
-| 出库闭环 | wms-outbound `WmsOutboundBizService` | 分配/拣货/发运/取消分配，经 Feign 调库存服务 |
-| 主数据内部查询 | wms-master `InternalMasterController` | 库位是否存在、SKU 是否批次管理/保质期 |
+| 能力                            | 位置                                                             | 说明                                                                                   |
+| ----------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 状态机 / 数量工具 / 错误码              | wms-common `common.statemachine` `common.util` `common.result` | 三张单据共用一套流转表，非法流转直接拒绝                                                                 |
+| 幂等键（wms_request_log）          | wms-common `common.idempotent`                                 | 各服务共用一张表，重复提交返回上次结果                                                                  |
+| 库存唯一入口 `InventoryCoreService` | wms-inventory                                                  | 六个方法：increase/decrease/allocate/releaseAllocate/lock/unlock，每个都写 `wms_inventory_txn` |
+| FEFO 分配 / 拣货占用                | wms-inventory `InventoryAllocationService`                     | 分配策略与 `wms_allocation` 明细都归库存中心                                                      |
+| 盘点闭环                          | wms-inventory `WmsStocktakeBizService`                         | 快照 → 冻结 → 实盘 → 先解冻再调整                                                                |
+| 入库闭环                          | wms-inbound `WmsInboundBizService`                             | 收货累加、上架加库存，经 Feign 调库存服务                                                             |
+| 出库闭环                          | wms-outbound `WmsOutboundBizService`                           | 分配/拣货/发运/取消分配，经 Feign 调库存服务                                                          |
+| 主数据内部查询                       | wms-master `InternalMasterController`                          | 库位是否存在、SKU 是否批次管理/保质期                                                                |
 
 ### 端到端脚本口径
 
-脚本只操作 V1.0 seed 的 1001 号入库单/出库单与 3 行库存，开跑前把这几行重置回初始值，
-其余演示数据不碰；登录接口的验证码是图形算术题，自动化不可解，因此按集成测试同构方式
+脚本只操作 V1.0 seed 的 1001 号入库单/出库单与 3 行库存，开跑前把这几行重置回初始值，  
+其余演示数据不碰；登录接口的验证码是图形算术题，自动化不可解，因此按集成测试同构方式  
 向 `sys_session` 插一条 admin 会话，`AuthContextFilter` / `PermissionChecker` 全链路仍是真实的。
 
 覆盖内容（2026-11-07 连跑两次，**118/118 断言通过**）：
@@ -259,75 +277,75 @@ V2.0 起进一步收紧：网关 `GatewayAuthFilter` 统一校验 Bearer 并透�
 2. 入库：收货 → 重复提交回放 → 越级上架拦截 → 上架新增库存/流水；
 3. 出库：FEFO 分配（按数据库效期正序核对切片）→ 取消分配释放占用 → 重新分配 → 拣货扣在库 → 发运 → 重复发运回放；
 4. 盘点：范围快照 → 冻结（可用量归零）→ 录实盘（生成列 diff）→ 确认调整（先解冻再盘亏）；
-5. 全局一致性：每条流水 `qty_after - qty_before = qty_change`、按业务键「账面变化 = 流水合计」、
+5. 全局一致性：每条流水 `qty_after - qty_before = qty_change`、按业务键「账面变化 = 流水合计」、  
    `qty_available` 生成列恒等式、三张单据终态。
 
 ## V1.1 可信闭环（2026-11-08）
 
-本版不加业务功能，把 V1.0 的「能跑通」升级为「不可绕过、可证明、可重建」。完整需求/设计/验证证据见
+本版不加业务功能，把 V1.0 的「能跑通」升级为「不可绕过、可证明、可重建」。完整需求/设计/验证证据见  
 `docs/requirements/WMS-V1.1-可信闭环-需求.md`、`docs/design/WMS-V1.1-可信闭环-设计.md`。
 
-**前后端双层只读**：4 个业务页的 `status` / `qty*` / `version` / 承运信息等控件置 `disabled`，
-同步删掉对应的 `rules.required`，提交前用 `src/utils/readonly.js` 剔除受保护字段；
-后端在 `wms-common` 用全局 `RequestBodyAdvice` 对 4 类资源根路径的 POST/PUT
+**前后端双层只读**：4 个业务页的 `status` / `qty*` / `version` / 承运信息等控件置 `disabled`，  
+同步删掉对应的 `rules.required`，提交前用 `src/utils/readonly.js` 剔除受保护字段；  
+后端在 `wms-common` 用全局 `RequestBodyAdvice` 对 4 类资源根路径的 POST/PUT  
 「携带受保护字段即拒绝」（`code:40001`）。主数据与业务子路径放行。
 
 **脚本一览**
 
-| 脚本 | 用途 |
-|---|---|
-| `scripts/db-init.sh` | 一键建库（空库/重复跑均通过），含 `sys_role_menu.deleted` 兼容列与菜单去重 |
-| `scripts/e2e-cloud.mjs` | V1.0 全部断言 + 100/150 并发防超卖，共 **134/134**；`E2E_REPORT_FILE` 可导出 JSON 报告 |
-| `scripts/reconcile.mjs` | 增量对账；`--selftest` 自包含验证造差异→冲销→归零→清理，`--fix` 可批量修正 |
-| `scripts/ui-check-pages.mjs` | 实机打开 4 页，抓 console/网络错误并断言只读控件与按钮收敛 |
-| `scripts/verify.sh` | 一条命令串起编译→库体检→e2e→对账→前端 build→UI→报告；`--negative-test` 负向验证 |
+| 脚本                           | 用途                                                                    |
+| ---------------------------- | --------------------------------------------------------------------- |
+| `scripts/db-init.sh`         | 一键建库（空库/重复跑均通过），含 `sys_role_menu.deleted` 兼容列与菜单去重                    |
+| `scripts/e2e-cloud.mjs`      | V1.0 全部断言 + 100/150 并发防超卖，共 **134/134**；`E2E_REPORT_FILE` 可导出 JSON 报告 |
+| `scripts/reconcile.mjs`      | 增量对账；`--selftest` 自包含验证造差异→冲销→归零→清理，`--fix` 可批量修正                     |
+| `scripts/ui-check-pages.mjs` | 实机打开 4 页，抓 console/网络错误并断言只读控件与按钮收敛                                   |
+| `scripts/verify.sh`          | 一条命令串起编译→库体检→e2e→对账→前端 build→UI→报告；`--negative-test` 负向验证             |
 
 ```bash
 bash scripts/verify.sh --skip-build --with-ui --negative-test   # 服务在跑时的完整门禁
 bash scripts/verify.sh                                          # 停服后可顺带验证编译
 ```
 
-**凭据**：`application.yml` 的 `${DB_PASSWORD}` 与 Java 的 `${app.internal.token}` 无默认值，
-裸跑 `java -jar` 会明确报 `Could not resolve placeholder`；只有 `cloud-up.sh` 注入本地开发值。
+**凭据**：`application.yml` 的 `${DB_PASSWORD}` 与 Java 的 `${app.internal.token}` 无默认值，  
+裸跑 `java -jar` 会明确报 `Could not resolve placeholder`；只有 `cloud-up.sh` 注入本地开发值。  
 生产部署请用环境变量覆盖。
 
 ## 前端 V1.0 业务闭环（S7）
 
-前端源码在本仓库 `wms-web/`（`cloud-up.sh` / `verify.sh` 默认 `WEB_DIR=$ROOT/wms-web`，仍可用 `WEB_DIR` 覆盖回兄弟目录），代理已指向本网关 8100。4 个生成页只在页头与表格操作列
-各插入一行组件标签，业务逻辑集中在 `src/components/biz/` 的 5 个组件里，接口统一走
+前端源码在本仓库 `wms-web/`（`cloud-up.sh` / `verify.sh` 默认 `WEB_DIR=$ROOT/wms-web`，仍可用 `WEB_DIR` 覆盖回兄弟目录），代理已指向本网关 8100。4 个生成页只在页头与表格操作列  
+各插入一行组件标签，业务逻辑集中在 `src/components/biz/` 的 5 个组件里，接口统一走  
 `src/api/wms_biz.js`（10 个业务端点 + `requestId` 幂等键生成 + 明细全量筛选）：
 
-| 页面 | 接入动作 |
-|---|---|
-| 入库单 | 流程条、收货登记（逐行本次数量）、上架（逐行库位 + 数量） |
+| 页面  | 接入动作                                |
+| --- | ----------------------------------- |
+| 入库单 | 流程条、收货登记（逐行本次数量）、上架（逐行库位 + 数量）      |
 | 出库单 | 流程条、分配（结果弹窗展开 FEFO 批次切片）、取消分配、拣货、发运 |
-| 盘点单 | 流程条、新建盘点单（按仓库/库位圈范围）、冻结、录实盘、确认调整 |
-| 库存 | 恒等式提示面板、查看流水、效期状态列、刷新 |
+| 盘点单 | 流程条、新建盘点单（按仓库/库位圈范围）、冻结、录实盘、确认调整    |
+| 库存  | 恒等式提示面板、查看流水、效期状态列、刷新               |
 
-`npm run build` 通过；无头浏览器实测 4 个页面均正常渲染（0 运行时错误），点击「收货」能打开
-收货登记弹窗。~~V1.0 已知边界：明细按 10 页 × 200 行拉取会静默截断~~ —— **V1.1 已修**：
-新增 `by-order/{orderId}` / `by-stocktake/{stocktakeId}` 三个端点，`wms_biz.js` 一次取全量，
+`npm run build` 通过；无头浏览器实测 4 个页面均正常渲染（0 运行时错误），点击「收货」能打开  
+收货登记弹窗。~~V1.0 已知边界：明细按 10 页 × 200 行拉取会静默截断~~ —— **V1.1 已修**：  
+新增 `by-order/{orderId}` / `by-stocktake/{stocktakeId}` 三个端点，`wms_biz.js` 一次取全量，  
 不再有行数上限。
 
 ## V1.2 作业补全（2026-12-25）
 
-本版把路线图 §3 的 P1 作业域从「只有表结构」补齐为「有因果、走唯一入口」，**零 DDL**（沿用 21 张业务表，
-`wms_inventory_txn.txn_type` 早就预留了 `TRANSFER`）。需求与实施落定见
+本版把路线图 §3 的 P1 作业域从「只有表结构」补齐为「有因果、走唯一入口」，**零 DDL**（沿用 21 张业务表，  
+`wms_inventory_txn.txn_type` 早就预留了 `TRANSFER`）。需求与实施落定见  
 `docs/requirements/WMS-V1.2-作业补全-需求.md`、`docs/plans/WMS-V1.2-实现计划.md`。
 
-| 能力 | 端点 | 关键约束 |
-|---|---|---|
-| 同仓移库 | `POST /wms_transfer_order/{id}/execute`（+ 手写区 `GET /{id}/print`） | 状态 `CREATED→DOING→DONE`；一次动作写「转出 `-qty` + 转入 `+qty`」两条 `TRANSFER` 流水；校验来源可用量（`在库-已分配-锁定`）、同仓不同库位；`requestId` 幂等 |
-| 波次合并 | `POST /wms_wave/generate` | 按仓库（可加承运商）合并 `ALLOCATED` 出库单 → 生成波次 `WV*` → 按 `wms_allocation` 切片拆 `wms_pick_task` → 出库单转 `PICKING` |
-| 拣货任务确认 | `POST /wms_pick_task/{id}/confirm` | 经 `InventoryCoreService` 扣减在库量；任务 `→DONE` 写 `pickedQty/finishedAt`；全拣则出库单 `PICKED`、波次无剩余任务则 `DONE`；幂等不重复扣减 |
-| 报表与效期 | `GET /wms_inventory/reports/{summary,aging,turnover,slow-moving,expiry-alerts}` | 收发存按「仓库×SKU」**从 `wms_inventory_txn` 聚合**（与对账同源，响应带 `caliber` 口径说明）；库龄 5 桶；效期按 `idx_expiry` 出临期/过期；`days<=0` 拒绝 |
-| 单据打印 | 各单据 `GET /{id}/print`（入库/出库/盘点移库） | 返回 `{docType, header, items}`；不存在返回 `40400`；前端四类单据页与拣货任务均有打印弹窗 |
+| 能力     | 端点                                                                              | 关键约束                                                                                                            |
+| ------ | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 同仓移库   | `POST /wms_transfer_order/{id}/execute`（+ 手写区 `GET /{id}/print`）                | 状态 `CREATED→DOING→DONE`；一次动作写「转出 `-qty` + 转入 `+qty`」两条 `TRANSFER` 流水；校验来源可用量（`在库-已分配-锁定`）、同仓不同库位；`requestId` 幂等 |
+| 波次合并   | `POST /wms_wave/generate`                                                       | 按仓库（可加承运商）合并 `ALLOCATED` 出库单 → 生成波次 `WV*` → 按 `wms_allocation` 切片拆 `wms_pick_task` → 出库单转 `PICKING`             |
+| 拣货任务确认 | `POST /wms_pick_task/{id}/confirm`                                              | 经 `InventoryCoreService` 扣减在库量；任务 `→DONE` 写 `pickedQty/finishedAt`；全拣则出库单 `PICKED`、波次无剩余任务则 `DONE`；幂等不重复扣减      |
+| 报表与效期  | `GET /wms_inventory/reports/{summary,aging,turnover,slow-moving,expiry-alerts}` | 收发存按「仓库×SKU」**从 `wms_inventory_txn` 聚合**（与对账同源，响应带 `caliber` 口径说明）；库龄 5 桶；效期按 `idx_expiry` 出临期/过期；`days<=0` 拒绝  |
+| 单据打印   | 各单据 `GET /{id}/print`（入库/出库/盘点移库）                                               | 返回 `{docType, header, items}`；不存在返回 `40400`；前端四类单据页与拣货任务均有打印弹窗                                                  |
 
-**前端接入**：`src/api/wms_biz.js` 增 10 个端点；新增 `BizTransferActions.vue`（执行移库/打印）、
-`BizPickTaskActions.vue`（确认拣货/打印）、`BizWavePanel.vue`（波次合并面板）、`BizDocPrint.vue`
+**前端接入**：`src/api/wms_biz.js` 增 10 个端点；新增 `BizTransferActions.vue`（执行移库/打印）、  
+`BizPickTaskActions.vue`（确认拣货/打印）、`BizWavePanel.vue`（波次合并面板）、`BizDocPrint.vue`  
 （入库/出库/盘点通用打印），`BizInventoryPanel.vue` 增「效期预警」「经营报表」两个弹窗。
 
-**状态机**：`DocStateMachine` 增 `TRANSFER` / `WAVE` / `PICK_TASK` 三张转移表；`PICK_TASK` 允许
+**状态机**：`DocStateMachine` 增 `TRANSFER` / `WAVE` / `PICK_TASK` 三张转移表；`PICK_TASK` 允许  
 `PENDING/ASSIGNED` 直接 `→DONE`（本版无独立指派环节，PDA 指派留待 V3.0）。
 
 **顺带修掉两个既有缺陷（V1.1 遗留）**
@@ -335,9 +353,10 @@ bash scripts/verify.sh                                          # 停服后可�
 1. `sys_oper_log` 没有 `oper_time` 列而 `OpeLog` 实体带 `operTime` → 每次写操作日志 INSERT 失败（被切面吞成 WARN，表现为操作日志表永远为空）。改为落 `create_time`，查询/清理改用 `CreateTime`。
 2. 根 pom 未继承 `spring-boot-starter-parent`、无 `-parameters`，控制器里不写名字的 `@RequestParam` 反射取不到参数名 → 运行期 500。新端点全部显式命名，并补齐 `OpeLogController` / `FlowController`。
 
-**验证证据**：e2e **205/205**；`reconcile.mjs` 0 差异；`verify.sh --skip-build --with-ui --negative-test`
-9 环节全绿；UI 实机走查 **7/7** 页（console 0 error、无 JS 异常、无 HTTP≥400），截图 12 张，
+**验证证据**：e2e **205/205**；`reconcile.mjs` 0 差异；`verify.sh --skip-build --with-ui --negative-test`  
+9 环节全绿；UI 实机走查 **7/7** 页（console 0 error、无 JS 异常、无 HTTP≥400），截图 12 张，  
 其中 V1.2 8 张落 `docs/evidence/v1.2/`。
+
 
 ## V2.0 生产可用（2026-12-26）
 
@@ -465,6 +484,7 @@ bash scripts/verify.sh --ci --skip-build --with-ui   # 13 环节门禁（含 UI 
 最近一次实测（2026-12-29）：`e2e-cloud.mjs` **1482/1482** + `e2e-v40.mjs` **1781/1781**（合计 **3263/3263**）、四维对账 0 差异、
 `verify.sh --ci --skip-build --with-ui` **14 环节全绿**（UI 16/16 页 21 张截图，console 零 error）、前端 `npm run build` 通过。
 
+
 ## V4.1 仓间调拨与单据级货主隔离（2026-12-30）
 
 需求见 `docs/requirements/WMS-V4.1-仓间调拨与单据货主隔离-需求.md`，计划见 `docs/plans/WMS-V4.1-实现计划.md`，设计与验证记录见 `docs/design/WMS-V4.1-仓间调拨与单据货主隔离-设计.md`，效果图见 `docs/design/ui/WMS-V4.1-仓间调拨.html`。
@@ -472,6 +492,8 @@ bash scripts/verify.sh --ci --skip-build --with-ui   # 13 环节门禁（含 UI 
 - 新增迁移 `docs/sql/V4.1__inter_warehouse_transfer_owner_isolation.sql`：库存库新增 `wms_wh_transfer` / `wms_transit_stock` / `wms_transfer_diff`，主库 8 张 + 库存库 3 张共 11 张表补 `owner_id` 并回填历史数据；幂等重跑 0 变更，`schema_version` 11 条。
 - 后端端点统一挂在 `/wms_inventory/v41/**`（13 个，`V41ApiPerms` fail-closed，`wms:v4:transfer/transit/diff` 授 role 2/3/4）：`create → approve → out → receive`（可分批）/ `shortage → resolve` / `cancel`，条件 UPDATE 保证状态跃迁原子；`requestId` 幂等回放；在途只记 `wms_transit_stock`，库存变动只经 `InventoryCoreService`（`WH_TRANSFER_OUT` / `WH_TRANSFER_IN`）。
 - 单据级货主隔离：`OwnerScopeInterceptor`（MyBatis `InnerInterceptor`，登记主库 20 张 + 库存库 8 张）在 SELECT/UPDATE/DELETE 自动追加 `owner_id IN (...)`，授权空集 `1 = 0`，admin/后台态直通；`AuditMetaObjectHandler` 兜底新增归属，业务链路显式继承主单 `ownerId`。
+|  |  |  |
+| --- | --- | --- |
 - 前端同仓 `wms-web/` 新增「调拨管理」业务域 3 页（仓间调拨单 / 在途库存 / 调拨差异）与 `src/api/wms_v41.js`；统一解包 `r.data || r`，责任方改枚举下拉；顺带修复 V4.0 三页同类解包遗漏。
 - 验证：`e2e-v41.mjs` **222/222**、`e2e-v41-ui.mjs` **33/33**、`verify.sh --ci --skip-build --with-ui` **15 环节全绿**（UI 19/19 页 24 张截图，`docs/evidence/v4.1/`）。
 
@@ -486,8 +508,26 @@ bash scripts/verify.sh --ci --skip-build --with-ui   # 13 环节门禁（含 UI 
 - 前端同仓 `wms-web/` 新增「逆向物流」业务域 3 页（退货预约 / 退货收货与质检 / 逆向处置与追溯）与 `src/api/wms_v51.js`（API + 枚举唯一来源），逆向处置页同屏展示 KPIs、全链路追溯与原因码分布。
 - 验证：`e2e-v51.mjs` **183/183**、`e2e-v51-ui.mjs` **64/64**、`verify.sh --ci --skip-build --with-ui` **16 环节全绿**（UI 22/22 页 27 张截图，`docs/evidence/v5.1/`，耗时 728s）。
 
+## V5.2 质检深化与主数据基座（2026-12-31）
+
+需求见 `docs/requirements/WMS-V5.2-质检深化与主数据基座-需求.md`，计划见 `docs/plans/WMS-V5.2-实现计划.md`，设计与验证记录见 `docs/design/WMS-V5.2-质检深化与主数据基座-设计.md`，效果图见 `docs/design/ui/WMS-V5.2-质检与主数据.html`。
+
+- 新增迁移 `docs/sql/V5.2__qc_master_data.sql`：主库新增 13 张表——主数据 `wms_supplier` / `wms_customer` / `wms_carrier` / `wms_pack_unit` / `wms_team` / `wms_staff`，质检域 `wms_qc_sampling_rule` / `wms_qc_inspect_item` / `wms_qc_order` / `wms_qc_item` / `wms_qc_concession` / `wms_qc_exemption` / `wms_qc_exempt_log`；种子含菜单 500601~500603（`wms:v5:qc` / `wms:v5:md` 授 role 2/3/4）与内置审批流 `sys_flow_def` 500003（`flow_code=wms_qc_concession`，节点 `roleCode=warehouse_manager`）；幂等重跑 0 变更。
+- 主数据基座（`/wms_master/v52/**`）：六类档案分页/保存/删除（必填、唯一、状态 0/1、包装单位换算率、承运商服务等级、人员所属班组存在性校验，被引用的供应商/客户/班组不可删）；库位温区分页/保存（写存量表 `wms_location.temp_zone`）与 `temp-check` 温区隔离校验（SKU 温区 vs 库位温区 vs 库位现存批次温区 → 兼容 / 不一致 / 混放）。
+- 质检主线（`/wms_inventory/v52/**`，`V52QcService` 默认走主库、不加 `@Transactional`，冻结/解冻调 `@DS("inv")` 的 `InventoryCoreService`）：质检单 `CREATED → SAMPLING → JUDGED → CLOSED`，`CONCESSION` 只能由让步审批写入；建单按抽样规则（品类精确优先 → 默认规则；`sampleTable` 取 ≤ 送检量的最大阶梯 → 否则 `ceil(qty×ratio)` → clamp `[1,qty]`）算抽样量，并按 `lockedQty = min(qty_available, qty)` 冻结库存（流水 `LOCK`/`UNLOCK`、`ref_order_no=qcNo`、`qty_change=0`）；抽样录入（必检项必填、样品数校验、全部校验通过才落库）；判定 PASS 解冻 / FAIL 保留冻结且 `OUTGOING` 来源置 `outbound_block=1`（`outbound-release` 人工放行）；让步申请与审批走内置流程（角色不足业务码 403 且字段不变），通过时解冻并置 `judgement=CONCESSION`；免检规则 SKU 优先于供应商，命中直接 `JUDGED/PASS/sampleQty=0` 并写 `wms_qc_exempt_log`；报告、批次追溯（货主收窄后不返回该批次流水）与货主隔离（越权读 403、越权建单 40001）。
+- 权限：`V52ApiPerms` 把质检族端点映射到 `wms:v5:qc`、主数据族映射到 `wms:v5:md`，未注册端点普通用户 HTTP 403（fail-closed）。
+- 前端同仓 `wms-web/` 新增「质量管理」业务域 3 页：质检作业（`/v52/qc`，KPI + 质检单表 + 抽样/判定/让步/报告/追溯弹窗）、质检基础配置（`/v52/qc-config`，抽样规则/检验项目/免检规则三个页签）、主数据基座（`/v52/master`，六档案页签 + 库位温区页签与温区校验弹窗），API 与枚举唯一来源 `src/api/wms_v52.js`。
+- 验证：`e2e-v52.mjs` **627/627**、`e2e-v52-ui.mjs` **118/118**、`ui-check-pages.mjs` **25/25 页 30 张截图**、`verify.sh --ci --skip-build --with-ui` **17 环节全绿**（耗时 897s，`docs/evidence/v5.2/`）。
+- 实测修复：`judge()` 条件 UPDATE 漏写 `status='JUDGED'` 致重复判定成功（补 SET 目标状态并加「重复动作 40001」断言）；`wms_location.update_by` 为存量 `bigint` 用户 ID（改 `UserContext.getUserId()`）；`sample/judge/concessionApply` 的幂等重放判定挪到状态守卫之前、失败手工释放 `wms_request_log` 占位；`sample()` 先全量校验明细再落库；`trace()` 货主收窄后批次无单时不再返回流水；前端主数据页 `entities[tab].fields` 在无表单页签（库位温区）直接 render 崩溃，改计算属性 `formFields` 兜底。
+
 ## 更新记录
 
+- 2026-12-31 V5.2 质检深化与主数据基座：
+  - 主库新增 13 张表（六类主数据 + 质检七表）与种子（菜单 500601~500603、内置审批流 `wms_qc_concession`），`docs/sql/V5.2__qc_master_data.sql` 幂等重跑 0 变更（主库表数 67 → 80）；
+  - 新增 `/wms_inventory/v52/**` 质检族与 `/wms_master/v52/**` 主数据族共 42 个端点，`V52ApiPerms` fail-closed；
+  - 关键约定：建单按 `min(qty_available, qty)` 冻结并按单据 `locked_qty` 解冻（`lock/unlock` 同键同引用）、让步必须走审批流、免检留痕、出库拦截独立于判定结果；
+  - 新增 `scripts/e2e-v52.mjs`（627 断言）、`scripts/e2e-v52-ui.mjs`（118 断言），`verify.sh` 与 `ui-check-pages.mjs` 接入 V5.2 环节（页面数 22 → 25，门禁 16 → 17 环节）；
+  - 修复实测问题：`judge()` UPDATE 漏写目标状态、`wms_location.update_by` 类型（存量表 bigint）、幂等重放先于状态守卫、`sample()` 先校验后落库、`trace()` 防跨货主泄漏、前端 `master.vue` 切 tab 时 `entities[tab].fields` 未兜底导致整页 render 崩溃。
 - 2026-12-30 V5.1 退货与逆向物流闭环：
   - 四张退货域表与种子数据、16 个 `/wms_inventory/v51/**` 端点、`V51ApiPerms` fail-closed 权限点；
   - 关键约定：质检不合格库存「上架即冻结」，报废处置必须「先精确解冻再扣减」（`qty_on_hand - qty_locked >= qty` 约束下不可直接扣），库存守恒按「库存行 `qty_on_hand` = 该库位 Σ `qty_change`」断言；
@@ -569,11 +609,11 @@ bash scripts/verify.sh --ci --skip-build --with-ui   # 13 环节门禁（含 UI 
 | 目录 | 内容 |
 |---|---|
 | `docs/WMS-版本路线图.md` | 版本路线图与优先级取舍 |
-| `docs/requirements/` | V1.1 / V1.2 / V2.0 / V3.1 / V3.2 / V3.3 / V4.0 / V4.1 / V5.1 需求（含边界与非目标） |
+| `docs/requirements/` | V1.1 / V1.2 / V2.0 / V3.1 / V3.2 / V3.3 / V4.0 / V4.1 / V5.1 / V5.2 需求（含边界与非目标） |
 | `docs/plans/` | 各版本实现计划与落地步骤 |
 | `docs/design/` | 设计文档（状态机、一致性、缺陷表） |
-| `docs/design/ui/` | V1.1 与 V3.1 / V3.2 / V4.1 / V5.1 交互效果图（可直接浏览器打开） |
-| `docs/sql/` | `V2.0__wms_inventory_split.sql`、`V3.1__pda_barcode_taskpool.sql`、`V3.2__site_exception_alert.sql`、`V3.2.1__shipping_label_templates.sql`、`V3.3__integration_import.sql`、`V4.0__multi_owner_scale.sql`、`V4.1__inter_warehouse_transfer_owner_isolation.sql`、`V5.1__reverse_logistics.sql` |
+| `docs/design/ui/` | V1.1 与 V3.1 / V3.2 / V4.1 / V5.1 / V5.2 交互效果图（可直接浏览器打开） |
+| `docs/sql/` | `V2.0__wms_inventory_split.sql`、`V3.1__pda_barcode_taskpool.sql`、`V3.2__site_exception_alert.sql`、`V3.2.1__shipping_label_templates.sql`、`V3.3__integration_import.sql`、`V4.0__multi_owner_scale.sql`、`V4.1__inter_warehouse_transfer_owner_isolation.sql`、`V5.1__reverse_logistics.sql`、`V5.2__qc_master_data.sql` |
 | `docs/evidence/` | 每个版本的实机截图证据 |
 | `scripts/` | 建库/迁移/备份/恢复/演练/启动/停止/e2e/对账/UI 走查/门禁 |
 | `ci/verify-pipeline.yml` | CI 流水线定义（无 git remote 的环境可直接作为 Jenkins/GitLab 模板） |
@@ -589,6 +629,7 @@ bash scripts/verify.sh --ci --skip-build --with-ui   # 13 环节门禁（含 UI 
 | 持久层 | MyBatis-Plus、MySQL 8（`wms_warehouse` 主库 + `wms_inventory` 库存库，双数据源 `@DS`） |
 | 前端 | Vue 2.7.16、Element UI 2.15、axios |
 | 验证 | 自研 e2e（Node）+ 无头浏览器 UI 走查 + 对账脚本 + `verify.sh --ci` |
+
 
 ## 排错速查
 

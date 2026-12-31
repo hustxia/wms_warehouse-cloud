@@ -99,6 +99,18 @@ export const BUSINESS_GROUPS = [
     ]
   },
   {
+    key: 'quality',
+    title: '质量管理',
+    icon: 'el-icon-s-claim',
+    color: '#f59e0b',
+    desc: '质检单 → 抽样/判定 → 让步审批 → 主数据基座',
+    pages: [
+      { path: '/v52/qc', title: '质检作业' },
+      { path: '/v52/qc-config', title: '质检基础配置' },
+      { path: '/v52/master', title: '主数据基座' }
+    ]
+  },
+  {
     key: 'stocktake',
     title: '盘点管理',
     icon: 'el-icon-s-claim',

@@ -115,6 +115,16 @@ const PAGES = [
   { name: '逆向处置与追溯', path: '/v51/disposal', dir: 'v5.1',
     expectText: ['V5.1 逆向处置与追溯', '逆向全链路追溯', '退货原因码分布'],
     expectButtons: ['查询', '重置', '追溯', '新建报废 / 换货处置'] },
+  // ---- V5.2 新增：质检作业 / 质检基础配置 / 主数据基座 ----
+  { name: '质检作业', path: '/v52/qc', dir: 'v5.2',
+    expectText: ['V5.2 质检作业', '新建质检单', '批次追溯'],
+    expectButtons: ['查询', '重置', '批次追溯', '新建质检单'] },
+  { name: '质检基础配置', path: '/v52/qc-config', dir: 'v5.2',
+    expectText: ['V5.2 质检基础配置', '抽样规则', '检验项目', '免检规则'],
+    expectButtons: ['新增抽样规则'] },
+  { name: '主数据基座', path: '/v52/master', dir: 'v5.2', noEditDialog: true,
+    expectText: ['V5.2 主数据基座', '供应商', '库位温区', '作业人员'],
+    expectButtons: ['新增供应商'] },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -276,7 +286,7 @@ async function main() {
     const openResult = await send('Runtime.evaluate', {
       expression: `(() => {
         const btns = [...document.querySelectorAll('button')];
-        const edit = btns.find(b => (b.innerText || '').trim() === '编辑');
+        const edit = ${JSON.stringify(!!page.noEditDialog)} ? null : btns.find(b => (b.innerText || '').trim() === '编辑');
         if (edit) edit.click();
         return JSON.stringify({ clicked: !!edit, text: document.body.innerText.slice(0, 200) });
       })()`, returnByValue: true,

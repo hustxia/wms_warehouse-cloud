@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>WMS V5.2 效果图 · 质检深化与主数据基座（质检作业 / 质检基础配置 / 主数据基座）</title>
+<style>
+:root{--app-primary:#e1251b;--app-primary-soft:rgba(225,37,27,.09);--bg:#f5f7fb;--line:#edf0f6;--text:#1f2937;--sub:#8a94a6;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;}
+body{background:var(--bg);color:var(--text);font-size:13px;}
+.sheet{max-width:1280px;margin:0 auto;padding:18px 20px 40px;}
+.sheet-title{display:flex;align-items:center;gap:10px;margin:22px 0 10px;color:#4b5563;font-weight:700;font-size:14px;}
+.sheet-title:first-child{margin-top:0;}
+.sheet-title i{width:6px;height:16px;border-radius:3px;background:var(--app-primary);display:inline-block;}
+.sheet-title small{color:var(--sub);font-weight:400;margin-left:auto;}
+.layout{display:flex;min-height:420px;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;}
+.sider{width:212px;background:#fff;border-right:1px solid var(--line);padding:0 10px;flex:0 0 212px;}
+.brand{display:flex;align-items:center;gap:10px;height:56px;border-bottom:1px solid #f0f3f9;}
+.brand-mark{width:32px;height:32px;line-height:32px;text-align:center;border-radius:9px;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--app-primary),#ff6a3d);}
+.brand-name{font-size:14px;font-weight:700;}.brand-sub{font-size:10px;color:#a5aec4;letter-spacing:2px;}
+.menu-group{margin:14px 8px 6px;font-size:12px;color:var(--sub);}
+.menu-item{padding:9px 12px;border-radius:8px;color:#4b5563;margin-bottom:2px;}
+.menu-item.active{background:var(--app-primary-soft);color:var(--app-primary);font-weight:600;}
+.main{flex:1;padding:14px 18px;min-width:0;}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.crumb{font-size:16px;font-weight:700;}.crumb span{font-size:12px;color:var(--sub);font-weight:400;margin-left:10px;}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px;}
+.card h3{font-size:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
+.card h3 small{color:var(--sub);font-weight:400;}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;}
+.filters input,.filters select{height:30px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#4b5563;background:#fff;min-width:118px;}
+.filters input::placeholder{color:#b6bfd0;}
+.btn{border:none;border-radius:8px;padding:7px 14px;background:var(--app-primary);color:#fff;cursor:pointer;font-size:12px;}
+.btn.ghost{background:#fff;color:#4b5563;border:1px solid #e2e7f0;}
+.btn.soft{background:var(--app-primary-soft);color:var(--app-primary);}
+table{width:100%;border-collapse:collapse;}
+th{background:#fafbfe;color:var(--sub);font-weight:500;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:12px;}
+td{padding:10px;border-bottom:1px solid #f4f6fb;font-size:12px;white-space:nowrap;vertical-align:top;}
+.num{font-variant-numeric:tabular-nums;}
+.sub{color:var(--sub);font-size:11px;}
+.tag{display:inline-block;padding:2px 9px;border-radius:6px;font-size:11px;}
+.t-blue{background:#eef4ff;color:#3b6fd4;}.t-green{background:#e9f9ef;color:#1a9e54;}.t-red{background:var(--app-primary-soft);color:var(--app-primary);}
+.t-orange{background:#fff4e6;color:#d97b12;}.t-gray{background:#f1f3f8;color:#8a94a6;}.t-purple{background:#f0edff;color:#6b4fd8;}
+.link{color:var(--app-primary);margin-right:10px;cursor:pointer;white-space:nowrap;}
+.link.muted{color:#a5aec4;}
+.pager{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:12px;color:var(--sub);font-size:12px;}
+.pager b{padding:3px 8px;border-radius:6px;background:var(--app-primary);color:#fff;font-weight:500;}
+.pager span{padding:3px 8px;border-radius:6px;background:#fff;border:1px solid #e2e7f0;}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px;}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;}
+.kpi label{font-size:12px;color:var(--sub);}.kpi b{display:block;font-size:22px;margin-top:6px;font-variant-numeric:tabular-nums;}
+.kpi small{color:var(--sub);font-size:11px;margin-left:4px;font-weight:400;}
+.kpi.hl b{color:var(--app-primary);}
+.dialog{margin-top:0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;}
+.dialog h3{font-size:14px;margin-bottom:12px;display:flex;justify-content:space-between;}
+.form{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 14px;}
+.field label{display:block;font-size:12px;color:var(--sub);margin-bottom:4px;}
+.field label i{color:var(--app-primary);font-style:normal;margin-right:2px;}
+.field input,.field select{width:100%;height:32px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#374151;background:#fff;}
+.field input[readonly]{background:#fafbfe;color:#8a94a6;}
+.field.wide{grid-column:span 2;}
+.dialog-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
+.hint{font-size:12px;color:var(--sub);line-height:1.8;}
+.steps{display:flex;gap:6px;flex-wrap:wrap;}
+.steps span{font-size:11px;padding:2px 7px;border-radius:6px;background:#f1f3f8;color:#8a94a6;}
+.steps span.done{background:#e9f9ef;color:#1a9e54;}
+.steps span.cur{background:var(--app-primary-soft);color:var(--app-primary);font-weight:600;}
+.tip{background:#f1f5f9;border-radius:8px;padding:8px 10px;font-size:12px;color:#475569;margin-bottom:10px;}
+.sub-title{font-size:13px;font-weight:600;color:#334155;margin:12px 0 6px;}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin-bottom:12px;font-size:13px;color:#64748b;}
+.tabs span{padding:6px 0;cursor:pointer;}
+.tabs span.on{color:var(--app-primary);font-weight:600;border-bottom:2px solid var(--app-primary);}
+.alert{display:flex;gap:8px;align-items:flex-start;border-radius:8px;padding:9px 12px;font-size:12px;margin-top:6px;}
+.alert.ok{background:#e9f9ef;color:#1a9e54;}
+.alert.err{background:var(--app-primary-soft);color:var(--app-primary);}
+.timeline{border-left:2px solid #e2e7f0;margin-left:6px;padding-left:14px;display:flex;flex-direction:column;gap:8px;}
+.timeline div{font-size:12px;color:#4b5563;}
+.timeline b{color:#1f2937;margin-right:6px;}
+.two-col{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;}
+</style>
+</head>
+<body>
+<div class="sheet">
+
+<!-- ============ 页面一：质检作业 ============ -->
+<div class="sheet-title"><i></i>页面一：质检作业 <small>质检单主线 · 冻结/解冻走 InventoryCoreService · 让步走内置审批流</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">QUALITY CONTROL</div></div></div>
+    <div class="menu-group">运营总览</div><div class="menu-item">运营工作台</div>
+    <div class="menu-group">入库 / 出库 / 库存</div><div class="menu-item">入库单 · 收货上架</div><div class="menu-item">出库单 · 拣货发运</div><div class="menu-item">库存台账</div>
+    <div class="menu-group">调拨管理</div><div class="menu-item">仓间调拨单</div><div class="menu-item">在途库存</div><div class="menu-item">调拨差异</div>
+    <div class="menu-group">逆向物流</div><div class="menu-item">退货预约</div><div class="menu-item">退货收货与质检</div><div class="menu-item">逆向处置与追溯</div>
+    <div class="menu-group" style="color:var(--app-primary);font-weight:600">质量管理</div>
+    <div class="menu-item active">质检作业</div><div class="menu-item">质检基础配置</div><div class="menu-item">主数据基座</div>
+  </aside>
+  <main class="main">
+    <div class="topbar"><div class="crumb">质量管理 / 质检作业<span>创建 → 抽样录入检验项 → 判定（合格 / 不合格）→ 让步接收审批 → 关闭</span></div>
+      <div><button class="btn ghost">批次追溯</button> <button class="btn">＋ 新建质检单</button></div></div>
+    <div class="kpis">
+      <div class="kpi hl"><label>待抽样质检单</label><b>3</b><small>张</small></div>
+      <div class="kpi"><label>检验中</label><b>2</b><small>张</small></div>
+      <div class="kpi"><label>待审批让步</label><b>1</b><small>单</small></div>
+      <div class="kpi"><label>出库拦截中</label><b>1</b><small>单</small></div>
+    </div>
+    <div class="card">
+      <h3>质检单查询 <small>状态机：CREATED → SAMPLING → JUDGED → CLOSED；FAIL + 让步通过 → CONCESSION</small></h3>
+      <div class="filters">
+        <input placeholder="QC..."><input placeholder="批次"><select><option>全部状态</option><option>待抽样</option><option>检验中</option><option>已判定</option><option>已关闭</option></select>
+        <select><option>全部判定</option><option>合格</option><option>不合格</option><option>让步接收</option></select>
+        <select><option>全部来源</option><option>来料质检</option><option>出库质检</option><option>退货质检</option><option>手工送检</option></select>
+        <button class="btn">查询</button><button class="btn ghost">重置</button>
+      </div>
+      <table>
+        <thead><tr><th>质检单号</th><th>来源</th><th>货主</th><th>SKU / 批次</th><th>送检 / 抽样</th><th>状态</th><th>判定</th><th>冻结</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>QC20261230000002</td><td>来料质检<div class="sub">IB-DEMO-0002</div></td><td>润滑油</td><td>WMS_WA202600001 / B20270601<div class="sub">WMS_SK202600001</div></td><td class="num">4 / 1</td><td><span class="tag t-blue">检验中</span></td><td><span class="sub">—</span></td><td><span class="tag t-gray">未冻结</span></td><td><span class="link">判定</span><span class="link">报告</span></td></tr>
+          <tr><td>QC20261230000003</td><td>出库质检<div class="sub">OB-DEMO-0001</div></td><td>润滑油</td><td>WMS_SK202600002 / —</td><td class="num">50 / 5</td><td><span class="tag t-green">已判定</span></td><td><span class="tag t-red">不合格</span></td><td><span class="tag t-gray">未冻结</span> <span class="tag t-red">出库拦截</span></td><td><span class="link">审批让步</span><span class="link">关闭</span><span class="link">解除拦截</span><span class="link">报告</span></td></tr>
+          <tr><td>QC20261230000004</td><td>来料质检<div class="sub">IB-DEMO-0003</div></td><td>V5.2 质检演示货主</td><td>WMS_SK202600003 / B20270701</td><td class="num">120 / 12</td><td><span class="tag t-green">已判定</span></td><td><span class="tag t-orange">让步接收</span></td><td><span class="tag t-green">已释放</span></td><td><span class="link">关闭</span><span class="link">报告</span></td></tr>
+        </tbody>
+      </table>
+      <div class="pager"><span>共 3 条</span><span>1</span><b>1</b></div>
+    </div>
+    <div class="two-col">
+      <div class="dialog">
+        <h3>抽样录入（检验项） <small>必检项缺失 / 结论与不合格数不一致 → 状态跃迁前拒</small></h3>
+        <div class="tip">质检单 QC20261230000002 ｜ 送检 4 ｜ 应抽样本量 1 ｜ 必检项不可取消勾选</div>
+        <table>
+          <thead><tr><th>☑</th><th>检验项</th><th>判定标准</th><th>不合格数</th><th>结论</th></tr></thead>
+          <tbody>
+            <tr><td>☑</td><td>外观检查<div class="sub">QI-APPEARANCE</div></td><td>表面无划伤、无锈蚀、无变形</td><td class="num">0</td><td><span class="tag t-green">合格</span></td></tr>
+            <tr><td>☑</td><td>包装完好<div class="sub">QI-PACKAGE</div></td><td>外箱无破损、无受潮、封口完好</td><td class="num">0</td><td><span class="tag t-green">合格</span></td></tr>
+            <tr><td>☑</td><td>数量核对<div class="sub">QI-QTY</div></td><td>实收数量与送货单一致</td><td class="num">0</td><td><span class="tag t-green">合格</span></td></tr>
+            <tr><td>☐</td><td>唛头标识<div class="sub">QI-MARK</div></td><td>唛头清晰、SKU/批次与单据一致</td><td class="num">0</td><td><span class="tag t-green">合格</span></td></tr>
+          </tbody>
+        </table>
+        <div class="form" style="grid-template-columns:1fr 1fr;margin-top:10px">
+          <div class="field"><label>检验员</label><input value="王芳"></div>
+        </div>
+        <div class="dialog-foot"><button class="btn ghost">取消</button><button class="btn">提交抽样结果</button></div>
+      </div>
+      <div class="dialog">
+        <h3>申请让步接收 <small>仅 FAIL 可申请；审批通过前判定不变</small></h3>
+        <div class="tip">质检单 QC20261230000003 判定为不合格（FAIL），让步接收需提交审批（仓储主管）</div>
+        <div class="field" style="margin-bottom:10px"><label><i>*</i>让步理由</label><input value="划伤不影响装配使用，客户同意让步接收"></div>
+        <div class="field"><label>客户同意人</label><input value="杭州星辰服饰-林娜"></div>
+        <div class="dialog-foot"><button class="btn ghost">取消</button><button class="btn">提交让步申请</button></div>
+        <div class="sub-title">让步接收审批（仓储主管）</div>
+        <div class="hint">通过 → 判定改 CONCESSION 并按记录数量解冻；拒绝 → 维持 FAIL 与冻结；无 warehouse_manager 角色审批被内置流拒绝（403）。</div>
+      </div>
+    </div>
+    <div class="dialog" style="margin-top:14px">
+      <h3>质检报告 <small>报告 = 表头 + 检验项结果 + 让步记录 + 批次追溯链，支持打印</small></h3>
+      <div class="sub-title">质检报告 QC20261230000003</div>
+      <table>
+        <thead><tr><th>货主</th><th>仓库</th><th>SKU</th><th>送检 / 抽样</th><th>来源</th><th>状态 / 判定</th><th>检验员 / 判定人</th></tr></thead>
+        <tbody><tr><td>润滑油</td><td>演示仓</td><td>WMS_SK202600002</td><td class="num">50 / 5</td><td>OUTGOING · OB-DEMO-0001</td><td>已关闭 / 让步接收</td><td>王芳 / 王芳</td></tr></tbody>
+      </table>
+      <div class="sub-title">批次追溯链</div>
+      <div class="timeline">
+        <div><b>质检单</b> QC20261230000003 · OUTGOING / OB-DEMO-0001</div>
+        <div><b>批次</b> — · SKU 1002</div>
+        <div><b>让步申请</b> CON20261230000001 · 状态 2 / 划伤不影响装配使用</div>
+      </div>
+    </div>
+  </main>
+</div>
+</div>
+
+<!-- ============ 页面二：质检基础配置 ============ -->
+<div class="sheet-title"><i></i>页面二：质检基础配置 <small>抽样规则（加规则零 DDL）· 检验项目 · 免检规则</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">QC CONFIG</div></div></div>
+    <div class="menu-group">质量管理</div>
+    <div class="menu-item">质检作业</div><div class="menu-item active">质检基础配置</div><div class="menu-item">主数据基座</div>
+    <div class="menu-group">其他域</div><div class="menu-item">逆向物流</div><div class="menu-item">仓间调拨</div>
+  </aside>
+  <main class="main">
+    <div class="topbar"><div class="crumb">质量管理 / 质检基础配置<span>抽样规则（AQL / 固定比例）· 检验项目（按品类配置判定标准与必检）· 免检规则（按 SKU 或供应商，命中必留痕）</span></div></div>
+    <div class="card">
+      <div class="tabs"><span class="on">抽样规则</span><span>检验项目</span><span>免检规则</span></div>
+      <div class="filters">
+        <input placeholder="规则编码"><button class="btn">查询</button><button class="btn">＋ 新增抽样规则</button>
+      </div>
+      <table>
+        <thead><tr><th>规则编码</th><th>规则名称</th><th>适用品类</th><th>AQL 等级</th><th>抽样比例</th><th>样本映射 JSON</th><th>启用</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>R-DEFAULT</td><td>默认固定比例 10%</td><td>默认（品类 0）</td><td>—</td><td class="num">0.1000</td><td>—</td><td><span class="tag t-green">启用</span></td><td><span class="link">编辑</span><span class="link">删除</span></td></tr>
+          <tr><td>R-AQL-1.0</td><td>AQL 1.0 严格检验</td><td>默认（品类 0）</td><td>1.0</td><td class="num">0.2500</td><td>{"1":1,"50":5,"200":20,"1000":80}</td><td><span class="tag t-green">启用</span></td><td><span class="link">编辑</span><span class="link">删除</span></td></tr>
+          <tr><td>R-AQL-2.5</td><td>AQL 2.5 一般检验</td><td>默认（品类 0）</td><td>2.5</td><td class="num">0.4000</td><td>—</td><td><span class="tag t-green">启用</span></td><td><span class="link">编辑</span><span class="link">删除</span></td></tr>
+        </tbody>
+      </table>
+      <div class="pager"><span>共 3 条</span><span>1</span><b>1</b></div>
+    </div>
+    <div class="two-col">
+      <div class="dialog">
+        <h3>新增抽样规则 <small>品类精确规则优先于默认规则(0)；样本表取 ≤ 送检量最大键</small></h3>
+        <div class="form" style="grid-template-columns:1fr 1fr">
+          <div class="field"><label><i>*</i>规则编码</label><input value="R-AQL-1.5"></div>
+          <div class="field"><label><i>*</i>规则名称</label><input value="高价值来料严格档"></div>
+          <div class="field"><label>适用品类 ID</label><input value="43"></div>
+          <div class="field"><label>AQL 等级</label><input value="1.5"></div>
+          <div class="field"><label><i>*</i>抽样比例</label><input value="0.2500"></div>
+          <div class="field"><label>样本映射</label><input value="{&quot;1&quot;:1,&quot;50&quot;:5,&quot;200&quot;:20}"></div>
+          <div class="field"><label>启用</label><select><option>启用</option><option>停用</option></select></div>
+          <div class="field"><label>备注</label><input value=""></div>
+        </div>
+        <div class="dialog-foot"><button class="btn ghost">取消</button><button class="btn">保存</button></div>
+      </div>
+      <div class="dialog">
+        <h3>免检规则（按 SKU / 供应商） <small>命中直接 JUDGED + PASS，并写 wms_qc_exempt_log 留痕</small></h3>
+        <table>
+          <thead><tr><th>类型</th><th>免检对象</th><th>免检依据</th><th>启用</th><th>操作</th></tr></thead>
+          <tbody>
+            <tr><td><span class="tag t-blue">按 SKU</span></td><td>WMS_SK202600007 润滑油</td><td>长期供货质量稳定，按年度协议免检</td><td><span class="tag t-green">启用</span></td><td><span class="link">编辑</span><span class="link">删除</span></td></tr>
+            <tr><td><span class="tag t-purple">按供应商</span></td><td>华东钢材有限公司</td><td>年度合格供应商，免检直通</td><td><span class="tag t-green">启用</span></td><td><span class="link">编辑</span><span class="link">删除</span></td></tr>
+          </tbody>
+        </table>
+        <div class="hint" style="margin-top:10px">同一 (类型, 对象) 只能配置一条；SKU 免检优先于供应商免检；停用 / 删除后下一次建单即不再免检。</div>
+      </div>
+    </div>
+  </main>
+</div>
+</div>
+
+<!-- ============ 页面三：主数据基座 ============ -->
+<div class="sheet-title"><i></i>页面三：主数据基座 <small>六类全局档案 + 库位温区属性与温区隔离校验（不一致 / 混放都拦截）</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">MASTER DATA</div></div></div>
+    <div class="menu-group">质量管理</div>
+    <div class="menu-item">质检作业</div><div class="menu-item">质检基础配置</div><div class="menu-item active">主数据基座</div>
+    <div class="menu-group">其他域</div><div class="menu-item">逆向物流</div><div class="menu-item">仓间调拨</div>
+  </aside>
+  <main class="main">
+    <div class="topbar"><div class="crumb">质量管理 / 主数据基座<span>供应商 / 客户 / 承运商 / 包装单位（换算率）/ 班组 / 作业人员 六类全局档案 + 库位温区属性与温区隔离校验</span></div></div>
+    <div class="card">
+      <div class="tabs"><span class="on">供应商</span><span>客户</span><span>承运商</span><span>包装单位</span><span>班组</span><span>作业人员</span><span>库位温区</span></div>
+      <div class="filters">
+        <input placeholder="关键词（编码 / 名称）"><button class="btn">查询</button><button class="btn">＋ 新增供应商</button>
+      </div>
+      <table>
+        <thead><tr><th>编码</th><th>名称</th><th>联系人</th><th>电话</th><th>状态</th><th>备注</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>SUP-20260001</td><td>华东钢材有限公司</td><td>张敏</td><td>0512-66601001</td><td><span class="tag t-green">启用</span></td><td>钢材主供应商</td><td><span class="link">编辑</span><span class="link">删除</span></td></tr>
+          <tr><td>SUP-20260002</td><td>苏州包装材料厂</td><td>周敏</td><td>0512-66602002</td><td><span class="tag t-green">启用</span></td><td>纸箱与标签耗材</td><td><span class="link">编辑</span><span class="link">删除</span></td></tr>
+          <tr><td>SUP-20260003</td><td>上海紧固件贸易</td><td>吴刚</td><td>021-55503003</td><td><span class="tag t-green">启用</span></td><td>标准紧固件</td><td><span class="link">编辑</span><span class="link">删除</span></td></tr>
+        </tbody>
+      </table>
+      <div class="pager"><span>共 3 条</span><span>1</span><b>1</b></div>
+    </div>
+    <div class="two-col">
+      <div class="dialog">
+        <h3>编辑供应商 <small>编码唯一；被入库单引用的供应商拒绝删除，请改为停用</small></h3>
+        <div class="form" style="grid-template-columns:1fr 1fr">
+          <div class="field"><label><i>*</i>供应商编码</label><input value="SUP-20260001"></div>
+          <div class="field"><label><i>*</i>供应商名称</label><input value="华东钢材有限公司"></div>
+          <div class="field"><label>联系人</label><input value="张敏"></div>
+          <div class="field"><label>电话</label><input value="0512-66601001"></div>
+          <div class="field wide"><label>地址</label><input value="江苏省苏州市工业园区"></div>
+          <div class="field"><label>启用</label><select><option>启用</option><option>停用</option></select></div>
+          <div class="field"><label>备注</label><input value="钢材主供应商"></div>
+        </div>
+        <div class="dialog-foot"><button class="btn ghost">取消</button><button class="btn">保存</button></div>
+      </div>
+      <div class="dialog">
+        <h3>温区隔离校验 <small>SKU 温区 = 库位温区，且库位已存库存同温区</small></h3>
+        <div class="form" style="grid-template-columns:1fr 1fr">
+          <div class="field"><label><i>*</i>SKU</label><input value="WMS_SK202600001  [NORMAL]"></div>
+          <div class="field"><label><i>*</i>库位</label><input value="V51-R-BAD  [CHILL]"></div>
+        </div>
+        <div class="alert err">SKU 存储温区 NORMAL 与库位温区 CHILL 不一致，不可上架<div class="sub">SKU 温区 NORMAL / 库位温区 CHILL / 库位现存温区 无</div></div>
+        <div class="alert ok">温区兼容，可上架<div class="sub">SKU 温区 NORMAL / 库位温区 NORMAL / 库位现存温区 NORMAL</div></div>
+        <div class="alert err">该库位已存放其他温区(CHILL)库存，禁止混放<div class="sub">SKU 温区 NORMAL / 库位温区 NORMAL / 库位现存温区 CHILL,NORMAL</div></div>
+        <div class="dialog-foot"><button class="btn">校验</button></div>
+        <div class="hint">库位温区可在「库位温区」页签对单个库位设置（NORMAL / CHILL / FROZEN / HAZMAT）；冻品与危化不得与常温混放。</div>
+      </div>
+    </div>
+  </main>
+</div>
+</div>
+
+</div>
+</body>
+</html>
