@@ -96,6 +96,16 @@ const routes = [
       { path: 'disposal', name: 'V51Disposal', component: () => import('@/views/v51/disposal.vue'), meta: { title: '逆向处置与追溯' } }
     ]
   },
+  {
+    path: '/v52',
+    component: Layout,
+    meta: { title: 'V5.2 质检深化与主数据基座' },
+    children: [
+      { path: 'qc', name: 'V52Qc', component: () => import('@/views/v52/qc.vue'), meta: { title: '质检作业' } },
+      { path: 'qc-config', name: 'V52QcConfig', component: () => import('@/views/v52/qc-config.vue'), meta: { title: '质检基础配置' } },
+      { path: 'master', name: 'V52Master', component: () => import('@/views/v52/master.vue'), meta: { title: '主数据基座' } }
+    ]
+  },
   ...genRoutes
 ]
 

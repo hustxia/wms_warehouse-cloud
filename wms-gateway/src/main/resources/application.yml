@@ -32,10 +32,10 @@ spring:
         - id: wms-system-notify
           uri: lb://wms-system
           predicates: [ "Path=/notify/**" ]
-        # 基础资料（V3.3 增加主数据 Excel 导入）
+        # 基础资料（V3.3 增加主数据 Excel 导入；V5.2 增加 /wms_master/** 主数据基座）
         - id: wms-master
           uri: lb://wms-master
-          predicates: [ "Path=/wms_warehouse/**,/wms_zone/**,/wms_location/**,/wms_owner/**,/wms_sku/**,/wms_master_import/**" ]
+          predicates: [ "Path=/wms_warehouse/**,/wms_zone/**,/wms_location/**,/wms_owner/**,/wms_sku/**,/wms_master_import/**,/wms_master/**" ]
         # 入库（V3.2 增加月台与预约收货）
         - id: wms-inbound
           uri: lb://wms-inbound
