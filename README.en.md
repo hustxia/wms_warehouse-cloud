@@ -4,7 +4,7 @@
 
 [中文](README.md) | [English](README.en.md)
 
-📌 [Quick Start](#quick-start) · [Highlights](#highlights) · [Architecture](#architecture) · [Docs](#docs) · [Contributing](#contributing) · [License](#license)
+📌 [Quick Start](#quick-start) · [Highlights](#highlights) · [Architecture](#architecture) · [Docs](#docs) · [Contributing](#contributing) · [Author & Donation](#author--contact) · [License](#license)
 
 ![Java](https://img.shields.io/badge/Java-21-orange.svg) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg) ![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg) ![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1-d77310.svg) ![e2e](https://img.shields.io/badge/e2e-5037%2F5037%20passing-brightgreen.svg) ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
 
@@ -12,11 +12,11 @@
 
 > **For Java microservice teams that need production-grade inventory consistency.**
 >
-> Not another CRUD demo: a single inventory write entry, FEFO batch allocation, RocketMQ transactional messages, HMAC-signed internal APIs, PDA scanning checks, multi-owner isolation, reverse logistics and QC closed loops — guarded by **4,297 end-to-end assertions and a 17-stage CI gate**.
+> Not another CRUD demo: a single inventory write entry, FEFO batch allocation, RocketMQ transactional messages, HMAC-signed internal APIs, PDA scanning checks, multi-owner isolation, reverse logistics and QC closed loops — guarded by **5,037 end-to-end assertions and an 18-stage CI gate**.
 
 ## What it is
 
-Split from a monolith into **8 Spring Cloud services** with **80 master tables + a separate `wms_inventory` database**. It covers receiving and put-away, allocation/picking/shipping, stocktaking, inter-warehouse transfer, returns, QC sampling and master data.
+Split from a monolith into **8 Spring Cloud services** with **93 master tables + a separate `wms_inventory` database**. It covers receiving and put-away, allocation/picking/shipping, stocktaking, inter-warehouse transfer, returns, QC sampling and master data.
 
 <img src="docs/evidence/ui/首页工作台.png" width="70%" alt="Dashboard: inventory overview and workflow navigation">
 
@@ -88,6 +88,22 @@ flowchart TB
 ## Contributing
 
 Run `bash scripts/verify.sh --ci --skip-build --with-ui` before submitting a PR. See [CONTRIBUTING.md](.github/CONTRIBUTING.md) and [Issues](https://github.com/hustxia/wms_warehouse-cloud/issues).
+
+## Author & Contact
+
+- **Author**: Xiayuhong (GitHub [@hustxia](https://github.com/hustxia)), independent developer focused on open-source Java microservices and enterprise business systems;
+- **GitHub**: <https://github.com/hustxia>;
+- **Email**: <hustxiayuhong@126.com> — for bug reports, technical questions or collaboration. Please include the problem description, runtime environment (JDK / MySQL versions) and reproduction steps. Chinese email is preferred;
+- **Issues / PRs**: <https://github.com/hustxia/wms_warehouse-cloud/issues>. Please run `bash scripts/verify.sh --ci --skip-build --with-ui` before submitting.
+
+## Donation
+
+This project is free and open source under Apache License 2.0 — no commercial edition, no feature held back. If it saved you time or helped you avoid a pitfall, you can support its maintenance via:
+
+- **GitHub Sponsors**: <https://github.com/sponsors/hustxia> (monthly or one-time);
+- **Free support matters just as much**: give it a ⭐ **Star**, report an **Issue**, send a **PR**, or share it with a colleague who needs it.
+
+> Donations are entirely voluntary and come with no service commitment; they never affect how Issues or PRs are handled.
 
 ## License
 

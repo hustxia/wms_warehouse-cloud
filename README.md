@@ -4,7 +4,7 @@
 
 [中文](README.md) | [English](README.en.md)
 
-📌 [快速开始](#快速开始) · [核心亮点](#核心亮点) · [界面速览](#界面速览) · [架构速览](#架构速览) · [文档](#文档) · [适合谁](#适合谁与不适合谁) · [贡献](#贡献与反馈) · [许可证](#许可证)
+📌 [快速开始](#快速开始) · [核心亮点](#核心亮点) · [界面速览](#界面速览) · [架构速览](#架构速览) · [文档](#文档) · [适合谁](#适合谁与不适合谁) · [贡献](#贡献与反馈) · [作者与捐赠](#作者与联系) · [许可证](#许可证)
 
 ![Java](https://img.shields.io/badge/Java-21-orange.svg) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg) ![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg) ![Nacos](https://img.shields.io/badge/Nacos-注册中心%2B配置-1f7fd6.svg) ![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1%20事务消息-d77310.svg) ![MySQL](https://img.shields.io/badge/MySQL-8.0-4479a1.svg) ![e2e](https://img.shields.io/badge/e2e-5037%2F5037%20passing-brightgreen.svg) ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
 
@@ -162,6 +162,22 @@ flowchart TB
 - 提交前请跑 `bash scripts/verify.sh --ci --skip-build --with-ui`，保证门禁全绿；
 - 发现 Bug 或有建模建议，欢迎提 [Issue](https://github.com/hustxia/wms_warehouse-cloud/issues) / PR，模板见 `.github/`，约定见 [CONTRIBUTING.md](.github/CONTRIBUTING.md)；
 - 每个设计"取舍"都在 `docs/` 留了记录，欢迎补充踩坑与验证证据。
+
+## 作者与联系
+
+- **作者**：夏玉红（GitHub [@hustxia](https://github.com/hustxia)），独立开发者，专注 Java 微服务与企业级业务系统开源；
+- **GitHub 主页**：<https://github.com/hustxia>（项目更新都会在主页同步，欢迎关注）；
+- **邮箱**：<hustxiayuhong@126.com>（Bug 反馈、技术交流、合作咨询均可；来信请尽量写清问题描述、运行环境（JDK / MySQL 版本）与复现步骤，中文邮件即可）；
+- **Issue / PR**：<https://github.com/hustxia/wms_warehouse-cloud/issues>，提交前先跑一遍 `bash scripts/verify.sh --ci --skip-build --with-ui` 保证门禁全绿。
+
+## 项目捐赠
+
+本项目基于 Apache License 2.0 长期免费开源，不设商业版，也不藏核心功能。如果它帮你少踩了坑、省下了时间，欢迎通过以下方式支持作者持续维护：
+
+- **GitHub Sponsors**：<https://github.com/sponsors/hustxia>（可按月或一次性赞助）；
+- **不花钱的支持同样重要**：点一个 ⭐ **Star**、把遇到的问题提成 **Issue**、修一个 Bug 提 **PR**、把项目推荐给正好需要的同事。
+
+> 捐赠完全自愿，不附带任何服务承诺，也不影响 Issue / PR 的正常处理；赞助将用于测试环境与持续维护投入。
 
 ## 许可证
 
