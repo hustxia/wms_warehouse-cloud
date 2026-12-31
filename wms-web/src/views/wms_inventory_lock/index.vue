@@ -35,8 +35,8 @@
         <el-table-column prop="id" label="ID" width="180" />
         <el-table-column prop="lockNo" label="锁定流水号" min-width="140" show-overflow-tooltip />
         <el-table-column prop="inventoryId" label="库存" width="110" align="right" show-overflow-tooltip />
-        <el-table-column prop="skuId" label="SKU ID" width="124" align="right" show-overflow-tooltip />
-        <el-table-column prop="locationId" label="库位" width="110" align="right" show-overflow-tooltip />
+        <el-table-column prop="skuName" label="SKU" width="124" align="right" show-overflow-tooltip />
+        <el-table-column prop="locationCode" label="库位" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="lockedQty" label="锁定数量" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="refOrderNo" label="关联订单号" min-width="140" show-overflow-tooltip />
         <el-table-column prop="lockType" label="锁定类型" min-width="260" show-overflow-tooltip
@@ -153,12 +153,12 @@
           <span class="detail-value">{{ detail.inventoryId }}</span>
         </div>
         <div class="detail-row">
-          <span class="detail-label">SKU ID</span>
-          <span class="detail-value">{{ detail.skuId }}</span>
+          <span class="detail-label">SKU</span>
+          <span class="detail-value">{{ detail.skuName }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">库位</span>
-          <span class="detail-value">{{ detail.locationId }}</span>
+          <span class="detail-value">{{ detail.locationCode }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">锁定数量</span>

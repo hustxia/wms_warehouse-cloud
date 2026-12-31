@@ -33,8 +33,8 @@
         empty-text="暂无数据"
       >
         <el-table-column prop="id" label="ID" width="180" />
-        <el-table-column prop="warehouseId" label="所属仓库" width="124" align="right" show-overflow-tooltip />
-        <el-table-column prop="zoneId" label="所属库区" width="124" align="right" show-overflow-tooltip />
+        <el-table-column prop="warehouseName" label="所属仓库" width="124" align="right" show-overflow-tooltip />
+        <el-table-column prop="zoneName" label="所属库区" width="124" align="right" show-overflow-tooltip />
         <el-table-column prop="locationCode" label="库位编码" min-width="140" show-overflow-tooltip />
         <el-table-column prop="locationType" label="类型" min-width="236" show-overflow-tooltip
           :formatter="(row) => enumText('locationType', row.locationType)" />
@@ -155,11 +155,11 @@
         </div>
         <div class="detail-row">
           <span class="detail-label">所属仓库</span>
-          <span class="detail-value">{{ detail.warehouseId }}</span>
+          <span class="detail-value">{{ detail.warehouseName }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">所属库区</span>
-          <span class="detail-value">{{ detail.zoneId }}</span>
+          <span class="detail-value">{{ detail.zoneName }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">库位编码</span>

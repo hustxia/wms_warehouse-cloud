@@ -36,9 +36,9 @@
         <el-table-column prop="id" label="ID" width="180" />
         <el-table-column prop="orderNo" label="出库单号" min-width="140" show-overflow-tooltip />
         <el-table-column prop="orderType" label="类型" min-width="260" show-overflow-tooltip />
-        <el-table-column prop="warehouseId" label="仓库" width="110" align="right" show-overflow-tooltip />
-        <el-table-column prop="ownerId" label="货主" width="110" align="right" show-overflow-tooltip />
-        <el-table-column prop="customerId" label="客户" width="110" align="right" show-overflow-tooltip />
+        <el-table-column prop="warehouseName" label="仓库" width="110" align="right" show-overflow-tooltip />
+        <el-table-column prop="ownerName" label="货主" width="110" align="right" show-overflow-tooltip />
+        <el-table-column prop="customerName" label="客户" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="refNo" label="外部单号" min-width="222" show-overflow-tooltip />
         <el-table-column prop="status" label="状态" min-width="260" show-overflow-tooltip />
         <el-table-column prop="priority" label="优先级" width="110" align="right" show-overflow-tooltip />
@@ -165,15 +165,15 @@
         </div>
         <div class="detail-row">
           <span class="detail-label">仓库</span>
-          <span class="detail-value">{{ detail.warehouseId }}</span>
+          <span class="detail-value">{{ detail.warehouseName }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">货主</span>
-          <span class="detail-value">{{ detail.ownerId }}</span>
+          <span class="detail-value">{{ detail.ownerName }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">客户</span>
-          <span class="detail-value">{{ detail.customerId }}</span>
+          <span class="detail-value">{{ detail.customerName }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">外部单号</span>

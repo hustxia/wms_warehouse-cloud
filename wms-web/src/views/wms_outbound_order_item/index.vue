@@ -35,7 +35,7 @@
         <el-table-column prop="id" label="ID" width="180" />
         <el-table-column prop="orderId" label="出库单" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="lineNo" label="行号" width="110" align="right" show-overflow-tooltip />
-        <el-table-column prop="skuId" label="SKU ID" width="124" align="right" show-overflow-tooltip />
+        <el-table-column prop="skuName" label="SKU" width="124" align="right" show-overflow-tooltip />
         <el-table-column prop="batchNo" label="批次号" min-width="140" show-overflow-tooltip />
         <el-table-column prop="orderQty" label="订单数量" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="allocatedQty" label="已分配数量" width="110" align="right" show-overflow-tooltip />
@@ -144,8 +144,8 @@
           <span class="detail-value">{{ detail.lineNo }}</span>
         </div>
         <div class="detail-row">
-          <span class="detail-label">SKU ID</span>
-          <span class="detail-value">{{ detail.skuId }}</span>
+          <span class="detail-label">SKU</span>
+          <span class="detail-value">{{ detail.skuName }}</span>
         </div>
         <div class="detail-row">
           <span class="detail-label">批次号</span>

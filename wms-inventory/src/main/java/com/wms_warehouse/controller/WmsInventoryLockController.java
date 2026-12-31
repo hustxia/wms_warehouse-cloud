@@ -8,6 +8,7 @@ import com.wms_warehouse.service.WmsInventoryLockService;
 import com.wms_warehouse.entity.WmsInventoryLock;
 import com.wms_warehouse.vo.WmsInventoryLockVO;
 import com.wms_warehouse.common.result.Result;
+import com.wms_warehouse.common.ref.RefNameResolver;
 import com.wms_warehouse.common.log.Log;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -54,6 +55,9 @@ public class WmsInventoryLockController {
     // Service 注入无条件保留（理由见 import 区注释）
     @Autowired
     private WmsInventoryLockService wmsInventoryLockService;
+
+    @Autowired
+    private RefNameResolver refNameResolver;
     @Autowired
     private com.wms_warehouse.common.util.DictTexts dictTexts;
     // <gen:begin key="controller-body">
@@ -75,6 +79,7 @@ public Result<Page<WmsInventoryLockVO>> page(@RequestBody WmsInventoryLockPageDT
             })
             .toList();
     voPage.setRecords(records);
+    fillRefNames(records);
     return Result.ok(voPage);
 }
 
@@ -133,6 +138,7 @@ public Result<WmsInventoryLockVO> getById(@PathVariable("id") Long id) {
     }
     WmsInventoryLockVO vo = new WmsInventoryLockVO();
     BeanUtils.copyProperties(entity, vo);
+    fillRefNames(List.of(vo));
     return Result.ok(vo);
 }
 
@@ -181,4 +187,9 @@ public Result<Void> delete(@PathVariable("id") Long id) {
         return value.isEmpty() ? null : value;
     }
     // ===== 以下为手写区：自定义接口写在这里，重新生成不会被覆盖 =====
+    /** 关联字段名称回填：页面只显示 id 不显示名称的问题统一在这里修 */
+    private void fillRefNames(List<WmsInventoryLockVO> rows) {
+        refNameResolver.fillSkus(rows, WmsInventoryLockVO::getSkuId, WmsInventoryLockVO::setSkuName);
+        refNameResolver.fillLocations(rows, WmsInventoryLockVO::getLocationId, WmsInventoryLockVO::setLocationCode);
+    }
 }

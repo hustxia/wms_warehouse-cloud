@@ -205,6 +205,10 @@ section "6.10/9 e2e（V5.4 增值服务与组合加工：F-01~F-13）"
 ( cd "$ROOT" && node scripts/e2e-v54.mjs )
 pass "V5.4 全量断言通过（增值工单与完工门禁 / 组套拆套 / 耗料与三口径计价 / 越库虚拟通道与直通集货位 / 寄售 owner_type 隔离与独立台账 / 生产入出库 / MES 双幂等 / 三族权限 fail-closed）"
 
+section "6.11/9 e2e（bugfix：页面关联字段显示名称而非裸 ID）"
+( cd "$ROOT" && node scripts/e2e-ref-names.mjs )
+pass "关联名称回填全量通过（17 页 /page + /{id} 名称字段非空、与主数据一致、悬空外键退回原 ID）"
+
 section "7/9 对账与冲销"
 ( cd "$ROOT" && node scripts/reconcile.mjs --selftest )
 pass "造差异 → 冲销（含幂等）→ 0 条差异"
