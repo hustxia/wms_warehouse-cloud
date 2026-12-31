@@ -1,0 +1,64 @@
+# 架构总览与技术栈
+
+> 模块职责、服务拓扑与选型说明。
+
+## 功能全景
+
+| 模块              | 端口   | 职责                                                                                                                                                          | 主要表                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wms-common`    | -    | 公共基座：Result/BaseEntity/TokenStore/AuthContextFilter/日志切面/数据权限/状态机/幂等/HMAC 签名/MQ 台账/CSV 导出                                                                   | -                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `wms-system`    | 8141 | 登录鉴权（图形验证码）、字典、操作/登录日志、内置审批流、站内通知                                                                                                                           | `sys_*`、`notify_*`(V3.2)                                                                                                                                                                                                                                                                                                                                                                                                |
+| `wms-master`    | 8142 | 基础资料：仓库/库区/库位/货主/SKU；供应商/客户/承运商/包装单位/班组/人员、库位温区与温区校验（V5.2）                                                                                                  | `wms_warehouse/zone/location/owner/sku`、`wms_supplier/customer/carrier/pack_unit/team/staff`（V5.2）                                                                                                                                                                                                                                                                                                                      |
+| `wms-inbound`   | 8143 | 入库：收货→上架；月台与预约收货（V3.2）                                                                                                                                      | `wms_inbound_order(+item)/receipt_record/putaway_task`、`wms_dock`/`wms_receipt_appointment`                                                                                                                                                                                                                                                                                                                             |
+| `wms-outbound`  | 8144 | 出库：分配→拣货→发运；波次、打包称重、集货装车、订单三池（V3.2）                                                                                                                         | `wms_outbound_order(+item)/pick_task/wave/shipment`、`wms_package`/`wms_load_order`                                                                                                                                                                                                                                                                                                                                      |
+| `wms-inventory` | 8145 | 库存中心：唯一写入口、FEFO、盘点；异常单/调整单/预警/盘点计划/报表/看板（V3.2）；outbox/追溯/账单/建议/质检冻结/看板（V4.0）；仓间调拨、在途与差异（V4.1）；退货预约、退货收货与质检、逆向处置与追溯（V5.1）；质检单/抽样规则/检验项/免检规则/让步审批/报告与追溯（V5.2） | `wms_inventory/lock/txn/allocation/stocktake_*/transfer_order` + 12 张 V3.2 表 + 多货主/outbox/追溯/账单/建议/质检表（V4.0）+ `wms_wh_transfer`/`wms_transit_stock`/`wms_transfer_diff`（V4.1）+ `wms_return_reason`/`wms_return_request`/`wms_return_receipt`/`wms_return_disposal`（V5.1）+ 主库 `wms_qc_sampling_rule`/`wms_qc_inspect_item`/`wms_qc_order`/`wms_qc_item`/`wms_qc_concession`/`wms_qc_exemption`/`wms_qc_exempt_log`（V5.2） |
+| `wms-pda`       | 8146 | 条码/PDA 作业 + 任务池/绩效/看板（V3.1/V3.2）                                                                                                                            | `wms_barcode_rule/label_template/task_pool/pda_check_record`                                                                                                                                                                                                                                                                                                                                                            |
+| `wms-gateway`   | 8100 | 统一入口，按路径前缀路由（`lb://服务名`）、统一鉴权、TraceId                                                                                                                       | -                                                                                                                                                                                                                                                                                                                                                                                                                       |
+
+前端：Vue 2.7 + Element UI，源码在本仓库 `wms-web/`（与云仓服务同仓发布，代理指向网关 8100）；含 `/pda` 移动端 PWA、`/v32` 9 个运营页面、`/v33` 开放接口/导入/打印 3 页、`/v40` 看板/账单追溯/建议质检补偿 3 页、`/v41` 调拨 3 页、`/v51` 退货预约/退货收货与质检/逆向处置与追溯 3 页、`/v52` 质检作业/质检基础配置/主数据基座 3 页，以及按业务链路重组的 11 个业务域 43 个页面（运营总览/入库/出库/库存/调拨/逆向物流/质量管理/盘点/基础资料/监控/集成，分组真源 `wms-web/src/router/menu-groups.js`）、运营工作台首页与分屏登录页。
+
+## 架构总览
+
+```mermaid
+flowchart TB
+  WEB[wms-web · Vue 2.7 · 9040<br/>PC 后台 + /pda 移动端 + /v32 运营] --> GW[wms-gateway · 8100<br/>统一鉴权 / TraceId]
+
+  subgraph SRV["Spring Cloud 微服务（Nacos 注册发现）"]
+    SYS[wms-system 8141<br/>鉴权/字典/日志/审批流/通知]
+    MST[wms-master 8142<br/>仓库/库区/库位/SKU]
+    INB[wms-inbound 8143<br/>收货→上架 / 月台预约]
+    OUT[wms-outbound 8144<br/>分配→拣货→发运 / 打包装车]
+    INV[wms-inventory 8145<br/>库存唯一入口 / FEFO / 盘点 / 报表看板]
+    PDA[wms-pda 8146<br/>条码 / 任务池 / PDA 作业]
+  end
+
+  GW --> SYS & MST & INB & OUT & INV & PDA
+  INB -- "Feign /internal/**（HMAC 签名）" --> INV
+  OUT -- "Feign /internal/**（HMAC 签名）" --> INV
+  PDA -- "Feign /internal/**（HMAC 签名）" --> INB & OUT & INV
+  INB & OUT & PDA -- "Feign /internal/master/**" --> MST
+  INB & OUT -. "事务消息" .-> MQ[(RocketMQ 5.3.1<br/>WMS_INVENTORY_EVENT)]
+  MQ -. "消费/幂等落库" .-> INV
+  SRV --> DB[(MySQL 8 · wms_warehouse<br/>业务表 + sys_* + MQ 台账)]
+  INV --> INVDB[(MySQL 8 · wms_inventory<br/>库存域 7 表 + 消费幂等)]
+```
+
+## 关键设计
+
+## 鉴权：拆分零改造的关键
+
+单体鉴权是 **DB 会话式**：`/auth/login` 签发 token 写 `sys_session`，各请求由 `AuthContextFilter` + `TokenStore`（内存缓存 60s + 回源查库）校验。  
+拆分后所有服务共库、`sys_session` 谁都能查 → **网关不鉴权、各业务服务本地校验**，公共鉴权代码原样下沉 `wms-common`，一行没改。  
+V2.0 起进一步收紧：网关 `GatewayAuthFilter` 统一校验 Bearer 并透传 `X-User-Name`；`/internal/**` 需 `X-Internal-Caller/Timestamp/Nonce/Signature`（HMAC-SHA256，5 分钟窗口，nonce 落唯一键防重放）；`PermissionChecker` 映射缺失读写都拒绝。
+
+## 技术栈
+
+| 层 | 选型 |
+|---|---|
+| 语言/运行时 | Java 21 |
+| 框架 | Spring Boot 3.2.5、Spring Cloud 2023.0.3、Spring Cloud Alibaba 2023.0.1.3（Nacos） |
+| 网关/调用 | Spring Cloud Gateway、OpenFeign（含 HMAC 签名拦截器） |
+| 消息 | RocketMQ 5.3.1（事务消息、死信、幂等消费） |
+| 持久层 | MyBatis-Plus、MySQL 8（`wms_warehouse` 主库 + `wms_inventory` 库存库，双数据源 `@DS`） |
+| 前端 | Vue 2.7.16、Element UI 2.15、axios |
+| 验证 | 自研 e2e（Node）+ 无头浏览器 UI 走查 + 对账脚本 + `verify.sh --ci` |
