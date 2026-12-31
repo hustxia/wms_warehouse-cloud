@@ -197,6 +197,10 @@ section "6.8/9 e2e（V5.2 质检深化与主数据基座：F-01~F-14）"
 ( cd "$ROOT" && node scripts/e2e-v52.mjs )
 pass "V5.2 全量断言通过（主数据六档案与温区隔离 / 质检单主线冻结抽样判定 / 让步审批角色校验 / 抽样规则 / 检验项 / 免检留痕 / 报告追溯 / 货主隔离 / 库存守恒）"
 
+section "6.9/9 e2e（V5.3 作业补缺与审批挂载：F-01~F-16）"
+( cd "$ROOT" && node scripts/e2e-v53.mjs )
+pass "V5.3 全量断言通过（出库审核节点 / 调拨申请审批挂载 V4.1 / 货主调拨 / 补货下架整理 / 波次模板 / 拣货合并 / 盲收与 PDA / 仓库数据权限 / 字段级审计 / 差错率 / 异常升级）"
+
 section "7/9 对账与冲销"
 ( cd "$ROOT" && node scripts/reconcile.mjs --selftest )
 pass "造差异 → 冲销（含幂等）→ 0 条差异"
@@ -214,7 +218,7 @@ fi
 pass "前端 build 成功"
 
 if [ "$WITH_UI" = "1" ]; then
-  section "8.5 UI 实机走查（全量业务页：含 PDA 390px / 只读控件 / 只读业务弹窗 / V3.3 集成页 / V4.1 调拨三页 / V5.1 逆向三页 / V5.2 质检与主数据三页）"
+  section "8.5 UI 实机走查（全量业务页：含 PDA 390px / 只读控件 / 只读业务弹窗 / V3.3 集成页 / V4.1 调拨三页 / V5.1 逆向三页 / V5.2 质检与主数据三页 / V5.3 审批作业与配置三页）"
   ui_code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:9040/" || echo 000)
   [ "$ui_code" = "200" ] || { echo "  前端 dev server 9040 不可达，请先跑 cloud-up.sh --with-web" >&2; exit 1; }
   ui_token="verify-ui-$$-$(date +%s)"
@@ -232,9 +236,12 @@ if [ "$WITH_UI" = "1" ]; then
   if [ "$ui_rc" = "0" ]; then
     ( cd "$ROOT" && TOKEN="$ui_token" node scripts/e2e-v52-ui.mjs ) || ui_rc=$?
   fi
+  if [ "$ui_rc" = "0" ]; then
+    ( cd "$ROOT" && TOKEN="$ui_token" node scripts/e2e-v53-ui.mjs ) || ui_rc=$?
+  fi
   "$MYSQL_BIN" "${MYSQL_ARGS[@]}" -e "DELETE FROM sys_session WHERE token='$ui_token';"
   [ "$ui_rc" = "0" ] || { echo "  UI 实机走查失败（rc=$ui_rc）" >&2; exit 1; }
-  pass "全部业务页 console 零 error（25/25），且 V4.1 三页（33/33）、V5.1 三页（64/64）与 V5.2 三页（118/118）交互走通全状态机"
+  pass "全部业务页 console 零 error（28/28），且 V4.1 三页（33/33）、V5.1 三页（64/64）、V5.2 三页（118/118）与 V5.3 三页（129/129）交互走通全状态机"
 fi
 
 if [ "$BACKUP" = "1" ]; then

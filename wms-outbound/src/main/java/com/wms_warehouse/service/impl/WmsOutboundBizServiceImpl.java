@@ -113,6 +113,14 @@ public class WmsOutboundBizServiceImpl implements WmsOutboundBizService {
         if (replay != null) {
             return replay;
         }
+        // V5.3 M4-5：提交过审核节点的出库单必须审批通过才允许分配（未提交审核的单 audit_status 默认 APPROVED 直通）
+        String auditStatus = order.getAuditStatus();
+        if ("PENDING".equals(auditStatus)) {
+            throw new BusinessException(BizCode.FIELD_READONLY, "出库单待审核，不可分配（请先完成审核）");
+        }
+        if ("REJECTED".equals(auditStatus)) {
+            throw new BusinessException(BizCode.FIELD_READONLY, "出库单审核已拒绝，不可分配");
+        }
         DocStateMachine.require(DocStateMachine.OUTBOUND, order.getStatus(), "分配", "CREATED", "PARTIAL");
 
         Map<Long, WmsOutboundOrderItem> items = loadItems(orderId);

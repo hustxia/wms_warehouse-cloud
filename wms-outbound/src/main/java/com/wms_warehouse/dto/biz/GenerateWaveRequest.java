@@ -18,4 +18,7 @@ public class GenerateWaveRequest {
 
     @NotBlank(message = "requestId 不能为空")
     private String requestId;
+
+    /** V5.3 M11-1：模板最大合并单数（可选；null 表示不限） */
+    private Integer maxOrders;
 }

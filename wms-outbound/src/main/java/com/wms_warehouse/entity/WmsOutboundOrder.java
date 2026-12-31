@@ -78,4 +78,18 @@ public class WmsOutboundOrder extends BaseEntity {
 
     // <gen:end key="entity-fields">
     // ===== 以下为手写区：写在 gen:end 之后的内容，重新生成不会被覆盖 =====
+
+    /**
+     * V5.3 M4-5：审核状态 APPROVED/PENDING/REJECTED（默认 APPROVED 直通；仅提交过审核的单才进入 PENDING）
+     */
+    private String auditStatus;
+
+    /** V5.3 M4-5：审核人 */
+    private String auditBy;
+
+    /** V5.3 M4-5：审核时间 */
+    private LocalDateTime auditAt;
+
+    /** V5.3 M4-5：审核意见 */
+    private String auditRemark;
 }

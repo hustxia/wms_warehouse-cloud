@@ -384,6 +384,8 @@ public class V52MasterService {
             jdbcTemplate.update("INSERT INTO " + table + " (" + cols + ") VALUES (" + marks + ")", args.toArray());
         } else {
             outId = id;
+            // V5.3 M2-6：字段级审计——更新前取旧行，逐字段对比写 wms_data_audit_log（只追加，同值不记）
+            auditMasterUpdate(table, id, values, echo, op);
             StringBuilder set = new StringBuilder();
             List<Object> args = new ArrayList<>();
             for (Map.Entry<String, Object> e : values.entrySet()) {
@@ -467,6 +469,43 @@ public class V52MasterService {
             }
         }
         return sb.toString();
+    }
+
+    /**
+     * V5.3 M2-6：主数据更新前逐字段 diff，写只追加的字段级审计日志。
+     * 仅当旧值/新值不同才落行；biz_no 取调用方 echo 的第一个值（编码类字段）便于检索。
+     */
+    private void auditMasterUpdate(String table, Long id, Map<String, Object> values, Map<String, String> echo, String op) {
+        try {
+            List<Map<String, Object>> oldList = jdbcTemplate.queryForList("SELECT * FROM " + table + " WHERE id = ?", id);
+            if (oldList.isEmpty()) return;
+            Map<String, Object> oldRow = oldList.get(0);
+            String bizNo = echo == null || echo.isEmpty() ? null : echo.values().iterator().next();
+            for (Map.Entry<String, Object> e : values.entrySet()) {
+                String col = e.getKey();
+                String before = normAudit(oldRow.get(col));
+                String after = normAudit(e.getValue());
+                if (before.equals(after)) continue;
+                jdbcTemplate.update("INSERT INTO wms_data_audit_log "
+                                + "(id, biz_type, biz_id, biz_no, field_name, old_value, new_value, operator, operated_at) "
+                                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())",
+                        IdWorker.getId(), table, String.valueOf(id), bizNo, col,
+                        truncAudit(before), truncAudit(after), op);
+            }
+        } catch (RuntimeException ignored) {
+            // 审计写入失败不阻断主数据保存
+        }
+    }
+
+    private static String normAudit(Object v) {
+        if (v == null) return "";
+        if (v instanceof BigDecimal b) return b.stripTrailingZeros().toPlainString();
+        return String.valueOf(v).trim();
+    }
+
+    private static String truncAudit(String s) {
+        if (s == null) return null;
+        return s.length() <= 500 ? s : s.substring(0, 500);
     }
 
     private static String operator() {

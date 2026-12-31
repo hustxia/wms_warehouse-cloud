@@ -36,6 +36,7 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -98,6 +99,10 @@ public class WmsWaveBizServiceImpl implements WmsWaveBizService {
         List<WmsOutboundOrder> orders = outboundOrderService.list(q.orderByAsc(WmsOutboundOrder::getOrderNo));
         if (orders.isEmpty()) {
             throw new BusinessException(BizCode.BIZ_FAIL, "所选范围内没有「已分配」的出库单可合并波次");
+        }
+        // V5.3 M11-1：波次模板的最大合并单数上限（按单号升序取前 N 张；未传则不限）
+        if (request.getMaxOrders() != null && request.getMaxOrders() > 0 && orders.size() > request.getMaxOrders()) {
+            orders = new ArrayList<>(orders.subList(0, request.getMaxOrders()));
         }
 
         WmsWave wave = new WmsWave();

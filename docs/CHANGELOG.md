@@ -17,6 +17,7 @@
 | V4.1 | 2026-12-30 | 仓间调拨与单据货主隔离  | 三张调拨新表 + 13 张表 `owner_id` 补列回填、调拨状态机与在途台账、分批入库与短少差异、`OwnerScopeInterceptor` SQL 级隔离与 `AuditMetaObjectHandler` 归属填充、前端调拨三页                                                     |
 | V5.1 | 2026-12-30 | 退货与逆向物流闭环    | `wms_return_reason/request/receipt/disposal` 四张退货域表、预约→收货→质检→上架→报废/换货处置状态机、独立收货单不写正向入库单、质检不合格上架即冻结、报废先 `UNLOCK` 再 `SCRAP_OUT`、三路逆向追溯与原因码报表、`V51ApiPerms` fail-closed、前端逆向物流三页 |
 | V5.2 | 2026-12-31 | 质检深化与主数据基座 | 主库新增 13 表（供应商/客户/承运商/包装单位/班组/人员 + 抽样规则/检验项/质检单/明细/让步/免检/免检日志）、库位温区与 SKU 温区隔离校验、质检单状态机与建单冻结（`LOCK/UNLOCK` 流水、`qty_change=0`）、让步接收内置审批流与角色校验、出库拦截与放行、质检报告与批次追溯、`V52ApiPerms` fail-closed、前端质量管理三页 |
+| V5.3 | 2026-12-31 | 作业补缺与审批挂载 | 主库新增 13 表（调拨申请/货主调拨/补货/下架/库位整理+明细/波次模板/拣货合并/盲收/异常升级规则+记录/仓库授权/字段审计）+ 出库单审核四列（`audit_status/audit_by/audit_at/audit_remark`）；可选出库审核节点（待审/被拒不可分配）、调拨申请审批即挂载 V4.1 调拨单、库位整理建议→确认移库、PDA 盲收（响应无数量字段）与移动退货/补货、仓库数据权限 `sys_user_warehouse`（写越权 40001/查越权 403/实时生效）、字段级审计只追加、差错率三来源口径、异常超时升级通知；`V53ApiPerms` fail-closed（含 `wms:v5:pda`）；前端「作业补缺」三页 |
 
 ## 实现细节（按版本）
 
@@ -295,8 +296,27 @@ bash scripts/verify.sh --ci --skip-build --with-ui   # 13 环节门禁（含 UI 
 - 验证：`e2e-v52.mjs` **627/627**、`e2e-v52-ui.mjs` **118/118**、`ui-check-pages.mjs` **25/25 页 30 张截图**、`verify.sh --ci --skip-build --with-ui` **17 环节全绿**（耗时 897s，`docs/evidence/v5.2/`）。
 - 实测修复：`judge()` 条件 UPDATE 漏写 `status='JUDGED'` 致重复判定成功（补 SET 目标状态并加「重复动作 40001」断言）；`wms_location.update_by` 为存量 `bigint` 用户 ID（改 `UserContext.getUserId()`）；`sample/judge/concessionApply` 的幂等重放判定挪到状态守卫之前、失败手工释放 `wms_request_log` 占位；`sample()` 先全量校验明细再落库；`trace()` 货主收窄后批次无单时不再返回流水；前端主数据页 `entities[tab].fields` 在无表单页签（库位温区）直接 render 崩溃，改计算属性 `formFields` 兜底。
 
+## V5.3 作业补缺与审批挂载（2026-12-31）
+
+需求见 `docs/requirements/WMS-V5.3-作业补缺与审批挂载-需求.md`，计划见 `docs/plans/WMS-V5.3-实现计划.md`，设计与验证记录见 `docs/design/WMS-V5.3-作业补缺与审批挂载-设计.md`，效果图见 `docs/design/ui/WMS-V5.3-作业补缺.html`。
+
+- 新增迁移 `docs/sql/V5.3__operation_gap_audit.sql`：主库 13 张新表——调拨申请 `wms_transfer_apply`、货主调拨 `wms_owner_transfer`、补货任务 `wms_replenish_task`、下架任务 `wms_off_shelf_task`、库位整理 `wms_loc_clean_order` + `wms_loc_clean_item`、波次模板 `wms_wave_template`、拣货合并 `wms_pick_merge`、盲收 `wms_blind_receive`、异常升级 `wms_escalation_rule` + `wms_escalation_log`、仓库授权 `sys_user_warehouse`、字段审计 `wms_data_audit_log`；出库单补 4 列 `audit_status`（默认 `APPROVED`，存量直通）/ `audit_by` / `audit_at` / `audit_remark`；主库表数 80 → 93。种子含菜单 500701~500703（`wms:v5:ops` / `wms:v5:audit`）与 500704（`wms:v5:pda`，type=2 纯权限项不挂菜单）授 role 2/3/4、`wms_escalation_rule` 两条示例规则、operator1/manager1 货主范围 1001（`sys_user_owner` 530205/530206）、仓库授权示例行；幂等重跑 0 变更。
+- 库存侧（`/wms_inventory/v53/**`，`V53OpsService` 默认主库、不加 `@Transactional`，写库存一律经 `InventoryCoreService`，读库存库表显式 `wms_inventory.` 前缀）：`meta`（货主/仓库/授权仓范围/SKU/库位）；调拨申请 `create→submit→approve/reject/cancel`（仅 `CREATED` 可提交、仅 `SUBMITTED` 可审批，通过即调 V4.1 `create+approve` 挂载 APPROVED 调拨单并回写 `transfer_id/transfer_no`）；货主调拨（同仓同库位同批次跨货主，两货主总量守恒，写 `OWNER_TRANSFER_OUT/IN` 两条流水）；补货/下架（创建 `CREATED`，执行一出一进写 `REPLENISH_OUT/IN`、`OFF_SHELF_OUT/IN`，取消不动库存）；库位整理（按 SKU×批次生成建议明细 `CREATED`，确认逐条搬移置 `CONFIRMED`，取消不动）；拣货合并（候选同库位+同批次+同 SKU 待拣 ≥2 张，生成 `OPEN` 合并单记录 `task_ids/order_nos`，源任务全 DONE 才可 `finish`，可 `cancel`）；盲收 PDA（查单响应 JSON 不含任何数量字段，提交按实收写记录与流水，治理侧分页带 `expectedQty` 对照）；PDA 移动退货/补货（复用 V5.1 内核与校验）；仓库数据权限守卫 `WarehouseScopeGuard`（无登录/管理员直通，写越权 40001、查越权 403、列表自动收窄）；字段级审计分页（`biz_type/biz_no/field_name` 筛选）；差错率 `GET /v53/report/error-rate`（异常单 + PDA 复核失败 + 已拣小于订单量，三来源与 SQL 口径一致、`total` 守恒、不带仓收窄为授权仓）；异常升级规则保存/分页/`run`（超时未闭环异常单按规则只升一次，写升级记录 + 站内通知 `receiver=role`）；仓库授权 list/save/revoke 仅管理员。
+- 出库侧（`/wms_outbound_order/v53/**`、`/wms_wave/v53/**`）：审核分页/提交审核/审核（`submit` 仅 `CREATED+APPROVED` → `PENDING`，`audit` 仅 `PENDING` → `APPROVED/REJECTED`，审核人写 `audit_by`；分配入口加审核守卫：`PENDING`/`REJECTED` 拒 40001）；波次模板分页/保存/软删（编码唯一、`maxOrders ≥ 1`、`releaseMode` 枚举）与按模板生成波次（选模板仓 `ALLOCATED` 单按单号升序取前 `maxOrders` 张，生成 `wms_wave(RELEASED)` + 每切片拣货任务，单转 `PICKING`）。
+- 主数据侧：`V52MasterService.persist()` 更新分支写字段级审计（对比旧行逐字段写 `wms_data_audit_log`，BigDecimal 归一化、null→空串、截断 500、同值不写、新增不写、写失败不阻断主流程）。
+- 权限：`V53ApiPerms` 映射 `/wms_inventory/v53/**`（ops/audit/pda 三族）、`/wms_outbound_order/v53/**` 与 `/wms_wave/v53/**`（ops），未注册端点普通用户 403（fail-closed）。
+- 前端同仓 `wms-web/` 新增「作业补缺」业务域 3 页：审批与审核（`/v53/approval`）、库内作业（`/v53/ops`）、审计与配置（`/v53/audit`），API 与枚举唯一来源 `src/api/wms_v53.js`（状态字典 + `labelOf/typeOf`，写端点统一 `newRequestId` 幂等键）。
+- 验证：`e2e-v53.mjs` **740/740**、`e2e-v53-ui.mjs` **129/129**、`ui-check-pages.mjs` **28/28 页 33 张截图**、`verify.sh --ci --skip-build --with-ui` **18 环节全绿**（耗时 1147s，`docs/evidence/v5.3/`）。
+- 实测修复：`wms_outbound_order.update_by` 为存量 `bigint`（审核 UPDATE 去掉 `update_by = operator()` 改写 `audit_by`）；`wms_blind_receive` 无 `deleted` 列（分页条件改 `WHERE 1 = 1`）；`V53OpsService` 读库存库退货表补 `wms_inventory.` 前缀；`WmsWaveBizService.generate` 不返回 `waveType`（`V53WaveService.generateByTemplate` 回填）；种子补 `wms:v5:pda` 权限点与 operator1/manager1 货主授权；e2e 断言按 4 位 DECIMAL、真实单号前缀（`OF`/`PM`）、多行定位与按规则限定通知数修正。
+
 ## 更新记录
 
+- 2026-12-31 V5.3 作业补缺与审批挂载：
+  - 主库新增 13 张表与出库单审核四列（`docs/sql/V5.3__operation_gap_audit.sql`，主库表数 80 → 93）；种子补 `wms:v5:pda` 权限项（500704，type=2）与 operator1/manager1 货主范围；
+  - 新增 `/wms_inventory/v53/**`、`/wms_outbound_order/v53/**`、`/wms_wave/v53/**` 共 47 端点，`V53ApiPerms` fail-closed；
+  - 关键约定：出库单默认 `audit_status=APPROVED` 直通、`PENDING/REJECTED` 不可分配；调拨申请通过即挂载 V4.1 调拨单；新表/老表审计列类型不一致（老表 `update_by` 为 bigint，写审核人用 `audit_by`）；无 `deleted` 列的表（盲收/审计/升级记录/整理明细）查询不拼 `deleted=0`；跨库读表显式 `wms_inventory.` 前缀；
+  - 新增 `scripts/e2e-v53.mjs`（740 断言）、`scripts/e2e-v53-ui.mjs`（129 断言），`verify.sh` 与 `ui-check-pages.mjs` 接入 V5.3 环节（页面数 25 → 28，门禁 17 → 18 环节）；
+  - 修复实测问题：出库审核 UPDATE 误写 `update_by`（bigint → 1366）、盲收分页引用不存在的 `deleted` 列、`V53OpsService` 漏 `wms_inventory.` 前缀（PDA 退货扫码/上架 500）、波次模板生成回缺 `waveType`、非 admin 调 PDA 403 与 operator1 货主范围 403（补种子）。
 - 2026-12-31 V5.2 质检深化与主数据基座：
   - 主库新增 13 张表（六类主数据 + 质检七表）与种子（菜单 500601~500603、内置审批流 `wms_qc_concession`），`docs/sql/V5.2__qc_master_data.sql` 幂等重跑 0 变更（主库表数 67 → 80）；
   - 新增 `/wms_inventory/v52/**` 质检族与 `/wms_master/v52/**` 主数据族共 42 个端点，`V52ApiPerms` fail-closed；
