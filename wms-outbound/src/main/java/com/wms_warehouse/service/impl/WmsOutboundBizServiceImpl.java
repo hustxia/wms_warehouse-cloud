@@ -33,6 +33,7 @@ import com.wms_warehouse.service.WmsShipmentService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -100,6 +101,9 @@ public class WmsOutboundBizServiceImpl implements WmsOutboundBizService {
     @Autowired
     private TransactionTemplate transactionTemplate;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     /** MQ 关闭时 publisher 不存在，必须用 ObjectProvider 取，不能直接 @Autowired */
     @Autowired
     private ObjectProvider<InventoryEventPublisher> eventPublisherProvider;
@@ -120,6 +124,14 @@ public class WmsOutboundBizServiceImpl implements WmsOutboundBizService {
         }
         if ("REJECTED".equals(auditStatus)) {
             throw new BusinessException(BizCode.FIELD_READONLY, "出库单审核已拒绝，不可分配");
+        }
+        // V5.4 M19-1：关联增值工单未完工（CREATED/IN_PROGRESS）时禁止分配出库
+        Integer pendingVas = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM wms_vas_work_order WHERE ref_order_no = ? "
+                        + "AND status IN ('CREATED','IN_PROGRESS') AND deleted = 0",
+                Integer.class, order.getOrderNo());
+        if (pendingVas != null && pendingVas > 0) {
+            throw new BusinessException(BizCode.FIELD_READONLY, "关联增值工单未完工，禁止出库：" + order.getOrderNo());
         }
         DocStateMachine.require(DocStateMachine.OUTBOUND, order.getStatus(), "分配", "CREATED", "PARTIAL");
 

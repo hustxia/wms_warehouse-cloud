@@ -18,6 +18,7 @@
 | V5.1 | 2026-12-30 | 退货与逆向物流闭环    | `wms_return_reason/request/receipt/disposal` 四张退货域表、预约→收货→质检→上架→报废/换货处置状态机、独立收货单不写正向入库单、质检不合格上架即冻结、报废先 `UNLOCK` 再 `SCRAP_OUT`、三路逆向追溯与原因码报表、`V51ApiPerms` fail-closed、前端逆向物流三页 |
 | V5.2 | 2026-12-31 | 质检深化与主数据基座 | 主库新增 13 表（供应商/客户/承运商/包装单位/班组/人员 + 抽样规则/检验项/质检单/明细/让步/免检/免检日志）、库位温区与 SKU 温区隔离校验、质检单状态机与建单冻结（`LOCK/UNLOCK` 流水、`qty_change=0`）、让步接收内置审批流与角色校验、出库拦截与放行、质检报告与批次追溯、`V52ApiPerms` fail-closed、前端质量管理三页 |
 | V5.3 | 2026-12-31 | 作业补缺与审批挂载 | 主库新增 13 表（调拨申请/货主调拨/补货/下架/库位整理+明细/波次模板/拣货合并/盲收/异常升级规则+记录/仓库授权/字段审计）+ 出库单审核四列（`audit_status/audit_by/audit_at/audit_remark`）；可选出库审核节点（待审/被拒不可分配）、调拨申请审批即挂载 V4.1 调拨单、库位整理建议→确认移库、PDA 盲收（响应无数量字段）与移动退货/补货、仓库数据权限 `sys_user_warehouse`（写越权 40001/查越权 403/实时生效）、字段级审计只追加、差错率三来源口径、异常超时升级通知；`V53ApiPerms` fail-closed（含 `wms:v5:pda`）；前端「作业补缺」三页 |
+| V5.4 | 2026-12-31 | 增值服务与组合加工 | `wms_inventory` 补 `owner_type` 并扩 `uk_inv`，主库新增 6 表（增值工单/耗料/收费、越库任务、寄售台账、MES 日志）；增值工单状态机与出库完工门禁、贴标换标/组套拆套/称重耗料与三口径计费、越库虚拟通道 `location_id=0` 与直通集货位（一进一出最终归零）、寄售 SQL 层隔离普通可用量与 FEFO、生产入出库独立单类型、MES 领退料双幂等、`V54ApiPerms` 三族 fail-closed；前端「增值与加工」三页 |
 
 ## 实现细节（按版本）
 
@@ -309,8 +310,29 @@ bash scripts/verify.sh --ci --skip-build --with-ui   # 13 环节门禁（含 UI 
 - 验证：`e2e-v53.mjs` **740/740**、`e2e-v53-ui.mjs` **129/129**、`ui-check-pages.mjs` **28/28 页 33 张截图**、`verify.sh --ci --skip-build --with-ui` **18 环节全绿**（耗时 1147s，`docs/evidence/v5.3/`）。
 - 实测修复：`wms_outbound_order.update_by` 为存量 `bigint`（审核 UPDATE 去掉 `update_by = operator()` 改写 `audit_by`）；`wms_blind_receive` 无 `deleted` 列（分页条件改 `WHERE 1 = 1`）；`V53OpsService` 读库存库退货表补 `wms_inventory.` 前缀；`WmsWaveBizService.generate` 不返回 `waveType`（`V53WaveService.generateByTemplate` 回填）；种子补 `wms:v5:pda` 权限点与 operator1/manager1 货主授权；e2e 断言按 4 位 DECIMAL、真实单号前缀（`OF`/`PM`）、多行定位与按规则限定通知数修正。
 
+## V5.4 增值服务与组合加工（2026-12-31）
+
+需求见 `docs/requirements/WMS-V5.4-增值服务与组合加工-需求.md`（含门槛证据：无真实客户合同/对接文档，按排期 §2.3/§3 示范业务口径落地），计划见 `docs/plans/WMS-V5.4-实现计划.md`，设计与验证记录见 `docs/design/WMS-V5.4-增值服务与组合加工-设计.md`，效果图见 `docs/design/ui/WMS-V5.4-增值与加工.html`。
+
+- 新增迁移 `docs/sql/V5.4__vas_crossdock_consignment.sql`（幂等重跑 0 变更，主库表数 93 → 99，库存库 16 表）：`wms_inventory` 补 `owner_type VARCHAR(24) NOT NULL DEFAULT 'OWNED'`，`uk_inv` 扩为 `(warehouse_id, owner_id, sku_id, location_id, batch_no, owner_type)`；主库新增 `wms_vas_work_order`/`wms_vas_material`/`wms_vas_charge`/`wms_crossdock_task`/`wms_consignment_ledger`/`wms_mes_material_log`，其中 `wms_vas_charge`/`wms_consignment_ledger`/`wms_mes_material_log` **只追加无 `deleted` 列**。种子含菜单 500801~500803（`wms:v5:vas`/`wms:v5:crossdock`/`wms:v5:consignment`）授 role 2/3/4。
+- 后端 `/wms_inventory/v54/**` 21 端点（`V54OpsService` + `V54Controller`，**不加 `@DS`/`@Transactional`**，默认主库；写库存全部经 `InventoryCoreService`，读库存库表显式 `wms_inventory.` 前缀）：`InventoryKey` 增 `ownerType` 并保留 7 参构造兼容历史调用；`WmsInventoryMapper` 在 `selectAvailableForFefo`/`allocate`/`lockQty` SQL 层排除 `CONSIGNMENT`（不改 `qty_available` 生成列，零历史回归）。
+- 增值工单：`CREATED → IN_PROGRESS → DONE`，`CREATED|IN_PROGRESS → CANCELLED`，条件 UPDATE 影响行数=1；`ref_order_no` 关联出库单，存在未完工工单时 `WmsOutboundBizServiceImpl` 分配入口拒 40001；完工耗料写 `VAS_MATERIAL_OUT`，组套 KIT `plan_qty×kit_ratio` 扣原料 `KIT_OUT` + `plan_qty` 增成品 `KIT_IN`，拆套 UNPACK 反向；计价只追加 `wms_vas_charge`（PIECE `plan_qty×单价`，HOUR `labor_hours×单价`，WEIGHT `首重单价 + ceil(max(0, 实重 − 首重)) × 续重单价`）。
+- 越库与直通：`CROSS_DOCK` 用虚拟通道 `location_id = 0` 经 `InventoryCoreService` 写一进一出（`CROSS_DOCK_IN/OUT`），不落真实库位；`FLOW_THROUGH` 必须指定真实集货位 `staging_location_id`（`FLOW_THROUGH_IN/OUT`）；两类任务最终库存行 `qty_on_hand = 0`，`reconcile.mjs` 0 差异；取消不改库存。
+- 寄售 / VMI：`owner_type='CONSIGNMENT'` 独立库存行 + 只追加台账 `wms_consignment_ledger`；寄售查询 `normalAvailable = 0`、`consignmentQty = qtyOnHand`；FEFO/分配/冻结排除寄售行，直接传寄售库存 ID 分配拒 40001；本版不做寄售结算清分与转自有。
+- 生产与 MES：`PRODUCE_IN`/`PRODUCE_ISSUE` 独立单类型不污染 `PURCHASE`/`SALES` 统计；`/mes/material` 仅 `ISSUE/RETURN` 不做排程，按 `mes_no+action` 与 `request_id` 双幂等，重复推送返回 `replayed: true`。
+- 权限：`V54ApiPerms` fail-closed 映射三族端点，未注册端点普通用户 HTTP 403；`OwnerScopeGuard`/`WarehouseScopeGuard` 写越权 40001、查越权 403。
+- 前端同仓 `wms-web/` 新增「增值与加工」业务域 3 页：`views/v54/{vas,crossdock,consignment}.vue` + `api/wms_v54.js`（枚举与 API 唯一真源；写端点统一 `requestId`，响应解包必须先 `Promise.resolve` 再取 `.data`），`router/menu-groups.js` 页面数 28 → 31。
+- 验证：`e2e-v54.mjs` **305/305**、`e2e-v54-ui.mjs` **86/86**、`ui-check-pages.mjs` **31/31 页 36 张截图**、`reconcile.mjs` **0 条差异**、`verify.sh --ci --skip-build --with-ui` **19 环节全绿**（耗时 2206s，`docs/evidence/v5.4/`）。
+- 实测修复：`V54OpsService.vasCreate` lambda 捕获可变 `firstWeight` 编译失败（补 `final firstWeightValue`）；`applyVasInventory` 读取 `rows()` 返回的 camelCase 键误用 snake_case 触发 500 NPE；`wms-web/src/api/wms_v54.js` 把 `unwrap` 套在 Promise 上导致三页静默空表（改 `Promise.resolve(...).then(r => r.data || r)`）；脚本库存表标量查询绕过 `qualifyInv`/`-N` 报 1146/NaN。
+
 ## 更新记录
 
+- 2026-12-31 V5.4 增值服务与组合加工：
+  - 主库新增 6 表、`wms_inventory.owner_type` 扩唯一键（93 → 99 表）；菜单 500801~500803 授 role 2/3/4；
+  - 新增 `/wms_inventory/v54/**` 21 端点与 `V54ApiPerms` fail-closed；出库分配入口加增值工单完工门禁；
+  - 关键约定：越库虚拟通道 `location_id=0` 与直通集货位一进一出最终归零；寄售行只在 Mapper SQL 层排除、不改生成列；只追加表查询不拼 `deleted=0`；MES 领退料 `mes_no+action` 与 `request_id` 双幂等；
+  - 新增 `scripts/e2e-v54.mjs`（305 断言）、`scripts/e2e-v54-ui.mjs`（86 断言），`verify.sh` 与 `ui-check-pages.mjs` 接入 V5.4（页面数 28 → 31，门禁 18 → 19 环节）；
+  - 修复实测问题：lambda 捕获非 final 变量、`rows()` camelCase 键、前端 API 对 Promise 直接 `.data` 静默空表、跨库标量 SQL 漏 `qualifyInv`/`-N`。
 - 2026-12-31 V5.3 作业补缺与审批挂载：
   - 主库新增 13 张表与出库单审核四列（`docs/sql/V5.3__operation_gap_audit.sql`，主库表数 80 → 93）；种子补 `wms:v5:pda` 权限项（500704，type=2）与 operator1/manager1 货主范围；
   - 新增 `/wms_inventory/v53/**`、`/wms_outbound_order/v53/**`、`/wms_wave/v53/**` 共 47 端点，`V53ApiPerms` fail-closed；

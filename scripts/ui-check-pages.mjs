@@ -135,6 +135,17 @@ const PAGES = [
   { name: '审计与配置', path: '/v53/audit', dir: 'v5.3', noEditDialog: true,
     expectText: ['V5.3 审计与配置', '波次模板', '异常升级', '仓库授权', '审计追踪', '差错率'],
     expectButtons: ['查询', '重置', '新增波次模板'] },
+  // ---- V5.4 新增：增值与组合加工 / 越库与直通 / 寄售与 VMI ----
+  { name: '增值与组合加工', path: '/v54/vas', dir: 'v5.4', noEditDialog: true, minRows: 1,
+    expectText: ['V5.4 增值与组合加工', '增值工单', '收费明细', '生产与 MES'],
+    expectButtons: ['查询', '重置', '新建增值工单'] },
+  { name: '越库与直通', path: '/v54/crossdock', dir: 'v5.4', noEditDialog: true, minRows: 1,
+    expectText: ['V5.4 越库与直通', 'location_id=0', '集货位'],
+    expectButtons: ['查询', '重置', '新建越库任务'] },
+  // 寄售库存种子为 0（迁移铁律「不写任何库存数量」），首屏空表属真实状态；交互 e2e 负责验证有数据时的渲染
+  { name: '寄售与VMI', path: '/v54/consignment', dir: 'v5.4', noEditDialog: true,
+    expectText: ['V5.4 寄售与 VMI', 'owner_type=CONSIGNMENT', '寄售台账', '生产与 MES'],
+    expectButtons: ['查询', '重置', '寄售入库'] },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -329,6 +340,9 @@ async function main() {
     const checks = [];
     if (page.minDisabled > 0) {
       checks.push([p.disabledInDialog >= page.minDisabled, `只读控件 ${p.disabledInDialog} 个（要求 ≥ ${page.minDisabled}）`]);
+    }
+    if (page.minRows > 0) {
+      checks.push([p.rowCount >= page.minRows, `首屏表格 ${p.rowCount} 行（要求 ≥ ${page.minRows}，防 API 解包错误造成静默空表）`]);
     }
     for (const label of (page.expectButtons || [])) {
       checks.push([p.buttons.includes(label), `操作列存在「${label}」入口`]);
