@@ -111,6 +111,18 @@ export const BUSINESS_GROUPS = [
     ]
   },
   {
+    key: 'operation-gap',
+    title: '作业补缺',
+    icon: 'el-icon-s-check',
+    color: '#6366f1',
+    desc: '出库审核/调拨审批 → 补货/下架/整理/货主调拨/拣货合并 → 治理配置',
+    pages: [
+      { path: '/v53/approval', title: '审批与审核' },
+      { path: '/v53/ops', title: '库内作业' },
+      { path: '/v53/audit', title: '审计与配置' }
+    ]
+  },
+  {
     key: 'stocktake',
     title: '盘点管理',
     icon: 'el-icon-s-claim',

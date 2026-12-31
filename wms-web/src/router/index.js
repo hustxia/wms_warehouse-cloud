@@ -106,6 +106,17 @@ const routes = [
       { path: 'master', name: 'V52Master', component: () => import('@/views/v52/master.vue'), meta: { title: '主数据基座' } }
     ]
   },
+  {
+    // V5.3：作业补缺与审批挂载（审批与审核 / 库内作业 / 审计与配置）
+    path: '/v53',
+    component: Layout,
+    meta: { title: 'V5.3 作业补缺与审批挂载' },
+    children: [
+      { path: 'approval', name: 'V53Approval', component: () => import('@/views/v53/approval.vue'), meta: { title: '审批与审核' } },
+      { path: 'ops', name: 'V53Ops', component: () => import('@/views/v53/ops.vue'), meta: { title: '库内作业' } },
+      { path: 'audit', name: 'V53Audit', component: () => import('@/views/v53/audit.vue'), meta: { title: '审计与配置' } }
+    ]
+  },
   ...genRoutes
 ]
 

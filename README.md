@@ -6,17 +6,17 @@
 
 📌 [快速开始](#快速开始) · [核心亮点](#核心亮点) · [界面速览](#界面速览) · [架构速览](#架构速览) · [文档](#文档) · [适合谁](#适合谁与不适合谁) · [贡献](#贡献与反馈) · [许可证](#许可证)
 
-![Java](https://img.shields.io/badge/Java-21-orange.svg) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg) ![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg) ![Nacos](https://img.shields.io/badge/Nacos-注册中心%2B配置-1f7fd6.svg) ![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1%20事务消息-d77310.svg) ![MySQL](https://img.shields.io/badge/MySQL-8.0-4479a1.svg) ![e2e](https://img.shields.io/badge/e2e-4297%2F4297%20passing-brightgreen.svg) ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
+![Java](https://img.shields.io/badge/Java-21-orange.svg) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg) ![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg) ![Nacos](https://img.shields.io/badge/Nacos-注册中心%2B配置-1f7fd6.svg) ![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1%20事务消息-d77310.svg) ![MySQL](https://img.shields.io/badge/MySQL-8.0-4479a1.svg) ![e2e](https://img.shields.io/badge/e2e-5037%2F5037%20passing-brightgreen.svg) ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
 
 ---
 
 > **面向需要生产级库存一致性的 Java 微服务团队。**
 >
-> 不是 CRUD 演示：库存唯一写入口、FEFO 批次分配、RocketMQ 事务消息、HMAC 服务间签名、PDA 扫码防错、多货主强隔离、逆向物流与质检闭环，全部由 **4297 条端到端断言 + 17 环节质量门禁**守着——改坏即红，而不是"看起来能跑"。
+> 不是 CRUD 演示：库存唯一写入口、FEFO 批次分配、RocketMQ 事务消息、HMAC 服务间签名、PDA 扫码防错、多货主强隔离、逆向物流与质检闭环，全部由 **5037 条端到端断言 + 18 环节质量门禁**守着——改坏即红，而不是"看起来能跑"。
 
 ## 这是什么 / 解决什么问题
 
-由单体 `wms_warehouse-server` 按业务域拆分而来：**8 个 Spring Cloud 模块、80 张主库表 + 库存域独立库 `wms_inventory`**，覆盖收货上架、分配拣货发运、盘点调拨、退货逆向、质检与主数据。
+由单体 `wms_warehouse-server` 按业务域拆分而来：**8 个 Spring Cloud 模块、93 张主库表 + 库存域独立库 `wms_inventory`**，覆盖收货上架、分配拣货发运、盘点调拨、退货逆向、质检与主数据。
 
 它重点回答仓储系统里最容易出事的问题：
 
@@ -37,6 +37,7 @@
 | **PDA 扫码四重防错** | SKU / 库位 / 批次 / 数量任一不符零写入，离线补传幂等 | [CHANGELOG.md](docs/CHANGELOG.md) |
 | **多货主强隔离与单据级权限** | 五维库存键 + MyBatis `OwnerScopeInterceptor` SQL 级隔离，越权 403/40001 | [DESIGN.md](docs/DESIGN.md) |
 | **逆向物流与质检闭环** | 退货预约→收货→质检分流→报废/换货；质检建单冻结、抽样有依据、让步走审批 | [CHANGELOG.md](docs/CHANGELOG.md) |
+| **审批挂载与库内作业补缺** | 出库可选审核节点、调拨申请审批即挂载 V4.1 调拨单、补货/下架/整理/货主调拨/拣货合并、仓库数据权限、字段级审计与差错率 | [CHANGELOG.md](docs/CHANGELOG.md) |
 | **一条命令跑完全部门禁** | `verify.sh --ci`：建库→编译→e2e→对账→前端构建→UI 走查→备份演练→负向验证 | [VERIFICATION.md](docs/VERIFICATION.md) |
 
 ## 界面速览
@@ -45,7 +46,7 @@
 
 <img src="docs/evidence/v3.1/PDA扫码作业.png" width="25%" alt="PDA 扫码作业：SKU/库位/批次/数量四重防错">
 
-> 首页工作台：库存概览 6 指标、30 天周转/流水/在途、作业流程与 11 个业务域导航；PDA：390px 视口扫码作业。
+> 首页工作台：库存概览 6 指标、30 天周转/流水/在途、作业流程与 12 个业务域导航；PDA：390px 视口扫码作业。
 
 <details>
 <summary>更多实机截图（运营看板、入库单、质检作业、退货逆向等）</summary>
@@ -58,8 +59,10 @@
 | 库存中心（恒等式 + 效期） | ![库存](docs/evidence/v1.1/库存.png) |
 | V5.1 退货收货与质检 | ![退货收货与质检](docs/evidence/v5.1/退货收货与质检.png) |
 | V5.2 质检作业（冻结 / 抽样 / 判定 / 报告） | ![质检作业](docs/evidence/v5.2/质检作业.png) |
+| V5.3 审批与审核（出库审核 + 调拨申请挂载调拨单） | ![审批与审核](docs/evidence/v5.3/审批与审核.png) |
+| V5.3 审计与配置（波次模板 / 升级规则 / 授权 / 审计 / 差错率） | ![审计与配置](docs/evidence/v5.3/审计与配置.png) |
 
-> 全部实机截图见 `docs/evidence/`（`v1.1` / `v1.2` / `v3.1` / `v3.2` / `v3.3` / `v4.0` / `v4.1` / `v5.1` / `v5.2` / `ui`）；交互效果图见 `docs/design/ui/*.html`。
+> 全部实机截图见 `docs/evidence/`（`v1.1` / `v1.2` / `v3.1` / `v3.2` / `v3.3` / `v4.0` / `v4.1` / `v5.1` / `v5.2` / `v5.3` / `ui`）；交互效果图见 `docs/design/ui/*.html`。
 
 </details>
 
@@ -92,7 +95,7 @@ bash scripts/cloud-down.sh --with-nacos --with-mq --with-web   # 全停
 想确认"是不是好的"，再跑一次门禁：
 
 ```bash
-bash scripts/verify.sh --ci --skip-build --with-ui   # 17 环节，当前 4297/4297 断言全绿
+bash scripts/verify.sh --ci --skip-build --with-ui   # 18 环节，当前 5037/5037 断言全绿
 ```
 
 ## 架构速览
@@ -120,7 +123,7 @@ flowchart TB
 
 | 文档 | 内容 |
 |---|---|
-| [CHANGELOG.md](docs/CHANGELOG.md) | V1.0 → V5.2 版本演进、实现细节、实测修复与更新记录 |
+| [CHANGELOG.md](docs/CHANGELOG.md) | V1.0 → V5.3 版本演进、实现细节、实测修复与更新记录 |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | 模块职责、服务拓扑、鉴权与统一技术栈 |
 | [DESIGN.md](docs/DESIGN.md) | 一致性边界、幂等、状态机与内部接口约束 |
 | [VERIFICATION.md](docs/VERIFICATION.md) | e2e 命令、断言规模与各版本验证证据 |
@@ -139,6 +142,7 @@ flowchart TB
 | V3.1 ~ V3.3 | 条码与 PDA、现场节点与运营闭环、开放接口与初始化 |
 | V4.0 ~ V4.1 | 多货主强隔离、全链路追溯与计费、仓间调拨与单据级隔离 |
 | V5.1 ~ V5.2 | 退货逆向物流闭环、质检深化与主数据基座 |
+| V5.3 | 作业补缺与审批挂载：出库审核、调拨申请审批挂载、库内作业、仓库数据权限、字段级审计、差错率、异常升级 |
 
 ## 适合谁与不适合谁
 

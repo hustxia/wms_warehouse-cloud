@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>WMS V5.3 效果图 · 作业补缺与审批挂载（审批与审核 / 库内作业 / 审计与配置）</title>
+<style>
+:root{--app-primary:#e1251b;--app-primary-soft:rgba(225,37,27,.09);--bg:#f5f7fb;--line:#edf0f6;--text:#1f2937;--sub:#8a94a6;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;}
+body{background:var(--bg);color:var(--text);font-size:13px;}
+.sheet{max-width:1280px;margin:0 auto;padding:18px 20px 40px;}
+.sheet-title{display:flex;align-items:center;gap:10px;margin:22px 0 10px;color:#4b5563;font-weight:700;font-size:14px;}
+.sheet-title:first-child{margin-top:0;}
+.sheet-title i{width:6px;height:16px;border-radius:3px;background:var(--app-primary);display:inline-block;}
+.sheet-title small{color:var(--sub);font-weight:400;margin-left:auto;}
+.layout{display:flex;min-height:420px;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:14px;}
+.sider{width:212px;background:#fff;border-right:1px solid var(--line);padding:0 10px;flex:0 0 212px;}
+.brand{display:flex;align-items:center;gap:10px;height:56px;border-bottom:1px solid #f0f3f9;}
+.brand-mark{width:32px;height:32px;line-height:32px;text-align:center;border-radius:9px;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--app-primary),#ff6a3d);}
+.brand-name{font-size:14px;font-weight:700;}.brand-sub{font-size:10px;color:#a5aec4;letter-spacing:2px;}
+.menu-group{margin:14px 8px 6px;font-size:12px;color:var(--sub);}
+.menu-item{padding:9px 12px;border-radius:8px;color:#4b5563;margin-bottom:2px;}
+.menu-item.active{background:var(--app-primary-soft);color:var(--app-primary);font-weight:600;}
+.main{flex:1;padding:14px 18px;min-width:0;}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.crumb{font-size:16px;font-weight:700;}.crumb span{font-size:12px;color:var(--sub);font-weight:400;margin-left:10px;}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px;}
+.card h3{font-size:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
+.card h3 small{font-size:11px;color:var(--sub);font-weight:400;}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center;}
+.filters input,.filters select{height:30px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#4b5563;background:#fff;min-width:118px;}
+.filters input::placeholder{color:#b6bfd0;}
+.filters .note{font-size:11px;color:var(--sub);}
+.btn{border:none;border-radius:8px;padding:7px 14px;background:var(--app-primary);color:#fff;cursor:pointer;font-size:12px;}
+.btn.ghost{background:#fff;color:#4b5563;border:1px solid #e2e7f0;}
+.btn.soft{background:var(--app-primary-soft);color:var(--app-primary);}
+table{width:100%;border-collapse:collapse;}
+th{background:#fafbfe;color:var(--sub);font-weight:500;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:12px;}
+td{padding:10px;border-bottom:1px solid #f4f6fb;font-size:12px;white-space:nowrap;vertical-align:top;}
+.num{font-variant-numeric:tabular-nums;}
+.sub{color:var(--sub);font-size:11px;}
+.r{text-align:right;}
+.tag{display:inline-block;padding:2px 9px;border-radius:6px;font-size:11px;}
+.t-blue{background:#eef4ff;color:#3b6fd4;}.t-green{background:#e9f9ef;color:#1a9e54;}.t-red{background:var(--app-primary-soft);color:var(--app-primary);}
+.t-orange{background:#fff4e6;color:#d97b12;}.t-gray{background:#f1f3f8;color:#8a94a6;}.t-purple{background:#f0edff;color:#6b4fd8;}
+.link{color:var(--app-primary);margin-right:10px;cursor:pointer;white-space:nowrap;}
+.link.danger{color:#d9534f;}.link.muted{color:#a5aec4;}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin-bottom:12px;font-size:13px;color:#64748b;}
+.tabs span{padding:6px 0;cursor:pointer;}
+.tabs span.on{color:var(--app-primary);font-weight:600;border-bottom:2px solid var(--app-primary);}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px;}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;}
+.kpi label{font-size:12px;color:var(--sub);}.kpi b{display:block;font-size:22px;margin-top:6px;font-variant-numeric:tabular-nums;}
+.kpi small{color:var(--sub);font-size:11px;margin-left:4px;font-weight:400;}
+.kpi.hl b{color:var(--app-primary);}
+.dialog{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;}
+.dialog h3{font-size:14px;margin-bottom:12px;display:flex;justify-content:space-between;}
+.form{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 14px;}
+.field label{display:block;font-size:12px;color:var(--sub);margin-bottom:4px;}
+.field label i{color:var(--app-primary);font-style:normal;margin-right:2px;}
+.field input,.field select{width:100%;height:32px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#374151;background:#fff;}
+.field input[readonly]{background:#fafbfe;color:#8a94a6;}
+.field.wide{grid-column:span 2;}
+.dialog-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
+.hint{font-size:12px;color:var(--sub);line-height:1.8;}
+.tip{background:#f1f5f9;border-radius:8px;padding:8px 10px;font-size:12px;color:#475569;margin-bottom:10px;}
+.alert{display:flex;gap:8px;align-items:flex-start;border-radius:8px;padding:9px 12px;font-size:12px;margin-top:6px;}
+.alert.ok{background:#e9f9ef;color:#1a9e54;}
+.alert.err{background:var(--app-primary-soft);color:var(--app-primary);}
+.dialog-prev{margin-top:12px;}
+.dialog-prev .sheet-title{margin-top:0;}
+</style>
+</head>
+<body>
+<div class="sheet">
+
+<!-- ============ 页面一：审批与审核 ============ -->
+<div class="sheet-title"><i></i>页面一：审批与审核 <small>出库审核节点（待审 / 被拒不可分配）· 调拨申请 → 审批挂载 V4.1 调拨单（通过即建单审核）</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">OPERATION GAP</div></div></div>
+    <div class="menu-group">运营总览</div><div class="menu-item">运营工作台</div>
+    <div class="menu-group">入库 / 出库 / 库存</div><div class="menu-item">入库单 · 收货上架</div><div class="menu-item">出库单 · 拣货发运</div><div class="menu-item">库存台账</div>
+    <div class="menu-group">调拨管理</div><div class="menu-item">仓间调拨单</div><div class="menu-item">在途库存</div><div class="menu-item">调拨差异</div>
+    <div class="menu-group">逆向物流</div><div class="menu-item">退货预约</div><div class="menu-item">退货收货与质检</div><div class="menu-item">逆向处置与追溯</div>
+    <div class="menu-group">质量管理</div><div class="menu-item">质检作业</div><div class="menu-item">质检基础配置</div>
+    <div class="menu-group" style="color:var(--app-primary);font-weight:600">作业补缺</div>
+    <div class="menu-item active">审批与审核</div><div class="menu-item">库内作业</div><div class="menu-item">审计与配置</div>
+  </aside>
+  <main class="main">
+    <div class="topbar"><div class="crumb">作业补缺 / 审批与审核<span>出库单审核节点 · 调拨申请 → 审批挂载 V4.1 调拨单</span></div></div>
+    <div class="card">
+      <div class="tabs"><span class="on">出库审核</span><span>调拨申请</span></div>
+      <div class="filters">
+        <select><option>审核状态</option><option>已通过</option><option>待审核</option><option>已拒绝</option></select>
+        <input placeholder="出库单号">
+        <button class="btn">查询</button><button class="btn ghost">重置</button>
+        <span class="note">未提交审核的单默认 APPROVED 直通；提交后 PENDING，仅 CREATED 状态可提交</span>
+      </div>
+      <table>
+        <thead><tr><th>出库单号</th><th>仓库ID</th><th>货主ID</th><th>单据状态</th><th>审核状态</th><th>审核人</th><th>审核意见</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>OB20261231000011</td><td class="num">4101</td><td class="num">1001</td><td>ALLOCATED</td><td><span class="tag t-green">已通过</span></td><td>admin</td><td>同意</td><td><span class="link muted">—</span></td></tr>
+          <tr><td>OB20261231000012</td><td class="num">4101</td><td class="num">1001</td><td>CREATED</td><td><span class="tag t-orange">待审核</span></td><td>admin</td><td class="sub">—</td><td><span class="link">通过</span><span class="link danger">拒绝</span></td></tr>
+          <tr><td>OB20261231000013</td><td class="num">4101</td><td class="num">1001</td><td>CREATED</td><td><span class="tag t-red">已拒绝</span></td><td>admin</td><td>单据信息有误</td><td><span class="link muted">—</span></td></tr>
+          <tr><td>OB20261231000014</td><td class="num">1001</td><td class="num">1001</td><td>CREATED</td><td><span class="tag t-green">已通过</span></td><td class="sub">—</td><td class="sub">—</td><td><span class="link">提交审核</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="tabs"><span>出库审核</span><span class="on">调拨申请</span></div>
+      <div class="filters">
+        <select><option>申请状态</option><option>草拟</option><option>待审批</option><option>已通过</option><option>已拒绝</option><option>已取消</option></select>
+        <input placeholder="申请单号">
+        <button class="btn">查询</button><button class="btn ghost">重置</button><button class="btn">＋ 新建调拨申请</button>
+        <span class="note">审批通过后自动生成并审核 V4.1 调拨单（APPROVED），可继续调拨出库</span>
+      </div>
+      <table>
+        <thead><tr><th>申请单号</th><th>调拨路径</th><th>SKU</th><th>批次</th><th class="r">数量</th><th>状态</th><th>挂载调拨单</th><th>申请理由</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>TA20261231000001</td><td>V4.1 华北调拨仓 → V4.1 华南调拨仓</td><td>SKU-1002 · 帆布购物袋</td><td>B-A</td><td class="num r">10</td><td><span class="tag t-green">已通过</span></td><td>WT20261231000001</td><td>华北补货</td><td><span class="link muted">—</span></td></tr>
+          <tr><td>TA20261231000002</td><td>WH-DEMO → V4.1 华北调拨仓</td><td>SKU-1002 · 帆布购物袋</td><td>B-A</td><td class="num r">2</td><td><span class="tag t-orange">待审批</span></td><td class="sub">—</td><td>门店调拨</td><td><span class="link">通过</span><span class="link danger">拒绝</span></td></tr>
+          <tr><td>TA20261231000003</td><td>WH-DEMO → V4.1 华北调拨仓</td><td>SKU-1002 · 帆布购物袋</td><td>B-A</td><td class="num r">5</td><td><span class="tag t-blue">已草拟</span></td><td class="sub">—</td><td>计划补货</td><td><span class="link">提交</span><span class="link">取消</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="dialog-prev">
+      <div class="sheet-title"><i></i>弹窗：新建调拨申请</div>
+      <div class="dialog">
+        <h3>新建调拨申请 <small class="sub">调出仓与调入仓必须不同；库位按所选仓库联动过滤</small></h3>
+        <div class="form">
+          <div class="field"><label><i>*</i>货主</label><select><option>WH-DEMO 货主</option></select></div>
+          <div class="field"><label><i>*</i>调出仓库</label><select><option>WH-DEMO</option></select></div>
+          <div class="field"><label><i>*</i>调出库位</label><select><option>V53-L1</option></select></div>
+          <div class="field"><label><i>*</i>调入仓库</label><select><option>V4.1 华北调拨仓</option></select></div>
+          <div class="field"><label><i>*</i>调入库位</label><select><option>V41-N-A01</option></select></div>
+          <div class="field"><label><i>*</i>SKU</label><select><option>SKU-1002 · 帆布购物袋</option></select></div>
+          <div class="field"><label>批次号</label><input value="V53-A"></div>
+          <div class="field"><label><i>*</i>申请数量</label><input value="2" readonly></div>
+          <div class="field wide"><label>申请理由</label><input value="门店补货申请"></div>
+        </div>
+        <div class="dialog-foot"><button class="btn ghost">取消</button><button class="btn">保存</button></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ============ 页面二：库内作业 ============ -->
+<div class="sheet-title"><i></i>页面二：库内作业 <small>补货 / 下架 / 库位整理 / 货主调拨 / 拣货合并 · 一出一进/多进必落流水，状态机 + 幂等</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">OPERATION GAP</div></div></div>
+    <div class="menu-group">运营总览</div><div class="menu-item">运营工作台</div>
+    <div class="menu-group">入库 / 出库 / 库存</div><div class="menu-item">入库单 · 收货上架</div><div class="menu-item">出库单 · 拣货发运</div><div class="menu-item">库存台账</div>
+    <div class="menu-group">调拨管理</div><div class="menu-item">仓间调拨单</div><div class="menu-item">在途库存</div><div class="menu-item">调拨差异</div>
+    <div class="menu-group">质量管理</div><div class="menu-item">质检作业</div><div class="menu-item">质检基础配置</div>
+    <div class="menu-group" style="color:var(--app-primary);font-weight:600">作业补缺</div>
+    <div class="menu-item">审批与审核</div><div class="menu-item active">库内作业</div><div class="menu-item">审计与配置</div>
+  </aside>
+  <main class="main">
+    <div class="topbar"><div class="crumb">作业补缺 / 库内作业<span>补货 · 下架 · 库位整理 · 货主调拨 · 拣货合并</span></div></div>
+    <div class="card">
+      <div class="tabs"><span class="on">补货任务</span><span>下架任务</span><span>库位整理</span><span>货主调拨</span><span>拣货合并</span></div>
+      <div class="filters">
+        <select><option>状态</option><option>待执行</option><option>已完成</option><option>已取消</option></select>
+        <input placeholder="任务号">
+        <button class="btn">查询</button><button class="btn ghost">重置</button><button class="btn">＋ 新建补货任务</button>
+        <span class="note">执行即源库位 − qty、目标库位 + qty，各记一笔流水；取消不动库存</span>
+      </div>
+      <table>
+        <thead><tr><th>任务号</th><th>仓库</th><th>SKU / 批次</th><th>源 → 目标</th><th class="r">计划量</th><th class="r">已搬量</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>RP20261231000001</td><td>WH-DEMO</td><td>SKU-1002 · 帆布购物袋<div class="sub">V53-A</div></td><td>V53-L1 → V53-L2</td><td class="num r">20</td><td class="num r">20</td><td><span class="tag t-green">已完成</span></td><td><span class="link muted">—</span></td></tr>
+          <tr><td>RP20261231000002</td><td>WH-DEMO</td><td>SKU-1002 · 帆布购物袋<div class="sub">V53-A</div></td><td>V53-L1 → V53-L2</td><td class="num r">5</td><td class="num r">0</td><td><span class="tag t-orange">待执行</span></td><td><span class="link">执行</span><span class="link danger">取消</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h3>拣货合并 <small>同库位 + 同批次 + 同 SKU 下待拣任务 ≥ 2 张才可合并；合并单 OPEN → DONE / CANCELLED</small></h3>
+      <div class="filters">
+        <select><option>V4.1 华北调拨仓</option></select><select><option>V41-N-A01</option></select>
+        <input placeholder="批次号" value="V53-PM"><select><option>WMS_SK202600007</option></select>
+        <button class="btn">查询候选</button>
+      </div>
+      <table>
+        <thead><tr><th>库位</th><th>批次</th><th>SKU</th><th class="r">任务数</th><th class="r">待拣合计</th><th>涉及出库单</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>V41-N-A01</td><td>V53-PM</td><td>WMS_SK202600007</td><td class="num r">2</td><td class="num r">10</td><td>OB-...-M1、OB-...-M2</td><td><span class="link">生成合并单</span></td></tr>
+        </tbody>
+      </table>
+      <div class="filters" style="margin-top:14px">
+        <select><option>合并单状态</option><option>待完成</option><option>已完成</option><option>已取消</option></select>
+        <input placeholder="合并单号">
+        <button class="btn">查询</button><button class="btn ghost">重置</button>
+      </div>
+      <table>
+        <thead><tr><th>合并单号</th><th>库位</th><th>SKU</th><th>批次</th><th class="r">任务数</th><th class="r">待拣合计</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>PM20261231000001</td><td>V41-N-A01</td><td>WMS_SK202600007</td><td>V53-PM</td><td class="num r">2</td><td class="num r">10</td><td><span class="tag t-orange">待完成</span></td><td><span class="link">完成</span><span class="link danger">取消</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="dialog-prev">
+      <div class="sheet-title"><i></i>弹窗：生成整理建议（库位整理）</div>
+      <div class="dialog">
+        <h3>生成整理建议 <small class="sub">按 SKU / 批次分组生成建议明细，生成不动库存；确认移库才真正搬移</small></h3>
+        <div class="form">
+          <div class="field"><label><i>*</i>货主</label><select><option>WH-DEMO 货主</option></select></div>
+          <div class="field"><label><i>*</i>仓库</label><select><option>WH-DEMO</option></select></div>
+          <div class="field"><label><i>*</i>源库位</label><select><option>V53-L5（待整理）</option></select></div>
+          <div class="field"><label><i>*</i>目标库位</label><select><option>V53-L6</option></select></div>
+          <div class="field"><label>整理类型</label><select><option>移库整理 RELOCATE</option><option>合并整理 MERGE</option></select></div>
+          <div class="field wide"><label>备注</label><input value="库位整理"></div>
+        </div>
+        <div class="alert ok">确认移库后：源库位库存搬移至目标库位（同 SKU / 批次 / 货主），明细逐条置 MOVED，单头 CONFIRMED。</div>
+        <div class="dialog-foot"><button class="btn ghost">取消</button><button class="btn">生成建议单</button></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ============ 页面三：审计与配置 ============ -->
+<div class="sheet-title"><i></i>页面三：审计与配置 <small>波次模板 · 异常升级 · 仓库数据授权 · 字段级审计追踪（只追加）· 差错率统计</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">OPERATION GAP</div></div></div>
+    <div class="menu-group">运营总览</div><div class="menu-item">运营工作台</div>
+    <div class="menu-group">入库 / 出库 / 库存</div><div class="menu-item">入库单 · 收货上架</div><div class="menu-item">出库单 · 拣货发运</div><div class="menu-item">库存台账</div>
+    <div class="menu-group">调拨管理</div><div class="menu-item">仓间调拨单</div><div class="menu-item">在途库存</div><div class="menu-item">调拨差异</div>
+    <div class="menu-group">质量管理</div><div class="menu-item">质检作业</div><div class="menu-item">质检基础配置</div>
+    <div class="menu-group" style="color:var(--app-primary);font-weight:600">作业补缺</div>
+    <div class="menu-item">审批与审核</div><div class="menu-item">库内作业</div><div class="menu-item active">审计与配置</div>
+  </aside>
+  <main class="main">
+    <div class="topbar"><div class="crumb">作业补缺 / 审计与配置<span>波次模板 · 异常升级 · 仓库授权 · 审计追踪 · 差错率</span></div></div>
+    <div class="card">
+      <div class="tabs"><span class="on">波次模板</span><span>异常升级</span><span>仓库授权</span><span>审计追踪</span><span>差错率</span></div>
+      <div class="filters">
+        <select><option>仓库</option><option>V4.1 华北调拨仓</option></select>
+        <select><option>启用状态</option><option>启用</option><option>停用</option></select>
+        <button class="btn">查询</button><button class="btn ghost">重置</button><button class="btn">＋ 新增波次模板</button>
+        <span class="note">模板只决定选哪些「已分配」出库单，最多合并 maxOrders 张；停用模板不可生成波次</span>
+      </div>
+      <table>
+        <thead><tr><th>模板编码</th><th>模板名称</th><th>仓库</th><th>承运商</th><th>波次类型</th><th>释放方式</th><th class="r">最大单数</th><th>启用</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>TPL-V53-A</td><td>华北单承运商模板</td><td>V4.1 华北调拨仓</td><td class="sub">—</td><td>按订单</td><td>MANUAL</td><td class="num r">1</td><td><span class="tag t-green">启用</span></td><td><span class="link">按模板生成波次</span><span class="link">编辑</span><span class="link danger">删除</span></td></tr>
+          <tr><td>TPL-V53-B</td><td>华南空仓模板</td><td>V4.1 华南调拨仓</td><td class="sub">—</td><td>按订单</td><td>MANUAL</td><td class="num r">5</td><td><span class="tag t-gray">停用</span></td><td><span class="link muted">按模板生成波次</span><span class="link">编辑</span><span class="link danger">删除</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><label>异常单数</label><b>2</b><small>单</small></div>
+      <div class="kpi"><label>复核差异（复核失败）</label><b>1</b><small>单</small></div>
+      <div class="kpi"><label>短拣（已拣 &lt; 订单量）</label><b>0</b><small>行</small></div>
+      <div class="kpi hl"><label>差错合计（近 7 天）</label><b>3</b><small>件</small></div>
+    </div>
+    <div class="card">
+      <h3>差错率统计 <small>异常单（未删） + PDA 复核失败 + 已拣小于订单量，均按仓库范围与近 N 天口径</small></h3>
+      <div class="filters">
+        <select><option>仓库（全部授权仓）</option><option>WH-DEMO</option></select>
+        <span class="note">近</span><input value="7" style="min-width:60px;width:60px"><span class="note">天</span>
+        <button class="btn">查询</button><button class="btn ghost">重置</button>
+      </div>
+      <p class="hint">明细子页签：异常单明细 (2) · 复核差异明细 (1) · 短拣明细 (0) —— 与卡片数字同源（同一 SQL 口径，不做前端二次推算）。</p>
+    </div>
+
+    <div class="card">
+      <h3>字段级审计追踪 <small>只追加留痕：同一字段同值更新不记，改两次记两条；支持业务类型 / 单号 / 字段名筛选</small></h3>
+      <div class="filters">
+        <input placeholder="业务类型 如 wms_supplier" value="wms_sku">
+        <input placeholder="业务单号" value="SKU-1001">
+        <input placeholder="字段名 如 contact" value="shelf_life">
+        <button class="btn">查询</button><button class="btn ghost">重置</button>
+      </div>
+      <table>
+        <thead><tr><th>操作时间</th><th>业务类型</th><th>业务单号</th><th>字段</th><th>旧值</th><th>新值</th><th>操作人</th></tr></thead>
+        <tbody>
+          <tr><td>2026-12-30 09:00:00</td><td>wms_sku</td><td>SKU-1001</td><td>shelf_life</td><td>180</td><td>365</td><td>admin</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="dialog-prev">
+      <div class="sheet-title"><i></i>弹窗：授权仓库（仓库数据权限）</div>
+      <div class="dialog">
+        <h3>授权仓库 <small class="sub">仅管理员可维护；无授权行的用户看不到任何仓库（fail-closed），改授权实时生效</small></h3>
+        <div class="form" style="grid-template-columns:repeat(2,1fr)">
+          <div class="field"><label><i>*</i>用户</label><select><option>owner_a</option></select></div>
+          <div class="field"><label><i>*</i>授权仓库</label><select><option>V4.1 华北调拨仓</option></select></div>
+        </div>
+        <div class="alert err">写越权（新增 / 修改单据落在未授权仓库）→ 40001「无权操作该仓库」；查越权 → 403。</div>
+        <div class="dialog-foot"><button class="btn ghost">取消</button><button class="btn">授权</button></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<p class="hint" style="margin-top:16px">说明：本效果图为 V5.3 三页（审批与审核 / 库内作业 / 审计与配置）设计定稿的静态示意，视觉沿用 V5.2 三页的「白卡片 + 浅灰底 + el-tabs + 状态语义色」；实机截图见 <code>docs/evidence/v5.3/</code>。</p>
+
+</div>
+</body>
+</html>

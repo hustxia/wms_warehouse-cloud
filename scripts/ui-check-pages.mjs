@@ -125,6 +125,16 @@ const PAGES = [
   { name: '主数据基座', path: '/v52/master', dir: 'v5.2', noEditDialog: true,
     expectText: ['V5.2 主数据基座', '供应商', '库位温区', '作业人员'],
     expectButtons: ['新增供应商'] },
+  // ---- V5.3 新增：审批与审核 / 库内作业 / 审计与配置 ----
+  { name: '审批与审核', path: '/v53/approval', dir: 'v5.3', noEditDialog: true,
+    expectText: ['V5.3 审批与审核', '出库审核', '调拨申请'],
+    expectButtons: ['查询', '重置'] },
+  { name: '库内作业', path: '/v53/ops', dir: 'v5.3', noEditDialog: true,
+    expectText: ['V5.3 库内作业', '补货任务', '下架任务', '库位整理', '货主调拨', '拣货合并'],
+    expectButtons: ['查询', '重置', '新建补货任务'] },
+  { name: '审计与配置', path: '/v53/audit', dir: 'v5.3', noEditDialog: true,
+    expectText: ['V5.3 审计与配置', '波次模板', '异常升级', '仓库授权', '审计追踪', '差错率'],
+    expectButtons: ['查询', '重置', '新增波次模板'] },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
