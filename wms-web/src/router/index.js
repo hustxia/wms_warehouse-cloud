@@ -128,6 +128,17 @@ const routes = [
       { path: 'consignment', name: 'V54Consignment', component: () => import('@/views/v54/consignment.vue'), meta: { title: '寄售与 VMI' } }
     ]
   },
+  {
+    // V5.5：对外集成与通知通道（对外集成适配 / 通知通道 / 退货出库）
+    path: '/v55',
+    component: Layout,
+    meta: { title: 'V5.5 对外集成与通知通道' },
+    children: [
+      { path: 'integration', name: 'V55Integration', component: () => import('@/views/v55/integration.vue'), meta: { title: '对外集成适配' } },
+      { path: 'notify', name: 'V55Notify', component: () => import('@/views/v55/notify.vue'), meta: { title: '通知通道' } },
+      { path: 'returnout', name: 'V55Returnout', component: () => import('@/views/v55/returnout.vue'), meta: { title: '退货出库' } }
+    ]
+  },
   ...genRoutes
 ]
 

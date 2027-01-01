@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>WMS V5.5 效果图 · 对外集成与通知通道（对外集成适配 / 通知通道 / 退货出库）</title>
+<style>
+:root{--app-primary:#e1251b;--app-primary-soft:rgba(225,37,27,.09);--bg:#f5f7fb;--line:#edf0f6;--text:#1f2937;--sub:#8a94a6;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;}
+body{background:var(--bg);color:var(--text);font-size:13px;}
+.sheet{max-width:1280px;margin:0 auto;padding:18px 20px 40px;}
+.sheet-title{display:flex;align-items:center;gap:10px;margin:22px 0 10px;color:#4b5563;font-weight:700;font-size:14px;}
+.sheet-title:first-child{margin-top:0;}
+.sheet-title i{width:6px;height:16px;border-radius:3px;background:var(--app-primary);display:inline-block;}
+.sheet-title small{color:var(--sub);font-weight:400;margin-left:auto;}
+.layout{display:flex;min-height:430px;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:14px;}
+.sider{width:212px;background:#fff;border-right:1px solid var(--line);padding:0 10px;flex:0 0 212px;}
+.brand{display:flex;align-items:center;gap:10px;height:56px;border-bottom:1px solid #f0f3f9;}
+.brand-mark{width:32px;height:32px;line-height:32px;text-align:center;border-radius:9px;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--app-primary),#ff6a3d);}
+.brand-name{font-size:14px;font-weight:700;}.brand-sub{font-size:10px;color:#a5aec4;letter-spacing:2px;}
+.menu-group{margin:14px 8px 6px;font-size:12px;color:var(--sub);}
+.menu-item{padding:9px 12px;border-radius:8px;color:#4b5563;margin-bottom:2px;}
+.menu-item.active{background:var(--app-primary-soft);color:var(--app-primary);font-weight:600;}
+.main{flex:1;padding:14px 18px;min-width:0;}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.crumb{font-size:16px;font-weight:700;}.crumb span{font-size:12px;color:var(--sub);font-weight:400;margin-left:10px;}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px;}
+.card h3{font-size:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
+.card h3 small{font-size:11px;color:var(--sub);font-weight:400;}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center;}
+.filters input,.filters select{height:30px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#4b5563;background:#fff;min-width:118px;}
+.filters input::placeholder{color:#b6bfd0;}
+.filters .note{font-size:11px;color:var(--sub);}
+.btn{border:none;border-radius:8px;padding:7px 14px;background:var(--app-primary);color:#fff;cursor:pointer;font-size:12px;}
+.btn.ghost{background:#fff;color:#4b5563;border:1px solid #e2e7f0;}
+.btn.soft{background:var(--app-primary-soft);color:var(--app-primary);}
+table{width:100%;border-collapse:collapse;}
+th{background:#fafbfe;color:var(--sub);font-weight:500;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:12px;}
+td{padding:10px;border-bottom:1px solid #f4f6fb;font-size:12px;white-space:nowrap;vertical-align:top;}
+.num{font-variant-numeric:tabular-nums;}
+.sub{color:var(--sub);font-size:11px;}
+.r{text-align:right;}
+.tag{display:inline-block;padding:2px 9px;border-radius:6px;font-size:11px;}
+.t-blue{background:#eef4ff;color:#3b6fd4;}.t-green{background:#e9f9ef;color:#1a9e54;}.t-red{background:var(--app-primary-soft);color:var(--app-primary);}
+.t-orange{background:#fff4e6;color:#d97b12;}.t-gray{background:#f1f3f8;color:#8a94a6;}.t-purple{background:#f0edff;color:#6b4fd8;}
+.link{color:var(--app-primary);margin-right:10px;cursor:pointer;white-space:nowrap;}
+.link.danger{color:#d9534f;}.link.muted{color:#a5aec4;}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin-bottom:12px;font-size:13px;color:#64748b;}
+.tabs span{padding:6px 0;cursor:pointer;}
+.tabs span.on{color:var(--app-primary);font-weight:600;border-bottom:2px solid var(--app-primary);}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px;}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;}
+.kpi label{font-size:12px;color:var(--sub);}.kpi b{display:block;font-size:22px;margin-top:6px;font-variant-numeric:tabular-nums;}
+.kpi small{color:var(--sub);font-size:11px;margin-left:4px;font-weight:400;}
+.kpi.hl b{color:var(--app-primary);}
+.dialog{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;}
+.dialog h3{font-size:14px;margin-bottom:12px;display:flex;justify-content:space-between;}
+.form{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 14px;}
+.field label{display:block;font-size:12px;color:var(--sub);margin-bottom:4px;}
+.field label i{color:var(--app-primary);font-style:normal;margin-right:2px;}
+.field input,.field select{width:100%;height:32px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#374151;background:#fff;}
+.field input[readonly]{background:#fafbfe;color:#8a94a6;}
+.field.wide{grid-column:span 2;}
+.dialog-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
+.hint{font-size:12px;color:var(--sub);line-height:1.8;}
+.tip{background:#f1f5f9;border-radius:8px;padding:8px 10px;font-size:12px;color:#475569;margin-bottom:10px;}
+.alert{display:flex;gap:8px;align-items:flex-start;border-radius:8px;padding:9px 12px;font-size:12px;margin-top:6px;}
+.alert.ok{background:#e9f9ef;color:#1a9e54;}
+.alert.err{background:var(--app-primary-soft);color:var(--app-primary);}
+.dialog-prev{margin-top:12px;}
+.dialog-prev .sheet-title{margin-top:0;}
+</style>
+</head>
+<body>
+<div class="sheet">
+
+<!-- ============ 页面一：对外集成适配 ============ -->
+<div class="sheet-title"><i></i>页面一：对外集成适配 <small>9 个独立适配层 · 三层幂等 · 状态回传可重投 · V3.3 映射与回调底座复用</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">INTEGRATION</div></div></div>
+    <div class="menu-group">运营总览</div><div class="menu-item">运营工作台</div>
+    <div class="menu-group">对外协同 V5.5</div>
+    <div class="menu-item active">对外集成适配</div>
+    <div class="menu-item">通知通道</div>
+    <div class="menu-item">退货出库</div>
+    <div class="menu-group">增值与加工 V5.4</div><div class="menu-item">增值与组合加工</div><div class="menu-item">越库与直通</div><div class="menu-item">寄售与 VMI</div>
+  </aside>
+  <div class="main">
+    <div class="topbar"><div class="crumb">对外协同 / 对外集成适配<span>按对接方独立适配，不重写 V3.3 开放接口底座</span></div><button class="btn">统一推送</button></div>
+    <div class="kpis">
+      <div class="kpi hl"><label>对接方适配器</label><b>9</b><small>ERP/OMS/TMS/SRM/电商/门店/SOAP/通知/退货</small></div>
+      <div class="kpi"><label>集成单据</label><b>1,284</b><small>覆盖 12 种 doc_type</small></div>
+      <div class="kpi"><label>待回传任务</label><b>6</b><small>wms_open_callback_task PENDING</small></div>
+      <div class="kpi"><label>幂等拦截</label><b>37</b><small>同单不同内容拒 40001</small></div>
+    </div>
+    <div class="card">
+      <h3>集成单据 <small>映射复用 wms_open_order_map；requestId + (app_code, ext_order_no, doc_type) + payload_hash 三层幂等</small></h3>
+      <div class="filters">
+        <select><option>全部对接方</option><option selected>ERP 企业资源计划</option><option>OMS 订单管理</option><option>TMS 运输管理</option><option>SRM 供应商协同</option><option>电商平台</option><option>门店系统</option><option>老 ERP WebService</option></select>
+        <select><option>全部单据类型</option><option selected>ERP采购入库</option><option>OMS订单下发</option><option>TMS发运交接</option></select>
+        <select><option>全部状态</option><option>已接收</option><option>已受理</option><option>已完成</option></select>
+        <input placeholder="外部单号" value="ERP-PO-20270101-018">
+        <button class="btn">查询</button><button class="btn ghost">重置</button>
+      </div>
+      <table>
+        <thead><tr><th>集成单号</th><th>对接方</th><th>单据类型</th><th>外部单号</th><th>状态</th><th>合作方编码</th><th>仓库/货主</th><th>SKU/数量</th><th>运单号</th><th>回传状态</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td class="num">V55-ERP-202701011012001</td><td>ERP 企业资源计划</td><td><span class="tag t-blue">ERP采购入库</span></td><td>ERP-PO-20270101-018</td><td><span class="tag t-orange">已接收</span></td><td>SUP-20260001</td><td>1001 / 1001</td><td>1001 / 20</td><td>—</td><td>RECEIVED</td><td><span class="link">详情</span><span class="link">收货上架</span></td></tr>
+          <tr><td class="num">V55-OMS-202701011009008</td><td>OMS 订单管理</td><td><span class="tag t-blue">OMS订单下发</span></td><td>OMS-20270101-882</td><td><span class="tag t-blue">已受理</span></td><td>SHOP-01</td><td>1001 / 1001</td><td>1002 / 3</td><td>—</td><td>ALLOCATED</td><td><span class="link">详情</span><span class="link">状态回传</span></td></tr>
+          <tr><td class="num">V55-TMS-202701011005003</td><td>TMS 运输管理</td><td><span class="tag t-orange">TMS发运交接</span></td><td>TMS-SHIP-20270101-11</td><td><span class="tag t-green">已完成</span></td><td>CAR-20260001</td><td>1001 / 1001</td><td>1001 / 5</td><td class="num">WB-20270101-003</td><td>IN_TRANSIT</td><td><span class="link">详情</span><span class="link">轨迹</span></td></tr>
+          <tr><td class="num">V55-SRM-AP-202701010955002</td><td>SRM 供应商协同</td><td><span class="tag t-gray">SRM到货预约</span></td><td>SRM-APPT-009</td><td><span class="tag t-blue">已受理</span></td><td>SUP-20260002</td><td>1001 / —</td><td>— / —</td><td>—</td><td>APPOINTED</td><td><span class="link">详情</span></td></tr>
+          <tr><td class="num">V55-SOAP-202701010942001</td><td>老 ERP WebService</td><td><span class="tag t-purple">老ERP SOAP</span></td><td>LEGACY-PO-771</td><td><span class="tag t-blue">已受理</span></td><td>SUP-20260003</td><td>1001 / 1001</td><td>1001 / 8</td><td>—</td><td>SOAP_ACCEPTED</td><td><span class="link">详情</span></td></tr>
+        </tbody>
+      </table>
+      <div class="tip">重复推送同单同内容返回 replayed=true；同单不同内容拒 40001「外部单号已存在且内容不一致」，不静默改单。</div>
+    </div>
+    <div class="card">
+      <h3>状态回传任务（PULL / ACK / replay） <small>复用 wms_open_callback_task；唯一键 (app_code, wms_doc_id, event) 保证可重投不新建</small></h3>
+      <table>
+        <thead><tr><th>对接方</th><th>外部单号</th><th>WMS 单号</th><th>事件</th><th>状态</th><th>尝试次数</th><th>送达时间</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>APP-V55-OMS</td><td>OMS-20270101-882</td><td>V55-OMS-202701011009008</td><td>ALLOCATED</td><td><span class="tag t-orange">待回传</span></td><td>0</td><td>—</td><td><span class="link">PULL</span><span class="link">ACK</span><span class="link">重投</span></td></tr>
+          <tr><td>APP-V55-ECOM</td><td>TB-20270101-456</td><td>V55-ECOM-202701011007004</td><td>SHIPPED</td><td><span class="tag t-green">回传成功</span></td><td>1</td><td>2027-01-01 10:08:12</td><td><span class="link">重投</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 页面二：通知通道 ============ -->
+<div class="sheet-title"><i></i>页面二：通知通道 <small>站内信（V3.2）+ 邮件/短信模拟通道 · 模板渲染 · 送达记录只追加 · 真实网关成本待确认</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">NOTIFY</div></div></div>
+    <div class="menu-group">对外协同 V5.5</div>
+    <div class="menu-item">对外集成适配</div>
+    <div class="menu-item active">通知通道</div>
+    <div class="menu-item">退货出库</div>
+  </aside>
+  <div class="main">
+    <div class="topbar"><div class="crumb">对外协同 / 通知通道<span>MOCK-GATEWAY 模拟投递，不依赖真实邮件网关与短信服务</span></div><button class="btn">发送通知</button></div>
+    <div class="kpis">
+      <div class="kpi hl"><label>启用模板</label><b>6</b><small>IN_SITE / EMAIL / SMS</small></div>
+      <div class="kpi"><label>送达记录</label><b>412</b><small>只追加，无 deleted</small></div>
+      <div class="kpi"><label>已送达</label><b>405</b><small>SENT + DELIVERED</small></div>
+      <div class="kpi"><label>失败可重试</label><b>7</b><small>FAILED → 新 requestId 重试</small></div>
+    </div>
+    <div class="card">
+      <h3>送达记录 <small>wms_v55_notify_delivery：按 requestId 幂等，重复发送不重复写记录</small></h3>
+      <div class="filters">
+        <select><option>全部通道</option><option>站内信</option><option>邮件</option><option>短信</option></select>
+        <select><option>全部状态</option><option>已发送</option><option>已送达</option><option>发送失败</option></select>
+        <input placeholder="模板编码" value="TPL_STOCK_ALERT"><input placeholder="接收人"><button class="btn">查询</button>
+      </div>
+      <table>
+        <thead><tr><th>送达流水</th><th>通道</th><th>模板编码</th><th>接收人</th><th>渲染标题</th><th>状态</th><th>提供方</th><th>模拟消息ID</th><th>操作时间</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td class="num">DLV-202701011015001</td><td><span class="tag t-blue">邮件</span></td><td>TPL_STOCK_ALERT</td><td>ops@example.com</td><td>【WMS预警】库存不足：SKU1001</td><td><span class="tag t-green">已送达</span></td><td>MOCK-GATEWAY</td><td>MOCK-7a3f91c2e4</td><td>2027-01-01 10:15:01</td><td><span class="link muted">—</span></td></tr>
+          <tr><td class="num">DLV-202701011015002</td><td><span class="tag t-orange">短信</span></td><td>TPL_STOCK_ALERT</td><td>13800138000</td><td>【云仓WMS】库存预警</td><td><span class="tag t-red">发送失败</span></td><td>MOCK-GATEWAY</td><td>MOCK-9b1c22d8f0</td><td>2027-01-01 10:15:02</td><td><span class="link">重试</span></td></tr>
+          <tr><td class="num">DLV-202701011011003</td><td><span class="tag t-blue">邮件</span></td><td>TPL_ORDER_SHIPPED</td><td>buyer@example.com</td><td>【WMS发货】订单 TB-20270101-456 已发运</td><td><span class="tag t-blue">已发送</span></td><td>MOCK-GATEWAY</td><td>MOCK-4d8e03a1c7</td><td>2027-01-01 10:11:03</td><td><span class="link muted">—</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3>通知模板 <small>同一 template_code 按 IN_SITE/EMAIL/SMS 各配一套，内容支持 ${key} 占位符</small></h3>
+      <table>
+        <thead><tr><th>模板编码</th><th>名称</th><th>通道</th><th>标题/签名</th><th>内容</th><th>状态</th></tr></thead>
+        <tbody>
+          <tr><td>TPL_STOCK_ALERT</td><td>库存不足预警</td><td><span class="tag t-gray">站内信</span></td><td>库存预警：${skuCode}</td><td>SKU ${skuCode} 可用量 ${available} 低于阈值 ${threshold}</td><td><span class="tag t-green">启用</span></td></tr>
+          <tr><td>TPL_STOCK_ALERT</td><td>库存不足预警</td><td><span class="tag t-blue">邮件</span></td><td>【WMS预警】库存不足：${skuCode}</td><td>您好，SKU ${skuCode} 当前可用量 ${available}，低于阈值 ${threshold}，请及时补货。</td><td><span class="tag t-green">启用</span></td></tr>
+          <tr><td>TPL_STOCK_ALERT</td><td>库存不足预警</td><td><span class="tag t-orange">短信</span></td><td>【云仓WMS】库存预警</td><td>SKU ${skuCode} 可用量 ${available} 低于阈值 ${threshold}，请补货。</td><td><span class="tag t-green">启用</span></td></tr>
+          <tr><td>TPL_ORDER_SHIPPED</td><td>订单发货通知</td><td><span class="tag t-blue">邮件</span></td><td>【WMS发货】订单 ${extOrderNo} 已发运</td><td>订单 ${extOrderNo} 已发运，运单号 ${waybillNo}，承运商 ${carrierCode}。</td><td><span class="tag t-green">启用</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 页面三：退货出库 ============ -->
+<div class="sheet-title"><i></i>页面三：退货出库 <small>退供应商 / 退回客户 · CREATED→APPROVED→DONE · 与 V5.1 换货出库并列</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">RETURN OUT</div></div></div>
+    <div class="menu-group">对外协同 V5.5</div>
+    <div class="menu-item">对外集成适配</div>
+    <div class="menu-item">通知通道</div>
+    <div class="menu-item active">退货出库</div>
+    <div class="menu-group">逆向物流 V5.1</div><div class="menu-item">退货申请</div><div class="menu-item">退货收货</div><div class="menu-item">退货处置（换货）</div>
+  </aside>
+  <div class="main">
+    <div class="topbar"><div class="crumb">对外协同 / 退货出库<span>审批后经 InventoryCoreService 扣库存并写流水</span></div><button class="btn">新建退货出库</button></div>
+    <div class="kpis">
+      <div class="kpi hl"><label>退货出库单</label><b>128</b><small>退供 86 / 退客户 42</small></div>
+      <div class="kpi"><label>待审批</label><b>9</b><small>CREATED</small></div>
+      <div class="kpi"><label>待出库</label><b>4</b><small>APPROVED</small></div>
+      <div class="kpi"><label>已出库</label><b>113</b><small>RETURN_*_OUT 流水</small></div>
+    </div>
+    <div class="card">
+      <h3>退货出库单 <small>A4 打印复用 BizA4Print 共享组件；取消不动库存</small></h3>
+      <div class="filters">
+        <select><option>全部类型</option><option>退供应商</option><option>退回客户</option></select>
+        <select><option>全部状态</option><option>已草拟</option><option>已审批</option><option>已出库</option><option>已取消</option></select>
+        <input placeholder="退货出库单号"><input placeholder="供应商/客户编码"><button class="btn ghost">A4 打印</button><button class="btn">查询</button>
+      </div>
+      <table>
+        <thead><tr><th>退货单号</th><th>退货类型</th><th>状态</th><th>供应商/客户</th><th>来源单号</th><th>仓库/货主</th><th>SKU/批次/库位</th><th>数量</th><th>流水类型</th><th>库存行</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td class="num">RO-202701011010001</td><td><span class="tag t-orange">退供应商</span></td><td><span class="tag t-green">已出库</span></td><td>SUP-20260001</td><td>IN-20261231-01</td><td>1001 / 1001</td><td>1001 / V55-SEED / 1001</td><td class="num">2</td><td>RETURN_SUPPLIER_OUT</td><td>91001</td><td><span class="link">详情</span></td></tr>
+          <tr><td class="num">RO-202701011014002</td><td><span class="tag t-blue">退回客户</span></td><td><span class="tag t-orange">已审批</span></td><td>CUS-20260001</td><td>OB-20261230-08</td><td>1001 / 1001</td><td>1002 / B202701 / 1002</td><td class="num">1</td><td>RETURN_CUSTOMER_OUT</td><td>—</td><td><span class="link">详情</span><span class="link">出库</span><span class="link danger">取消</span></td></tr>
+          <tr><td class="num">RO-202701011016003</td><td><span class="tag t-orange">退供应商</span></td><td><span class="tag t-gray">已草拟</span></td><td>SUP-20260002</td><td>IN-20270101-04</td><td>1001 / 1001</td><td>1001 / B202701 / 1001</td><td class="num">5</td><td>RETURN_SUPPLIER_OUT</td><td>—</td><td><span class="link">详情</span><span class="link">审批</span><span class="link danger">取消</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 弹窗预览：统一推送 ============ -->
+<div class="dialog-prev">
+  <div class="sheet-title"><i></i>弹窗预览：按对接方统一推送（三层幂等） <small>字段与 V55CoreService / 各适配器逐字段核对</small></div>
+  <div class="dialog">
+    <h3>统一推送 <span class="sub">POST /wms_inventory/v55/adapter/push</span></h3>
+    <div class="form">
+      <div class="field"><label>对接方</label><select><option>APP-V55-ERP · ERP 企业资源计划</option></select></div>
+      <div class="field"><label>单据类型</label><select><option>ERP_PURCHASE_IN · ERP采购入库</option></select></div>
+      <div class="field"><label><i>*</i>外部单号</label><input value="ERP-PO-20270101-019"></div>
+      <div class="field"><label>仓库</label><select><option>1001 · 上海主仓</option></select></div>
+      <div class="field"><label>货主</label><select><option>1001 · 默认货主</option></select></div>
+      <div class="field"><label>SKU</label><select><option>1001 · 纯棉T恤</option></select></div>
+      <div class="field"><label>库位</label><select><option>1001 · A-01-01</option></select></div>
+      <div class="field"><label>批次</label><input value="B20270101"></div>
+      <div class="field"><label>数量</label><input value="20"></div>
+      <div class="field"><label>合作方编码</label><input value="SUP-20260001"></div>
+      <div class="field wide"><label>老 ERP SOAP Envelope（SOAP_LEGACY_IN 时必填）</label><input value="&lt;soap:Envelope&gt;...&lt;/soap:Envelope&gt;" readonly></div>
+    </div>
+    <div class="alert ok">同单同内容重复推送 → replayed=true；同单不同内容 → HTTP 200 + code 40001，不静默改单。</div>
+    <div class="alert err">门槛如实记录：本轮无真实对接方接口文档/联调环境，邮件与短信走 MOCK-GATEWAY 模拟通道，真实网关成本待确认。</div>
+    <div class="dialog-foot"><button class="btn ghost">取消</button><button class="btn">推送</button></div>
+  </div>
+</div>
+
+</div>
+</body>
+</html>
