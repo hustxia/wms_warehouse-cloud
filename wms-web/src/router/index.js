@@ -128,6 +128,17 @@ const routes = [
       { path: 'consignment', name: 'V54Consignment', component: () => import('@/views/v54/consignment.vue'), meta: { title: '寄售与 VMI' } }
     ]
   },
+  {
+    // V5.6：行业扩展与硬件（设备档案与利用率 / 模拟硬件作业 / 行业扩展；独立验收不进主线断言）
+    path: '/v56',
+    component: Layout,
+    meta: { title: 'V5.6 行业扩展与硬件' },
+    children: [
+      { path: 'device', name: 'V56Device', component: () => import('@/views/v56/device.vue'), meta: { title: '设备档案与利用率' } },
+      { path: 'hardware', name: 'V56Hardware', component: () => import('@/views/v56/hardware.vue'), meta: { title: '模拟硬件作业' } },
+      { path: 'industry', name: 'V56Industry', component: () => import('@/views/v56/industry.vue'), meta: { title: '行业扩展' } }
+    ]
+  },
   ...genRoutes
 ]
 

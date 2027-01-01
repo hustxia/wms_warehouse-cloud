@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>WMS V5.6 效果图 · 行业扩展与硬件（设备档案 / 模拟硬件 / 行业扩展）</title>
+<style>
+:root{--app-primary:#e1251b;--app-primary-soft:rgba(225,37,27,.09);--bg:#f5f7fb;--line:#edf0f6;--text:#1f2937;--sub:#8a94a6;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;}
+body{background:var(--bg);color:var(--text);font-size:13px;}
+.sheet{max-width:1280px;margin:0 auto;padding:18px 20px 40px;}
+.sheet-title{display:flex;align-items:center;gap:10px;margin:22px 0 10px;color:#4b5563;font-weight:700;font-size:14px;}
+.sheet-title:first-child{margin-top:0;}
+.sheet-title i{width:6px;height:16px;border-radius:3px;background:var(--app-primary);display:inline-block;}
+.sheet-title small{color:var(--sub);font-weight:400;margin-left:auto;}
+.layout{display:flex;min-height:420px;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:14px;}
+.sider{width:212px;background:#fff;border-right:1px solid var(--line);padding:0 10px;flex:0 0 212px;}
+.brand{display:flex;align-items:center;gap:10px;height:56px;border-bottom:1px solid #f0f3f9;}
+.brand-mark{width:32px;height:32px;line-height:32px;text-align:center;border-radius:9px;color:#fff;font-weight:700;background:var(--app-primary);}
+.brand-name{font-size:14px;font-weight:700;}.brand-sub{font-size:10px;color:#a5aec4;letter-spacing:2px;}
+.menu-group{margin:14px 8px 6px;font-size:12px;color:var(--sub);}
+.menu-item{padding:9px 12px;border-radius:8px;color:#4b5563;margin-bottom:2px;}
+.menu-item.active{background:var(--app-primary-soft);color:var(--app-primary);font-weight:600;}
+.main{flex:1;padding:14px 18px;min-width:0;}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.crumb{font-size:16px;font-weight:700;}.crumb span{font-size:12px;color:var(--sub);font-weight:400;margin-left:10px;}
+.badge{display:inline-block;padding:3px 9px;border-radius:6px;background:#fff4e6;color:#d97b12;font-size:11px;}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px;}
+.card h3{font-size:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
+.card h3 small{font-size:11px;color:var(--sub);font-weight:400;}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center;}
+.filters input,.filters select{height:30px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#4b5563;background:#fff;min-width:118px;}
+.filters .note{font-size:11px;color:var(--sub);}
+.btn{border:none;border-radius:8px;padding:7px 14px;background:var(--app-primary);color:#fff;cursor:pointer;font-size:12px;}
+.btn.ghost{background:#fff;color:#4b5563;border:1px solid #e2e7f0;}
+.btn.soft{background:var(--app-primary-soft);color:var(--app-primary);}
+table{width:100%;border-collapse:collapse;}
+th{background:#fafbfe;color:var(--sub);font-weight:500;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:12px;}
+td{padding:10px;border-bottom:1px solid #f4f6fb;font-size:12px;white-space:nowrap;vertical-align:top;}
+.num{font-variant-numeric:tabular-nums;}
+.sub{color:var(--sub);font-size:11px;}
+.r{text-align:right;}
+.tag{display:inline-block;padding:2px 9px;border-radius:6px;font-size:11px;}
+.t-blue{background:#eef4ff;color:#3b6fd4;}.t-green{background:#e9f9ef;color:#1a9e54;}.t-red{background:var(--app-primary-soft);color:var(--app-primary);}
+.t-orange{background:#fff4e6;color:#d97b12;}.t-gray{background:#f1f3f8;color:#8a94a6;}
+.link{color:var(--app-primary);margin-right:10px;cursor:pointer;white-space:nowrap;}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin-bottom:12px;font-size:13px;color:#64748b;}
+.tabs span{padding:6px 0;cursor:pointer;}
+.tabs span.on{color:var(--app-primary);font-weight:600;border-bottom:2px solid var(--app-primary);}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px;}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;}
+.kpi label{font-size:12px;color:var(--sub);}.kpi b{display:block;font-size:22px;margin-top:6px;font-variant-numeric:tabular-nums;}
+.kpi small{color:var(--sub);font-size:11px;margin-left:4px;font-weight:400;}
+.kpi.hl b{color:var(--app-primary);}
+.grid-2d{background:#fafbfe;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px;}
+.grid-title{font-size:12px;color:#475569;font-weight:600;margin-bottom:8px;}
+.grid-row{display:flex;align-items:center;gap:5px;margin-bottom:5px;}
+.row-label{width:48px;font-size:11px;color:var(--sub);}
+.cell{display:inline-flex;align-items:center;justify-content:center;width:32px;height:28px;border-radius:5px;font-size:11px;border:1px solid #e2e8f0;background:#fff;color:#64748b;}
+.cell.full{background:#fdecec;border-color:#f5b7b7;color:var(--app-primary);font-weight:600;}
+.cell.none{background:#f1f5f9;border-style:dashed;color:#cbd5e1;}
+.dialog{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;}
+.dialog h3{font-size:14px;margin-bottom:12px;display:flex;justify-content:space-between;}
+.form{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 14px;}
+.field label{display:block;font-size:12px;color:var(--sub);margin-bottom:4px;}
+.field input,.field select{width:100%;height:32px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#374151;background:#fff;}
+.foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
+</style>
+</head>
+<body>
+<div class="sheet">
+
+<div class="sheet-title"><i></i>V5.6 设备档案与利用率 <small>/v56/device · wms:v5:device · 模拟设备注册与工时口径</small></div>
+<div class="layout">
+  <div class="sider">
+    <div class="brand"><div class="brand-mark">织</div><div><div class="brand-name">织仓 WMS</div><div class="brand-sub">V5.6 INDUSTRY</div></div></div>
+    <div class="menu-group">行业扩展与硬件</div>
+    <div class="menu-item active">设备档案与利用率</div>
+    <div class="menu-item">模拟硬件作业</div>
+    <div class="menu-item">行业扩展</div>
+    <div class="menu-group">其他业务域</div>
+    <div class="menu-item">运营总览 / 看板</div>
+    <div class="menu-item">增值与组合加工</div>
+    <div class="menu-item">质检与主数据</div>
+  </div>
+  <div class="main">
+    <div class="topbar"><div class="crumb">行业扩展与硬件 / 设备档案与利用率 <span>通用注册中心，扩展 wms_printer</span></div><span class="badge">模拟采集 · 独立验收</span></div>
+    <div class="card">
+      <h3>设备利用率 <small>利用率 = 有工时任务的启用设备 / 启用设备；同一任务号不重复计工时</small></h3>
+      <div class="kpis">
+        <div class="kpi"><label>设备总数</label><b>8</b></div>
+        <div class="kpi"><label>启用 / 在线</label><b>8 <small>/ 7</small></b></div>
+        <div class="kpi hl"><label>设备利用率</label><b>75.00<small>%</small></b></div>
+        <div class="kpi"><label>任务数 / 总工时</label><b>6 <small>/ 4260 秒</small></b></div>
+      </div>
+      <div class="tabs"><span class="on">设备档案</span><span>利用率与工时</span><span>打印机关联</span></div>
+      <div class="filters">
+        <select><option>全部设备类型</option><option>打印机</option><option>称重设备</option><option>RFID读写器</option><option>语音终端</option><option>PTL控制器</option><option>温度采集器</option></select>
+        <select><option>全部状态</option><option>在线</option><option>离线</option><option>停用</option></select>
+        <input placeholder="设备编码 / 名称"><button class="btn">查询</button><button class="btn soft">注册设备</button>
+        <span class="note">simulated=1 表示模拟采集；停用设备禁止发起模拟作业</span>
+      </div>
+      <table>
+        <thead><tr><th>设备编码</th><th>设备名称</th><th>类型</th><th>仓库</th><th>连接方式</th><th>适配层协议</th><th>状态</th><th>模拟</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>DEV-PRT-LABEL-01</td><td>1号标签打印机</td><td><span class="tag t-gray">打印机</span></td><td>1001</td><td>USB</td><td>SIM-ESC-POS-V1</td><td><span class="tag t-green">在线</span></td><td>是</td><td><span class="link">工时明细</span><span class="link">停用</span></td></tr>
+          <tr><td>DEV-VOICE-01</td><td>1号语音拣货终端</td><td><span class="tag t-orange">语音终端</span></td><td>1001</td><td>SIMULATED</td><td>SIM-VOICE-V1</td><td><span class="tag t-green">在线</span></td><td>是</td><td><span class="link">工时明细</span><span class="link">停用</span></td></tr>
+          <tr><td>DEV-PTL-CTRL-01</td><td>1号电子标签控制器</td><td><span class="tag t-green">PTL控制器</span></td><td>1001</td><td>SIMULATED</td><td>SIM-PTL-V1</td><td><span class="tag t-green">在线</span></td><td>是</td><td><span class="link">工时明细</span><span class="link">停用</span></td></tr>
+          <tr><td>DEV-RFID-01</td><td>1号RFID读写器</td><td><span class="tag t-blue">RFID读写器</span></td><td>1001</td><td>SIMULATED</td><td>SIM-RFID-V1</td><td><span class="tag t-green">在线</span></td><td>是</td><td><span class="link">工时明细</span><span class="link">停用</span></td></tr>
+          <tr><td>DEV-SCALE-01</td><td>1号电子秤</td><td><span class="tag t-blue">称重设备</span></td><td>1001</td><td>SIMULATED</td><td>SIM-SCALE-V1</td><td><span class="tag t-green">在线</span></td><td>是</td><td><span class="link">工时明细</span><span class="link">停用</span></td></tr>
+          <tr><td>DEV-TEMP-FROZEN-01</td><td>冷冻区温度采集器</td><td><span class="tag t-red">温度采集器</span></td><td>1001</td><td>SIMULATED</td><td>SIM-TEMP-V1</td><td><span class="tag t-orange">离线</span></td><td>是</td><td><span class="link">工时明细</span><span class="link">停用</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="dialog">
+      <h3>注册设备（模拟采集）<small>设备类型穷举 8 类；wms_printer.device_id 关联现有打印机</small></h3>
+      <div class="form">
+        <div class="field"><label>设备编码</label><input value="DEV-SCALE-02"></div>
+        <div class="field"><label>设备名称</label><input value="2号电子秤"></div>
+        <div class="field"><label>设备类型</label><select><option>称重设备</option></select></div>
+        <div class="field"><label>所属仓库</label><select><option>1001 主仓</option></select></div>
+        <div class="field"><label>安装库位</label><select><option>1005 称重台</option></select></div>
+        <div class="field"><label>连接方式</label><select><option>SIMULATED</option></select></div>
+        <div class="field"><label>适配层协议</label><input value="SIM-SCALE-V1"></div>
+        <div class="field"><label>备注</label><input placeholder="硬件到位后替换协议编码"></div>
+      </div>
+      <div class="foot"><button class="btn ghost">取消</button><button class="btn">保存</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-title"><i></i>V5.6 模拟硬件作业 <small>/v56/hardware · wms:v5:hardware · 语音 / PTL / RFID / 称重 / 播种</small></div>
+<div class="layout">
+  <div class="sider">
+    <div class="brand"><div class="brand-mark">织</div><div><div class="brand-name">织仓 WMS</div><div class="brand-sub">V5.6 INDUSTRY</div></div></div>
+    <div class="menu-group">行业扩展与硬件</div>
+    <div class="menu-item">设备档案与利用率</div>
+    <div class="menu-item active">模拟硬件作业</div>
+    <div class="menu-item">行业扩展</div>
+  </div>
+  <div class="main">
+    <div class="topbar"><div class="crumb">行业扩展与硬件 / 模拟硬件作业 <span>每台设备独立适配层 + 模拟协议日志，不写库存</span></div><span class="badge">零真实硬件协议</span></div>
+    <div class="card">
+      <div class="tabs"><span class="on">语音拣货</span><span>电子标签 PTL</span><span>RFID 与称重</span><span>分拣播种</span></div>
+      <h3>语音拣货会话 <small>复诵库位码一致才算确认，免手操作流程</small></h3>
+      <div class="filters"><select><option>全部状态</option><option>已创建</option><option>拣货中</option><option>已完成</option><option>已取消</option></select><button class="btn">查询</button><button class="btn soft">新建语音会话</button><span class="note">CREATED → IN_PROGRESS → DONE</span></div>
+      <table>
+        <thead><tr><th>会话号</th><th>拣货任务</th><th>语音设备</th><th>状态</th><th>步骤</th><th>已确认数量</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>VP-SEED-1</td><td>PICK-SEED-1</td><td>DEV-VOICE-01</td><td><span class="tag t-green">已完成</span></td><td>2 / 2</td><td class="num">10</td><td><span class="link">指令明细</span></td></tr>
+          <tr><td>VP-202701011200001</td><td>PICK-DEMO-2</td><td>DEV-VOICE-01</td><td><span class="tag t-orange">拣货中</span></td><td>1 / 2</td><td class="num">6</td><td><span class="link">指令明细</span><span class="link">取消</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3>电子标签 PTL 与播种格口 <small>状态：空闲 → 已点亮 → 已确认 → 空闲；播种确认前标签必须 LIT</small></h3>
+      <table>
+        <thead><tr><th>标签编码</th><th>控制器</th><th>库位ID</th><th>状态</th><th>点亮数量</th><th>确认数量</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>PTL-A0101</td><td>DEV-PTL-CTRL-01</td><td>1001</td><td><span class="tag t-orange">已点亮</span></td><td class="num">6</td><td class="num">0</td><td><span class="link">确认拣货</span><span class="link">熄灭</span></td></tr>
+          <tr><td>PTL-A0102</td><td>DEV-PTL-CTRL-01</td><td>1002</td><td><span class="tag t-green">已确认</span></td><td class="num">4</td><td class="num">4</td><td><span class="link">模拟点亮</span><span class="link">熄灭</span></td></tr>
+          <tr><td>PTL-A0103</td><td>DEV-PTL-CTRL-01</td><td>1003</td><td><span class="tag t-gray">空闲</span></td><td class="num">0</td><td class="num">0</td><td><span class="link">模拟点亮</span></td></tr>
+        </tbody>
+      </table>
+      <div class="sub" style="margin-top:10px">协议日志 wms_ptl_signal_log：LIGHT → CONFIRM → OFF，每次写 protocol=SIM-PTL-V1 与模拟报文 JSON</div>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-title"><i></i>V5.6 行业扩展 <small>/v56/industry · wms:v5:industry · 2D 库位 / 大屏 / 冷链 / 危化 / 归档 / 报表</small></div>
+<div class="layout">
+  <div class="sider">
+    <div class="brand"><div class="brand-mark">织</div><div><div class="brand-name">织仓 WMS</div><div class="brand-sub">V5.6 INDUSTRY</div></div></div>
+    <div class="menu-group">行业扩展与硬件</div>
+    <div class="menu-item">设备档案与利用率</div>
+    <div class="menu-item">模拟硬件作业</div>
+    <div class="menu-item active">行业扩展</div>
+  </div>
+  <div class="main">
+    <div class="topbar"><div class="crumb">行业扩展与硬件 / 行业扩展 <span>2D 库位图基于 row_no/col_no/layer_no，3D 后置</span></div><span class="badge">规则配置给定</span></div>
+    <div class="card">
+      <h3>2D 库位可视化与大屏只读轮播 <small>大屏复用 V3.2 /wms_dashboard/* 五端点</small></h3>
+      <div class="kpis">
+        <div class="kpi"><label>库位数</label><b>12</b></div>
+        <div class="kpi hl"><label>有货库位</label><b>7</b></div>
+        <div class="kpi"><label>在线设备</label><b>7 <small>/ 8</small></b></div>
+        <div class="kpi"><label>24h 温度告警</label><b>1</b></div>
+      </div>
+      <div class="grid-2d">
+        <div class="grid-title">第 1 层 · 排 × 列（红=有货，白=空闲，虚线=无库位）</div>
+        <div class="grid-row"><span class="row-label">排 1</span><span class="cell full">1</span><span class="cell full">2</span><span class="cell">3</span><span class="cell none">4</span><span class="cell full">5</span><span class="cell">6</span></div>
+        <div class="grid-row"><span class="row-label">排 2</span><span class="cell">1</span><span class="cell full">2</span><span class="cell full">3</span><span class="cell">4</span><span class="cell none">5</span><span class="cell none">6</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="tabs"><span class="on">冷链温控</span><span>危险品与特殊物料</span><span>数据归档</span><span>自定义报表目录</span></div>
+      <h3>冷链温控采样 <small>库位 temp_zone 与采样温区必须一致；超阈值 alarmFlag=1</small></h3>
+      <table>
+        <thead><tr><th>采集器</th><th>库位</th><th>温区</th><th>温度℃</th><th>阈值</th><th>告警</th><th>采样时间</th></tr></thead>
+        <tbody>
+          <tr><td>DEV-TEMP-CHILL-01</td><td>1001</td><td><span class="tag t-blue">冷藏(2~8℃)</span></td><td class="num">4.50</td><td>2.00 ~ 8.00</td><td><span class="tag t-green">正常</span></td><td>11:00:00</td></tr>
+          <tr><td>DEV-TEMP-CHILL-01</td><td>1001</td><td><span class="tag t-blue">冷藏(2~8℃)</span></td><td class="num">10.20</td><td>2.00 ~ 8.00</td><td><span class="tag t-red">超标</span></td><td>12:00:00</td></tr>
+        </tbody>
+      </table>
+      <div class="sub" style="margin-top:10px">危化禁忌矩阵（配置给定）：FLAMMABLE ↔ OXIDIZER「易燃品与氧化剂不得同区存放」；归档只读样本恒等式 qty_after − qty_before = qty_change；报表目录优先外接 BI，A4 打印复用 BizA4Print.vue</div>
+    </div>
+  </div>
+</div>
+
+</div>
+</body>
+</html>
