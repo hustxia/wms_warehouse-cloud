@@ -37,7 +37,6 @@ export const BUSINESS_GROUPS = [
     pages: [
       { path: '/v32/dock', title: '月台与预约' },
       { path: '/wms_warehouse/inbound/wms_inbound_order/list', title: '入库单' },
-      { path: '/wms_warehouse/inbound/wms_inbound_order_item/list', title: '入库单明细' },
       { path: '/wms_warehouse/inbound/wms_receipt_record/list', title: '收货记录' },
       { path: '/wms_warehouse/inbound/wms_putaway_task/list', title: '上架任务' }
     ]
@@ -50,7 +49,6 @@ export const BUSINESS_GROUPS = [
     desc: '订单池 → 波次拣货 → 打包发货',
     pages: [
       { path: '/wms_warehouse/outbound/wms_outbound_order/list', title: '出库单' },
-      { path: '/wms_warehouse/outbound/wms_outbound_order_item/list', title: '出库单明细' },
       { path: '/v32/order-pool', title: '订单池调度' },
       { path: '/wms_warehouse/other/wms_wave/list', title: '波次管理' },
       { path: '/wms_warehouse/outbound/wms_pick_task/list', title: '拣货任务' },
@@ -195,12 +193,22 @@ export const FLOW_STEPS = [
 ]
 
 /**
+ * 明细表不单独占侧栏菜单：通过主表详情 / 业务联动查看，避免菜单过长、入口重复。
+ * 路由仍可直达（收藏夹 / 自动化 / 外部链接不受影响），只是不进侧栏与兜底组。
+ */
+export const HIDDEN_MENU_PATHS = new Set([
+  '/wms_warehouse/inbound/wms_inbound_order_item/list',
+  '/wms_warehouse/outbound/wms_outbound_order_item/list'
+])
+
+/**
  * 把路由表推导出的叶子页面按业务分组重建菜单。
  * @param {{path:string,title:string}[]} leafPages 路由表展平后的全部叶子页面
  * @returns {{key:string,path:string,title:string,icon:string,color:string,desc:string,pages:{path:string,title:string}[]}[]}
  */
 export function buildMenuSections(leafPages) {
-  const valid = new Set((leafPages || []).map(p => p.path))
+  const visible = (leafPages || []).filter(p => !HIDDEN_MENU_PATHS.has(p.path))
+  const valid = new Set(visible.map(p => p.path))
   const used = new Set()
   const sections = BUSINESS_GROUPS.map(g => {
     const pages = g.pages
@@ -222,7 +230,7 @@ export function buildMenuSections(leafPages) {
   }).filter(g => g.pages.length)
 
   // 兜底：路由里存在但业务配置未登记的页面（例如代码生成器新加的页面）不能从菜单消失
-  const rest = (leafPages || []).filter(p => !used.has(p.path))
+  const rest = visible.filter(p => !used.has(p.path))
   if (rest.length) {
     sections.push({
       key: 'other',

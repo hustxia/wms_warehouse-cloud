@@ -83,12 +83,12 @@
           </el-col>
           <el-col :span="12">
         <el-form-item label="SKU ID" prop="skuId">
-          <el-input-number v-model="form.skuId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.skuId" kind="skus" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
         <el-form-item label="库位" prop="locationId">
-          <el-input-number v-model="form.locationId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.locationId" kind="locations" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -118,7 +118,7 @@
           </el-col>
           <el-col :span="12">
         <el-form-item label="盘点人" prop="countedBy">
-          <el-input-number v-model="form.countedBy" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.countedBy" kind="users" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -243,8 +243,8 @@ export default {
       rules: {
         stocktakeId: [{ required: true, message: '请输入盘点单ID', trigger: 'blur' }],
         inventoryId: [{ required: true, message: '请输入库存ID', trigger: 'blur' }],
-        skuId: [{ required: true, message: '请输入SKU ID', trigger: 'blur' }],
-        locationId: [{ required: true, message: '请输入库位ID', trigger: 'blur' }],
+        skuId: [{ required: true, message: '请选择', trigger: 'change' }],
+        locationId: [{ required: true, message: '请选择', trigger: 'change' }],
         batchNo: [{ required: true, message: '请输入批次号', trigger: 'blur' }, { max: 64, message: '批次号长度不能超过64个字符', trigger: 'blur' }],
         systemQty: [{ required: true, message: '请输入系统账面数量', trigger: 'blur' }],
         status: [{ required: true, message: '请输入状态', trigger: 'blur' }, { max: 32, message: '状态长度不能超过32个字符', trigger: 'blur' }],

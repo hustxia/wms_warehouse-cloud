@@ -14,7 +14,7 @@
         <el-table :data="docks" size="mini" border v-loading="loading">
           <el-table-column prop="dock_code" label="月台编码" min-width="130" />
           <el-table-column prop="dock_name" label="名称" min-width="140" />
-          <el-table-column prop="warehouse_id" label="仓库ID" width="100" />
+          <el-table-column label="仓库" width="140" show-overflow-tooltip :formatter="fmtWarehouse" />
           <el-table-column prop="dock_type" label="类型" width="100">
             <template slot-scope="{ row }">{{ dockTypeText(row.dock_type) }}</template>
           </el-table-column>
@@ -34,7 +34,11 @@
             </template>
           </el-table-column>
         </el-table>
-        <div class="bar"><el-button type="primary" size="small" icon="el-icon-plus" @click="openDock(null)">新增月台</el-button></div>
+        <div class="bar">
+          <el-button type="primary" size="small" icon="el-icon-plus" @click="openDock(null)">新增月台</el-button>
+          <biz-a4-print title="月台档案" :rows="docks" :columns="dockPrintColumns"
+            :meta="() => ['共 ' + docks.length + ' 个月台']" />
+        </div>
       </el-tab-pane>
 
       <!-- 预约收货 -->
@@ -45,12 +49,15 @@
           </el-select>
           <el-input v-model="apptFilter.inboundOrderId" size="mini" clearable placeholder="入库单ID" style="width: 160px" @change="loadAppts" />
           <el-button type="primary" size="mini" icon="el-icon-plus" @click="openAppt">新建预约</el-button>
+          <biz-a4-print title="预约收货单" :rows="appts" :columns="apptPrintColumns"
+            :meta="() => ['共 ' + appts.length + ' 条预约']" />
         </div>
         <el-table :data="appts" size="mini" border v-loading="loading">
           <el-table-column prop="appoint_no" label="预约号" min-width="150" />
           <el-table-column prop="inbound_order_no" label="入库单号" min-width="140" />
           <el-table-column prop="inbound_order_id" label="入库单ID" width="110" />
           <el-table-column prop="vehicle_no" label="车牌" width="110" />
+          <el-table-column label="供应商" width="150" show-overflow-tooltip :formatter="fmtSupplier" />
           <el-table-column prop="dock_id" label="月台ID" width="100" />
           <el-table-column prop="expected_arrive" label="预计到货" width="160" />
           <el-table-column prop="status" label="状态" width="110">
@@ -73,9 +80,13 @@
     <!-- 月台编辑 -->
     <el-dialog :title="dockForm.id ? '编辑月台' : '新增月台'" :visible.sync="dockDlg" width="460px">
       <el-form :model="dockForm" label-width="86px" size="small">
-        <el-form-item label="月台编码"><el-input v-model="dockForm.dockCode" /></el-form-item>
+        <el-form-item label="月台编码">
+          <el-input v-model="dockForm.dockCode" :disabled="!dockForm.id" :placeholder="dockForm.id ? '' : '保存时后台自动生成'" />
+        </el-form-item>
         <el-form-item label="月台名称"><el-input v-model="dockForm.dockName" /></el-form-item>
-        <el-form-item label="仓库ID"><el-input v-model="dockForm.warehouseId" /></el-form-item>
+        <el-form-item label="仓库">
+          <ref-select v-model="dockForm.warehouseId" kind="warehouses" />
+        </el-form-item>
         <el-form-item label="类型">
           <el-select v-model="dockForm.dockType" style="width: 100%">
             <el-option label="收货+发货" value="BOTH" />
@@ -95,7 +106,9 @@
     <el-dialog title="新建预约" :visible.sync="apptDlg" width="460px">
       <el-form :model="apptForm" label-width="100px" size="small">
         <el-form-item label="入库单ID"><el-input v-model="apptForm.inboundOrderId" /></el-form-item>
-        <el-form-item label="供应商ID"><el-input v-model="apptForm.supplierId" /></el-form-item>
+        <el-form-item label="供应商">
+          <ref-select v-model="apptForm.supplierId" kind="suppliers" />
+        </el-form-item>
         <el-form-item label="车牌号"><el-input v-model="apptForm.vehicleNo" /></el-form-item>
         <el-form-item label="月台">
           <el-select v-model="apptForm.dockId" clearable style="width: 100%">
@@ -119,13 +132,34 @@
 import {
   dockPage, dockCreate, dockUpdate, dockStatus, appointmentPage, appointmentCreate, appointmentAction
 } from '@/api/wms_v32'
+import { fetchRefOptions } from '@/api/wms_ref_options'
+import BizA4Print from '@/components/biz/BizA4Print.vue'
 
 export default {
   name: 'V32Dock',
+  components: { BizA4Print },
   data () {
     return {
+      dockPrintColumns: [
+        { label: '月台编码', prop: 'dock_code' },
+        { label: '名称', prop: 'dock_name' },
+        { label: '仓库', formatter: r => this.fmtWarehouse(r) },
+        { label: '类型', formatter: r => this.dockTypeText(r.dock_type) },
+        { label: '状态', formatter: r => this.dockStatusText(r.status) },
+        { label: '备注', prop: 'remark' }
+      ],
+      apptPrintColumns: [
+        { label: '预约号', prop: 'appoint_no' },
+        { label: '入库单号', prop: 'inbound_order_no' },
+        { label: '车牌', prop: 'vehicle_no' },
+        { label: '供应商', formatter: r => this.fmtSupplier(r) },
+        { label: '月台', formatter: r => { const d = (this.docks || []).find(x => String(x.id) === String(r.dock_id)); return d ? d.dock_code : (r.dock_id || '-') } },
+        { label: '预计到货', prop: 'expected_arrive' },
+        { label: '状态', formatter: r => this.apptText(r.status) }
+      ],
       tab: 'dock',
       loading: false,
+      refOptions: {},
       docks: [],
       appts: [],
       apptFilter: { status: '', inboundOrderId: '' },
@@ -136,8 +170,18 @@ export default {
       apptForm: {}
     }
   },
-  mounted () { this.refresh() },
+  mounted () { this.loadRefOptions(); this.refresh() },
   methods: {
+    async loadRefOptions () {
+      try { this.refOptions = await fetchRefOptions() } catch (e) { this.refOptions = {} }
+    },
+    labelOf (kind, id) {
+      const opts = this.refOptions[kind] || []
+      const hit = opts.find(o => String(o.id) === String(id))
+      return hit ? hit.label : (id == null || id === '' ? '-' : String(id))
+    },
+    fmtWarehouse (r) { return this.labelOf('warehouses', r.warehouse_id) },
+    fmtSupplier (r) { return this.labelOf('suppliers', r.supplier_id) },
     refresh () {
       if (this.tab === 'dock') this.loadDocks()
       else this.loadAppts()
@@ -160,7 +204,10 @@ export default {
       } finally { this.loading = false }
     },
     openDock (row) {
-      this.dockForm = row ? { ...row } : { dockType: 'BOTH', warehouseId: '1001' }
+      this.dockForm = row ? {
+        id: row.id, dockCode: row.dock_code, dockName: row.dock_name,
+        warehouseId: row.warehouse_id, dockType: row.dock_type, remark: row.remark
+      } : { dockCode: '', dockName: '', dockType: 'BOTH', warehouseId: '1001', remark: '' }
       this.dockDlg = true
     },
     async saveDock () {

@@ -4,6 +4,7 @@ import com.baomidou.dynamic.datasource.annotation.DS;
 import com.wms_warehouse.common.auth.OwnerScopeGuard;
 import com.wms_warehouse.common.context.UserContext;
 import com.wms_warehouse.common.exception.BusinessException;
+import com.wms_warehouse.common.ref.RefNameResolver;
 import com.wms_warehouse.common.result.BizCode;
 import com.wms_warehouse.common.util.CsvExport;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +22,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.Set;
 
 /**
  * V4.0 F-05：多货主计费与账单。
@@ -38,6 +38,9 @@ public class V40BillingService {
 
     @Autowired
     private OwnerScopeGuard ownerScopeGuard;
+
+    @Autowired
+    private RefNameResolver refNameResolver;
 
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> generate(Map<String, Object> body) {
@@ -179,7 +182,13 @@ public class V40BillingService {
         for (Map<String, Object> r : rows) {
             r.put("id", String.valueOf(r.get("id")));
             r.put("ownerId", String.valueOf(r.get("owner_id")));
+            r.put("billNo", r.get("bill_no"));
+            r.put("periodStart", day(r.get("period_start")));
+            r.put("periodEnd", day(r.get("period_end")));
+            r.put("totalAmount", r.get("total_amount"));
+            r.put("statusLabel", labelBillStatus(r.get("status")));
         }
+        refNameResolver.fillOwners(rows, r -> asLong(r.get("ownerId")), (r, n) -> r.put("ownerName", n));
         return Map.of("total", total == null ? 0 : total, "pageNum", pageNum, "pageSize", pageSize, "records", rows);
     }
 
@@ -252,10 +261,34 @@ public class V40BillingService {
         out.put("periodStart", String.valueOf(r.get("period_start")));
         out.put("periodEnd", String.valueOf(r.get("period_end")));
         out.put("status", r.get("status"));
+        out.put("statusLabel", labelBillStatus(r.get("status")));
         out.put("totalAmount", r.get("total_amount"));
         out.put("items", items);
         out.put("duplicated", duplicated);
+        List<Map<String, Object>> single = new ArrayList<>();
+        single.add(out);
+        refNameResolver.fillOwners(single, x -> asLong(x.get("ownerId")), (x, n) -> x.put("ownerName", n));
         return out;
+    }
+
+    private static String day(Object v) {
+        if (v == null) return null;
+        String s = String.valueOf(v);
+        return s.length() >= 10 ? s.substring(0, 10) : s;
+    }
+
+    private static String labelBillStatus(Object v) {
+        return switch (v == null ? "" : String.valueOf(v)) {
+            case "DRAFT" -> "草稿";
+            case "CONFIRMED" -> "已确认";
+            case "VOID" -> "已冲红";
+            default -> String.valueOf(v == null ? "" : v);
+        };
+    }
+
+    private static Long asLong(Object v) {
+        if (v == null) return null;
+        try { return Long.valueOf(String.valueOf(v).trim()); } catch (NumberFormatException e) { return null; }
     }
 
     private static BigDecimal nz(BigDecimal v) {

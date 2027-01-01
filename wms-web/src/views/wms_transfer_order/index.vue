@@ -79,22 +79,22 @@
           </el-col>
           <el-col :span="12">
         <el-form-item label="仓库" prop="warehouseId">
-          <el-input-number v-model="form.warehouseId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.warehouseId" kind="warehouses" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
         <el-form-item label="来源库位" prop="fromLocation">
-          <el-input-number v-model="form.fromLocation" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.fromLocation" kind="locations" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
         <el-form-item label="目标库位" prop="toLocation">
-          <el-input-number v-model="form.toLocation" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.toLocation" kind="locations" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
         <el-form-item label="SKU ID" prop="skuId">
-          <el-input-number v-model="form.skuId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.skuId" kind="skus" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -114,7 +114,7 @@
           </el-col>
           <el-col :span="12">
         <el-form-item label="操作人" prop="operatorId">
-          <el-input-number v-model="form.operatorId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.operatorId" kind="users" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -245,15 +245,13 @@ export default {
       detail: {},
       rules: {
         transferNo: [{ required: true, message: '请输入移库单号', trigger: 'blur' }, { max: 64, message: '移库单号长度不能超过64个字符', trigger: 'blur' }],
-        warehouseId: [{ required: true, message: '请输入仓库ID', trigger: 'blur' }],
-        fromLocation: [{ required: true, message: '请输入来源库位ID', trigger: 'blur' }],
-        toLocation: [{ required: true, message: '请输入目标库位ID', trigger: 'blur' }],
-        skuId: [{ required: true, message: '请输入SKU ID', trigger: 'blur' }],
+        warehouseId: [{ required: true, message: '请选择', trigger: 'change' }],
+        fromLocation: [{ required: true, message: '请选择', trigger: 'change' }],
+        toLocation: [{ required: true, message: '请选择', trigger: 'change' }],
+        skuId: [{ required: true, message: '请选择', trigger: 'change' }],
         batchNo: [{ required: true, message: '请输入批次号', trigger: 'blur' }, { max: 64, message: '批次号长度不能超过64个字符', trigger: 'blur' }],
         transferQty: [{ required: true, message: '请输入移库数量', trigger: 'blur' }],
-        status: [{ required: true, message: '请输入状态', trigger: 'blur' }, { max: 32, message: '状态长度不能超过32个字符', trigger: 'blur' }],
-        createdAt: [{ required: true, message: '请选择创建时间', trigger: 'change' }],
-      },
+        status: [{ required: true, message: '请输入状态', trigger: 'blur' }, { max: 32, message: '状态长度不能超过32个字符', trigger: 'blur' }],      },
       form: defaultForm()
       // <gen:end key="vue-data">
     }

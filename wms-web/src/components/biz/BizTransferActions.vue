@@ -38,16 +38,24 @@
 
 <script>
 import { executeTransfer, printTransfer, newRequestId, statusLabel, qty } from '@/api/wms_biz'
+import { fetchRefOptions } from '@/api/wms_ref_options'
+import { buildA4DocBody, printA4Html } from '@/utils/a4-print'
 
 export default {
   name: 'BizTransferActions',
   props: { row: { type: Object, required: true } },
   data() {
-    return { busy: false, printVisible: false, printData: null }
+    return { busy: false, printVisible: false, printData: null, refs: {} }
   },
   methods: {
     statusLabel,
     qty,
+    refName(kind, id, existing) {
+      if (existing) return existing
+      if (id === null || id === undefined || id === '') return '-'
+      const hit = (this.refs[kind] || []).find(o => String(o.id) === String(id))
+      return hit ? hit.label : String(id)
+    },
     async doExecute() {
       try {
         await this.$confirm(
@@ -65,17 +73,35 @@ export default {
       }
     },
     async openPrint() {
-      const res = await printTransfer(this.row.id)
+      const [res] = await Promise.all([printTransfer(this.row.id), fetchRefOptions().then(r => { this.refs = r || {} }).catch(() => { this.refs = {} })])
       this.printData = res.data
       this.printVisible = true
     },
     doPrint() {
-      const el = document.querySelector('.print-box')
-      if (!el) return
-      const w = window.open('', '_blank')
-      w.document.write(el.outerHTML)
-      w.document.close()
-      w.print()
+      const h = (this.printData && this.printData.header) || {}
+      const body = buildA4DocBody({
+        title: '同仓移库单',
+        docNo: h.transferNo || '-',
+        metaLines: [
+          `仓库：${this.refName('warehouses', h.warehouseId, h.warehouseName)}`,
+          `状态：${statusLabel(h.status)}`,
+          `操作人：${this.refName('users', h.operatorId, h.operatorName)}`,
+          `移库时间：${h.createdAt || '-'}`
+        ],
+        columns: [
+          { label: 'SKU' }, { label: '批次' }, { label: '来源库位' }, { label: '目标库位' }, { label: '数量', align: 'right' }
+        ],
+        rows: [[
+          this.refName('skus', h.skuId, h.skuName),
+          h.batchNo || '不管理批次',
+          this.refName('locations', h.fromLocation, h.fromLocationName),
+          this.refName('locations', h.toLocation, h.toLocationName),
+          qty(h.transferQty)
+        ]],
+        summaryLines: [`移库数量合计：${qty(h.transferQty)}，写入一出一入两条 TRANSFER 流水`],
+        signLabels: ['制单', '审核', '移库人', '复核人']
+      })
+      printA4Html(body, `同仓移库单 ${h.transferNo || ''}`)
     }
   }
 }

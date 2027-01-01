@@ -49,7 +49,6 @@ public class WmsInventoryTxnSaveDTO implements Serializable {
     private Long operatorId;
     @Size(max = 255, message = "备注长度不能超过255")
     private String remark;
-    @NotNull(message = "创建时间不能为空")
     private LocalDateTime createdAt;
     // <gen:end key="dto-fields">
     // ===== 以下为手写区：写在 gen:end 之后的内容，重新生成不会被覆盖 =====

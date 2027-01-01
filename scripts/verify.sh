@@ -209,6 +209,10 @@ section "6.11/9 e2e（bugfix：页面关联字段显示名称而非裸 ID）"
 ( cd "$ROOT" && node scripts/e2e-ref-names.mjs )
 pass "关联名称回填全量通过（17 页 /page + /{id} 名称字段非空、与主数据一致、悬空外键退回原 ID）"
 
+section "6.12/9 e2e（bugfix：表单下拉 / 审计自动填充 / 数据录入闭环 / 单据主从同事务）"
+( cd "$ROOT" && node scripts/e2e-form-masterdetail.mjs )
+pass "表单与主从级联通过（8 类主数据下拉、审计字段按列类型自动填充、录入回显闭环、单据主从增删改同事务与回滚）"
+
 section "7/9 对账与冲销"
 ( cd "$ROOT" && node scripts/reconcile.mjs --selftest )
 pass "造差异 → 冲销（含幂等）→ 0 条差异"
@@ -250,9 +254,12 @@ if [ "$WITH_UI" = "1" ]; then
   if [ "$ui_rc" = "0" ]; then
     ( cd "$ROOT" && TOKEN="$ui_token" node scripts/e2e-v54-ui.mjs ) || ui_rc=$?
   fi
+  if [ "$ui_rc" = "0" ]; then
+    ( cd "$ROOT" && TOKEN="$ui_token" node scripts/ui-check-dropdowns.mjs ) || ui_rc=$?
+  fi
   "$MYSQL_BIN" "${MYSQL_ARGS[@]}" -e "DELETE FROM sys_session WHERE token='$ui_token';"
   [ "$ui_rc" = "0" ] || { echo "  UI 实机走查失败（rc=$ui_rc）" >&2; exit 1; }
-  pass "全部业务页 console 零 error（31/31，36 张截图），且 V4.1 三页（33/33）、V5.1 三页（64/64）、V5.2 三页（118/118）、V5.3 三页（129/129）与 V5.4 三页（86/86）交互走通全状态机"
+  pass "全部业务页 console 零 error（31/31，36 张截图），且 V4.1 三页（33/33）、V5.1 三页（64/64）、V5.2 三页（118/118）、V5.3 三页（129/129）、V5.4 三页（86/86）与下拉/主从弹窗走查交互走通全状态机"
 fi
 
 if [ "$BACKUP" = "1" ]; then

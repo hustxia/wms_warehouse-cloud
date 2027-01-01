@@ -186,9 +186,7 @@ export default {
         ownerName: [{ required: true, message: '请输入货主名称', trigger: 'blur' }, { max: 128, message: '货主名称长度不能超过128个字符', trigger: 'blur' }],
         contact: [{ max: 64, message: '联系人长度不能超过64个字符', trigger: 'blur' }],
         phone: [{ max: 32, message: '联系电话长度不能超过32个字符', trigger: 'blur' }],
-        status: [{ required: true, message: '请选择状态', trigger: 'change' }],
-        createdAt: [{ required: true, message: '请选择创建时间', trigger: 'change' }],
-      },
+        status: [{ required: true, message: '请选择状态', trigger: 'change' }],      },
       form: defaultForm()
       // <gen:end key="vue-data">
     }

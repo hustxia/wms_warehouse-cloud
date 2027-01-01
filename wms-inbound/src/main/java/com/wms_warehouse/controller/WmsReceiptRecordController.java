@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,7 +26,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -58,6 +63,9 @@ public class WmsReceiptRecordController {
 
     @Autowired
     private RefNameResolver refNameResolver;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
     // <gen:begin key="controller-body">
 
 @Operation(summary = "分页查询收货记录表")
@@ -96,7 +104,7 @@ public ResponseEntity<byte[]> export(@RequestBody(required = false) WmsReceiptRe
         Row header = sheet.createRow(0);
         header.createCell(0).setCellValue("入库单");
         header.createCell(1).setCellValue("入库单明细");
-        header.createCell(2).setCellValue("SKU ID");
+        header.createCell(2).setCellValue("SKU");
         header.createCell(3).setCellValue("批次号");
         header.createCell(4).setCellValue("收货数量");
         header.createCell(5).setCellValue("暂存库位");
@@ -142,6 +150,8 @@ public Result<WmsReceiptRecordVO> getById(@PathVariable("id") Long id) {
 public Result<Void> add(@Valid @RequestBody WmsReceiptRecordSaveDTO dto) {
     WmsReceiptRecord entity = new WmsReceiptRecord();
     BeanUtils.copyProperties(dto, entity);
+    // 收货时间由后台自动记录，页面无需填写
+    if (entity.getReceivedAt() == null) entity.setReceivedAt(LocalDateTime.now());
     wmsReceiptRecordService.save(entity);
     return Result.ok();
 }
@@ -185,5 +195,55 @@ public Result<Void> delete(@PathVariable("id") Long id) {
     private void fillRefNames(List<WmsReceiptRecordVO> rows) {
         refNameResolver.fillSkus(rows, WmsReceiptRecordVO::getSkuId, WmsReceiptRecordVO::setSkuName);
         refNameResolver.fillLocations(rows, WmsReceiptRecordVO::getLocationId, WmsReceiptRecordVO::setLocationCode);
+        if (rows == null || rows.isEmpty()) return;
+        Set<Long> orderIds = new HashSet<>();
+        Set<Long> itemIds = new HashSet<>();
+        for (WmsReceiptRecordVO r : rows) {
+            if (r.getOrderId() != null) orderIds.add(r.getOrderId());
+            if (r.getItemId() != null) itemIds.add(r.getItemId());
+        }
+        Map<Long, Map<String, Object>> orders = new HashMap<>();
+        if (!orderIds.isEmpty()) {
+            String sql = "SELECT id, order_no, order_type, status FROM wms_inbound_order WHERE deleted=0 AND id IN ("
+                    + String.join(",", java.util.Collections.nCopies(orderIds.size(), "?")) + ")";
+            for (Map<String, Object> m : jdbcTemplate.queryForList(sql, orderIds.toArray())) {
+                orders.put(((Number) m.get("id")).longValue(), m);
+            }
+        }
+        Map<Long, Map<String, Object>> items = new HashMap<>();
+        if (!itemIds.isEmpty()) {
+            String sql = "SELECT i.id, i.line_no, i.batch_no, i.expected_qty, i.received_qty, i.status, s.sku_name "
+                    + "FROM wms_inbound_order_item i LEFT JOIN wms_sku s ON s.id = i.sku_id "
+                    + "WHERE i.deleted=0 AND i.id IN ("
+                    + String.join(",", java.util.Collections.nCopies(itemIds.size(), "?")) + ")";
+            for (Map<String, Object> m : jdbcTemplate.queryForList(sql, itemIds.toArray())) {
+                items.put(((Number) m.get("id")).longValue(), m);
+            }
+        }
+        for (WmsReceiptRecordVO r : rows) {
+            Map<String, Object> o = orders.get(r.getOrderId());
+            if (o != null) {
+                r.setOrderNo(str(o.get("order_no")));
+                r.setOrderType(str(o.get("order_type")));
+                r.setOrderStatus(str(o.get("status")));
+            }
+            Map<String, Object> it = items.get(r.getItemId());
+            if (it != null) {
+                r.setItemLineNo(it.get("line_no") == null ? null : ((Number) it.get("line_no")).intValue());
+                r.setItemSkuName(str(it.get("sku_name")));
+                r.setItemBatchNo(str(it.get("batch_no")));
+                r.setItemExpectedQty(dec(it.get("expected_qty")));
+                r.setItemReceivedQty(dec(it.get("received_qty")));
+                r.setItemStatus(str(it.get("status")));
+            }
+        }
+    }
+
+    private static String str(Object o) {
+        return o == null ? null : String.valueOf(o);
+    }
+
+    private static BigDecimal dec(Object o) {
+        return o == null ? null : new BigDecimal(String.valueOf(o));
     }
 }

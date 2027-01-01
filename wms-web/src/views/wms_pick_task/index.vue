@@ -34,7 +34,8 @@
       >
         <el-table-column prop="id" label="ID" width="180" />
         <el-table-column prop="taskNo" label="拣货任务号" min-width="140" show-overflow-tooltip />
-        <el-table-column prop="orderId" label="出库单" width="110" align="right" show-overflow-tooltip />
+        <el-table-column prop="orderNo" label="出库单" min-width="150" show-overflow-tooltip
+          :formatter="(r) => r.orderNo || r.orderId || '-'" />
         <el-table-column prop="itemId" label="出库单明细" width="138" align="right" show-overflow-tooltip />
         <el-table-column prop="allocationId" label="关联分配明细" width="152" align="right" show-overflow-tooltip />
         <el-table-column prop="skuName" label="SKU" width="124" align="right" show-overflow-tooltip />
@@ -43,7 +44,7 @@
         <el-table-column prop="taskQty" label="任务数量" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="pickedQty" label="已拣数量" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="waveNo" label="波次号" min-width="140" show-overflow-tooltip />
-        <el-table-column prop="status" label="状态" min-width="260" show-overflow-tooltip />
+        <el-table-column prop="status" label="状态" width="110" :formatter="fmtStatus" />
         <el-table-column prop="assigneeName" label="作业员" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="createdAt" label="创建时间" width="170" align="center" show-overflow-tooltip />
         <el-table-column prop="finishedAt" label="完成时间" width="170" align="center" show-overflow-tooltip />
@@ -97,12 +98,12 @@
           </el-col>
           <el-col :span="12">
         <el-form-item label="SKU ID" prop="skuId">
-          <el-input-number v-model="form.skuId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.skuId" kind="skus" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
         <el-form-item label="拣货库位" prop="locationId">
-          <el-input-number v-model="form.locationId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.locationId" kind="locations" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -127,12 +128,14 @@
           </el-col>
           <el-col :span="12">
         <el-form-item label="状态" prop="status">
-          <el-input v-model="form.status" placeholder="请输入状态" />
+          <el-select v-model="form.status" placeholder="请选择状态" style="width: 100%">
+            <el-option v-for="s in statusOptions" :key="s.value" :label="s.label" :value="s.value" />
+          </el-select>
         </el-form-item>
           </el-col>
           <el-col :span="12">
         <el-form-item label="作业员" prop="assigneeId">
-          <el-input-number v-model="form.assigneeId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.assigneeId" kind="users" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -157,77 +160,45 @@
 
     <!-- 详情抽屉（只读）。主子表：宽抽屉 + el-tabs，tab1 主表字段，tab2..N 每张明细一张只读表；
          数据复用 /with-children 一次拉全，不逐 tab 发请求 -->
-    <el-drawer title="拣货任务表详情" :visible.sync="detailVisible" size="420px">
-      <div class="detail-body">
-        <div class="detail-row">
-          <span class="detail-label">ID</span>
-          <span class="detail-value">{{ detail.id }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">拣货任务号</span>
-          <span class="detail-value">{{ detail.taskNo }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">出库单</span>
-          <span class="detail-value">{{ detail.orderId }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">出库单明细</span>
-          <span class="detail-value">{{ detail.itemId }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">关联分配明细</span>
-          <span class="detail-value">{{ detail.allocationId }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">SKU</span>
-          <span class="detail-value">{{ detail.skuName }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">拣货库位</span>
-          <span class="detail-value">{{ detail.locationCode }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">批次号</span>
-          <span class="detail-value">{{ detail.batchNo }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">任务数量</span>
-          <span class="detail-value">{{ detail.taskQty }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">已拣数量</span>
-          <span class="detail-value">{{ detail.pickedQty }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">波次号</span>
-          <span class="detail-value">{{ detail.waveNo }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">状态</span>
-          <span class="detail-value">{{ detail.status }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">作业员</span>
-          <span class="detail-value">{{ detail.assigneeName }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">创建时间</span>
-          <span class="detail-value">{{ detail.createdAt }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">完成时间</span>
-          <span class="detail-value">{{ detail.finishedAt }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">创建时间</span>
-          <span class="detail-value">{{ detail.createTime }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">更新时间</span>
-          <span class="detail-value">{{ detail.updateTime }}</span>
-        </div>
-      </div>
+    <el-drawer title="拣货任务详情" :visible.sync="detailVisible" size="680px">
+      <el-tabs v-model="detailTab" type="card" class="detail-tabs">
+        <el-tab-pane label="拣货任务" name="task">
+          <div class="detail-body">
+            <div class="detail-row"><span class="detail-label">ID</span><span class="detail-value">{{ detail.id }}</span></div>
+            <div class="detail-row"><span class="detail-label">拣货任务号</span><span class="detail-value">{{ detail.taskNo }}</span></div>
+            <div class="detail-row"><span class="detail-label">出库单</span><span class="detail-value">{{ detail.orderNo || detail.orderId }}</span></div>
+            <div class="detail-row"><span class="detail-label">出库单明细</span><span class="detail-value">{{ detail.itemId }}</span></div>
+            <div class="detail-row"><span class="detail-label">关联分配明细</span><span class="detail-value">{{ detail.allocationId || '-' }}</span></div>
+            <div class="detail-row"><span class="detail-label">SKU</span><span class="detail-value">{{ detail.skuName }}</span></div>
+            <div class="detail-row"><span class="detail-label">拣货库位</span><span class="detail-value">{{ detail.locationCode }}</span></div>
+            <div class="detail-row"><span class="detail-label">批次号</span><span class="detail-value">{{ detail.batchNo }}</span></div>
+            <div class="detail-row"><span class="detail-label">任务数量</span><span class="detail-value">{{ detail.taskQty }}</span></div>
+            <div class="detail-row"><span class="detail-label">已拣数量</span><span class="detail-value">{{ detail.pickedQty }}</span></div>
+            <div class="detail-row"><span class="detail-label">波次号</span><span class="detail-value">{{ detail.waveNo || '-' }}</span></div>
+            <div class="detail-row"><span class="detail-label">状态</span><span class="detail-value">{{ fmtStatus(detail) }}</span></div>
+            <div class="detail-row"><span class="detail-label">作业员</span><span class="detail-value">{{ detail.assigneeName || '-' }}</span></div>
+            <div class="detail-row"><span class="detail-label">创建时间</span><span class="detail-value">{{ detail.createdAt }}</span></div>
+            <div class="detail-row"><span class="detail-label">完成时间</span><span class="detail-value">{{ detail.finishedAt }}</span></div>
+          </div>
+        </el-tab-pane>
+        <el-tab-pane label="出库单" name="order">
+          <div class="detail-body">
+            <div class="detail-row"><span class="detail-label">出库单ID</span><span class="detail-value">{{ detail.orderId }}</span></div>
+            <div class="detail-row"><span class="detail-label">出库单号</span><span class="detail-value">{{ detail.orderNo || '-' }}</span></div>
+            <div class="detail-row"><span class="detail-label">单据状态</span><span class="detail-value">{{ detail.orderStatus || '-' }}</span></div>
+          </div>
+        </el-tab-pane>
+        <el-tab-pane label="出库明细" name="item">
+          <div class="detail-body">
+            <div class="detail-row"><span class="detail-label">明细ID</span><span class="detail-value">{{ detail.itemId }}</span></div>
+            <div class="detail-row"><span class="detail-label">行号</span><span class="detail-value">{{ detail.itemLineNo || '-' }}</span></div>
+            <div class="detail-row"><span class="detail-label">SKU</span><span class="detail-value">{{ detail.itemSkuName || '-' }}</span></div>
+            <div class="detail-row"><span class="detail-label">批次号</span><span class="detail-value">{{ detail.itemBatchNo || '-' }}</span></div>
+            <div class="detail-row"><span class="detail-label">订购数量</span><span class="detail-value">{{ detail.itemOrderQty || '-' }}</span></div>
+            <div class="detail-row"><span class="detail-label">本任务已拣</span><span class="detail-value">{{ detail.pickedQty }}</span></div>
+          </div>
+        </el-tab-pane>
+      </el-tabs>
     </el-drawer>
 
     <!-- <gen:end key="vue-template"> -->
@@ -243,6 +214,11 @@ import {
   deleteWmsPickTask
 } from '@/api/wms_pick_task'
 import BizPickTaskActions from '@/components/biz/BizPickTaskActions.vue'
+
+const STATUS_MAP = {
+  PENDING: '待拣货', ASSIGNED: '已分配', DOING: '拣货中',
+  DONE: '已完成', EXCEPTION: '异常', CANCELLED: '已取消'
+}
 
 const defaultForm = () => ({
   id: undefined,
@@ -275,20 +251,20 @@ export default {
       dialogVisible: false,
       submitting: false,
       detailVisible: false,
+      detailTab: 'task',
+      statusOptions: Object.entries(STATUS_MAP).map(([value, label]) => ({ value, label })),
       detail: {},
       rules: {
         taskNo: [{ required: true, message: '请输入拣货任务号', trigger: 'blur' }, { max: 64, message: '拣货任务号长度不能超过64个字符', trigger: 'blur' }],
         orderId: [{ required: true, message: '请输入出库单ID', trigger: 'blur' }],
         itemId: [{ required: true, message: '请输入出库单明细ID', trigger: 'blur' }],
-        skuId: [{ required: true, message: '请输入SKU ID', trigger: 'blur' }],
-        locationId: [{ required: true, message: '请输入拣货库位ID', trigger: 'blur' }],
+        skuId: [{ required: true, message: '请选择', trigger: 'change' }],
+        locationId: [{ required: true, message: '请选择', trigger: 'change' }],
         batchNo: [{ required: true, message: '请输入批次号', trigger: 'blur' }, { max: 64, message: '批次号长度不能超过64个字符', trigger: 'blur' }],
         taskQty: [{ required: true, message: '请输入任务数量', trigger: 'blur' }],
         pickedQty: [{ required: true, message: '请输入已拣数量', trigger: 'blur' }],
         waveNo: [{ max: 64, message: '波次号长度不能超过64个字符', trigger: 'blur' }],
-        status: [{ required: true, message: '请输入状态', trigger: 'blur' }, { max: 32, message: '状态长度不能超过32个字符', trigger: 'blur' }],
-        createdAt: [{ required: true, message: '请选择创建时间', trigger: 'change' }],
-      },
+        status: [{ required: true, message: '请输入状态', trigger: 'blur' }, { max: 32, message: '状态长度不能超过32个字符', trigger: 'blur' }],      },
       form: defaultForm()
       // <gen:end key="vue-data">
     }
@@ -324,8 +300,10 @@ export default {
       this.query.page = 1
       this.fetchList()
     },
+    fmtStatus (r) { return STATUS_MAP[r.status] || r.status || '-' },
     openDetail(row) {
       this.detail = row || {}
+      this.detailTab = 'task'
       this.detailVisible = true
     },
     openDialog(row) {

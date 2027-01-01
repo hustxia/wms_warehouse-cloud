@@ -12,9 +12,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * V3.2 F-01/F-02：月台档案与预约收货、到货占台、收货完成释放。
@@ -42,14 +44,19 @@ public class V32DockService {
     }
 
     public Map<String, Object> dockSave(Map<String, Object> body, boolean create) {
-        String code = requireStr(body, "dockCode");
+        String code = str(body.get("dockCode"));
         String name = requireStr(body, "dockName");
         String type = str(body.get("dockType"));
         if (type == null || type.isBlank()) type = "BOTH";
         Long wh = num(body.get("warehouseId"));
-        if (wh == null) wh = 1001L;
+        if (wh == null) throw new BusinessException(BizCode.FIELD_READONLY, "请选择所属仓库");
+        List<Map<String, Object>> whRows = jdbcTemplate.queryForList(
+                "SELECT id FROM wms_warehouse WHERE id=? AND deleted=0", wh);
+        if (whRows.isEmpty()) throw new BusinessException(BizCode.NOT_FOUND, "仓库不存在：" + wh);
         Long id = num(body.get("id"));
         if (create) {
+            // 后台编码规则：D001 / D002 ... 自动递增并查重，页面无需手填月台编码
+            if (code == null || code.isBlank()) code = nextDockCode();
             id = IdWorker.getId();
             jdbcTemplate.update(
                     "INSERT INTO wms_dock (id, dock_code, dock_name, warehouse_id, dock_type, status, remark, create_by) "
@@ -58,6 +65,11 @@ public class V32DockService {
             return Map.of("id", String.valueOf(id), "dockCode", code, "status", "FREE");
         }
         if (id == null) throw new BusinessException(BizCode.FIELD_READONLY, "修改月台需传 id");
+        if (code == null || code.isBlank()) {
+            Map<String, Object> old = jdbcTemplate.queryForList(
+                    "SELECT dock_code FROM wms_dock WHERE id=? AND deleted=0", id).stream().findFirst().orElse(null);
+            code = old == null ? nextDockCode() : String.valueOf(old.get("dock_code"));
+        }
         int n = jdbcTemplate.update(
                 "UPDATE wms_dock SET dock_code=?, dock_name=?, warehouse_id=?, dock_type=?, remark=?, update_by=? "
                         + "WHERE id=? AND deleted=0 AND status<>'OCCUPIED'",
@@ -206,6 +218,17 @@ public class V32DockService {
                 "SELECT * FROM wms_receipt_appointment WHERE id=? AND deleted=0", id);
         if (rows.isEmpty()) throw new BusinessException(BizCode.NOT_FOUND, "预约单不存在：" + id);
         return rows.get(0);
+    }
+
+    /** 月台编码后台规则：D001 起顺序递增，跳过已用编码（含海关/历史编码）。 */
+    private String nextDockCode() {
+        Set<String> used = new HashSet<>(jdbcTemplate.queryForList(
+                "SELECT dock_code FROM wms_dock WHERE deleted=0", String.class));
+        for (int i = 1; i <= 9999; i++) {
+            String candidate = String.format("D%03d", i);
+            if (!used.contains(candidate)) return candidate;
+        }
+        return "D-" + IdWorker.getId();
     }
 
     private static String operator() {

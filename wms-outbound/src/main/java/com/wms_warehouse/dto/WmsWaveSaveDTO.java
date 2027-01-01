@@ -26,7 +26,7 @@ public class WmsWaveSaveDTO implements Serializable {
      */
     private Long id;
 
-    @NotBlank(message = "波次号不能为空") @Size(max = 64, message = "波次号长度不能超过64")
+    @Size(max = 64, message = "波次号长度不能超过64")
     private String waveNo;
     @NotNull(message = "仓库ID不能为空")
     private Long warehouseId;
@@ -36,7 +36,6 @@ public class WmsWaveSaveDTO implements Serializable {
     private Integer orderCount;
     @NotBlank(message = "状态不能为空") @Size(max = 32, message = "状态长度不能超过32")
     private String status;
-    @NotNull(message = "创建时间不能为空")
     private LocalDateTime createdAt;
     // <gen:end key="dto-fields">
     // ===== 以下为手写区：写在 gen:end 之后的内容，重新生成不会被覆盖 =====

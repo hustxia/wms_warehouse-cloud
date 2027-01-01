@@ -21,6 +21,8 @@
         <div class="card-actions">
           <el-button v-hasPermi="['wms_warehouse_wms_receipt_record:add']" type="primary" icon="el-icon-plus" size="small" @click="openDialog()">新增收货记录表</el-button>
           <el-button icon="el-icon-download" size="small" @click="handleExport">导出</el-button>
+          <biz-a4-print title="收货记录单" :rows="list" :columns="printColumns"
+            :meta="() => ['共 ' + total + ' 条记录', '收货时间由后台自动记录']" />
         </div>
       </div>
 
@@ -33,8 +35,8 @@
         empty-text="暂无数据"
       >
         <el-table-column prop="id" label="ID" width="180" />
-        <el-table-column prop="orderId" label="入库单" width="110" align="right" show-overflow-tooltip />
-        <el-table-column prop="itemId" label="入库单明细" width="138" align="right" show-overflow-tooltip />
+        <el-table-column prop="orderNo" label="入库单" min-width="150" show-overflow-tooltip :formatter="fmtOrder" />
+        <el-table-column label="入库单明细" min-width="180" show-overflow-tooltip :formatter="fmtItem" />
         <el-table-column prop="skuName" label="SKU" width="124" align="right" show-overflow-tooltip />
         <el-table-column prop="batchNo" label="批次号" min-width="140" show-overflow-tooltip />
         <el-table-column prop="receivedQty" label="收货数量" width="110" align="right" show-overflow-tooltip />
@@ -70,17 +72,23 @@
         <el-row :gutter="20">
           <el-col :span="12">
         <el-form-item label="入库单" prop="orderId">
-          <el-input-number v-model="form.orderId" controls-position="right" style="width: 100%" />
+          <el-select v-model="form.orderId" filterable clearable placeholder="请选择入库单" style="width: 100%" @change="onOrderChange">
+            <el-option v-for="o in orderOptions" :key="o.id" :label="o.orderNo || o.id" :value="String(o.id)" />
+          </el-select>
         </el-form-item>
           </el-col>
           <el-col :span="12">
         <el-form-item label="入库单明细" prop="itemId">
-          <el-input-number v-model="form.itemId" controls-position="right" style="width: 100%" />
+          <el-select v-model="form.itemId" filterable clearable placeholder="请先选择入库单" style="width: 100%" @change="onItemChange">
+            <el-option v-for="it in itemOptions" :key="it.id"
+              :label="`#${it.lineNo || '-'} ${it.skuName || it.skuId || ''} ${it.batchNo || ''}（预期 ${it.expectedQty || 0}）`"
+              :value="String(it.id)" />
+          </el-select>
         </el-form-item>
           </el-col>
           <el-col :span="12">
-        <el-form-item label="SKU ID" prop="skuId">
-          <el-input-number v-model="form.skuId" controls-position="right" style="width: 100%" />
+        <el-form-item label="SKU" prop="skuId">
+          <ref-select v-model="form.skuId" kind="skus" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -95,20 +103,16 @@
           </el-col>
           <el-col :span="12">
         <el-form-item label="暂存库位" prop="locationId">
-          <el-input-number v-model="form.locationId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.locationId" kind="locations" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
         <el-form-item label="操作人" prop="operatorId">
-          <el-input-number v-model="form.operatorId" controls-position="right" style="width: 100%" />
-        </el-form-item>
-          </el-col>
-          <el-col :span="12">
-        <el-form-item label="收货时间" prop="receivedAt">
-          <el-date-picker v-model="form.receivedAt" type="datetime" value-format="yyyy-MM-dd HH:mm:ss" placeholder="请选择收货时间" style="width: 100%" />
+          <ref-select v-model="form.operatorId" kind="users" />
         </el-form-item>
           </el-col>
         </el-row>
+        <el-alert title="收货时间由后台自动记录，无需填写" type="info" :closable="false" show-icon />
       </el-form>
 
 
@@ -120,53 +124,43 @@
 
     <!-- 详情抽屉（只读）。主子表：宽抽屉 + el-tabs，tab1 主表字段，tab2..N 每张明细一张只读表；
          数据复用 /with-children 一次拉全，不逐 tab 发请求 -->
-    <el-drawer title="收货记录表详情" :visible.sync="detailVisible" size="420px">
-      <div class="detail-body">
-        <div class="detail-row">
-          <span class="detail-label">ID</span>
-          <span class="detail-value">{{ detail.id }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">入库单</span>
-          <span class="detail-value">{{ detail.orderId }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">入库单明细</span>
-          <span class="detail-value">{{ detail.itemId }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">SKU</span>
-          <span class="detail-value">{{ detail.skuName }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">批次号</span>
-          <span class="detail-value">{{ detail.batchNo }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">收货数量</span>
-          <span class="detail-value">{{ detail.receivedQty }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">暂存库位</span>
-          <span class="detail-value">{{ detail.locationCode }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">操作人</span>
-          <span class="detail-value">{{ detail.operatorId }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">收货时间</span>
-          <span class="detail-value">{{ detail.receivedAt }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">创建时间</span>
-          <span class="detail-value">{{ detail.createTime }}</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">更新时间</span>
-          <span class="detail-value">{{ detail.updateTime }}</span>
-        </div>
-      </div>
+    <el-drawer title="收货记录详情" :visible.sync="detailVisible" size="680px">
+      <el-tabs v-model="detailTab" type="card" class="detail-tabs">
+        <el-tab-pane label="收货记录" name="record">
+          <div class="detail-body">
+            <div class="detail-row"><span class="detail-label">ID</span><span class="detail-value">{{ detail.id }}</span></div>
+            <div class="detail-row"><span class="detail-label">入库单</span><span class="detail-value">{{ detail.orderNo || detail.orderId }}</span></div>
+            <div class="detail-row"><span class="detail-label">入库单明细</span><span class="detail-value">{{ fmtItem(detail) }}</span></div>
+            <div class="detail-row"><span class="detail-label">SKU</span><span class="detail-value">{{ detail.skuName || detail.skuId }}</span></div>
+            <div class="detail-row"><span class="detail-label">批次号</span><span class="detail-value">{{ detail.batchNo }}</span></div>
+            <div class="detail-row"><span class="detail-label">收货数量</span><span class="detail-value">{{ detail.receivedQty }}</span></div>
+            <div class="detail-row"><span class="detail-label">暂存库位</span><span class="detail-value">{{ detail.locationCode || detail.locationId }}</span></div>
+            <div class="detail-row"><span class="detail-label">操作人</span><span class="detail-value">{{ detail.operatorId }}</span></div>
+            <div class="detail-row"><span class="detail-label">收货时间</span><span class="detail-value">{{ detail.receivedAt }}</span></div>
+            <div class="detail-row"><span class="detail-label">创建时间</span><span class="detail-value">{{ detail.createTime }}</span></div>
+            <div class="detail-row"><span class="detail-label">更新时间</span><span class="detail-value">{{ detail.updateTime }}</span></div>
+          </div>
+        </el-tab-pane>
+        <el-tab-pane label="入库单" name="order">
+          <div class="detail-body">
+            <div class="detail-row"><span class="detail-label">入库单ID</span><span class="detail-value">{{ detail.orderId }}</span></div>
+            <div class="detail-row"><span class="detail-label">入库单号</span><span class="detail-value">{{ detail.orderNo }}</span></div>
+            <div class="detail-row"><span class="detail-label">单据类型</span><span class="detail-value">{{ detail.orderType || '-' }}</span></div>
+            <div class="detail-row"><span class="detail-label">单据状态</span><span class="detail-value">{{ detail.orderStatus || '-' }}</span></div>
+          </div>
+        </el-tab-pane>
+        <el-tab-pane label="入库明细" name="item">
+          <div class="detail-body">
+            <div class="detail-row"><span class="detail-label">明细ID</span><span class="detail-value">{{ detail.itemId }}</span></div>
+            <div class="detail-row"><span class="detail-label">行号</span><span class="detail-value">{{ detail.itemLineNo || '-' }}</span></div>
+            <div class="detail-row"><span class="detail-label">SKU</span><span class="detail-value">{{ detail.itemSkuName || '-' }}</span></div>
+            <div class="detail-row"><span class="detail-label">批次号</span><span class="detail-value">{{ detail.itemBatchNo || '-' }}</span></div>
+            <div class="detail-row"><span class="detail-label">预期数量</span><span class="detail-value">{{ detail.itemExpectedQty || '-' }}</span></div>
+            <div class="detail-row"><span class="detail-label">实收数量</span><span class="detail-value">{{ detail.itemReceivedQty || '-' }}</span></div>
+            <div class="detail-row"><span class="detail-label">明细状态</span><span class="detail-value">{{ detail.itemStatus || '-' }}</span></div>
+          </div>
+        </el-tab-pane>
+      </el-tabs>
     </el-drawer>
 
     <!-- <gen:end key="vue-template"> -->
@@ -181,6 +175,9 @@ import {
   updateWmsReceiptRecord,
   deleteWmsReceiptRecord
 } from '@/api/wms_receipt_record'
+import { getWmsInboundOrderList } from '@/api/wms_inbound_order'
+import { getWmsInboundOrderItemList } from '@/api/wms_inbound_order_item'
+import BizA4Print from '@/components/biz/BizA4Print.vue'
 
 const defaultForm = () => ({
   id: undefined,
@@ -196,8 +193,18 @@ const defaultForm = () => ({
 
 export default {
   name: 'WmsReceiptRecord',
+  components: { BizA4Print },
   data() {
     return {
+      printColumns: [
+        { label: '入库单', formatter: r => this.fmtOrder(r) },
+        { label: '入库单明细', formatter: r => this.fmtItem(r) },
+        { label: 'SKU', prop: 'skuName' },
+        { label: '批次号', prop: 'batchNo' },
+        { label: '收货数量', prop: 'receivedQty', align: 'right' },
+        { label: '暂存库位', prop: 'locationCode' },
+        { label: '收货时间', prop: 'receivedAt', align: 'center' }
+      ],
       // <gen:begin key="vue-data">
       loading: false,
       list: [],
@@ -206,14 +213,16 @@ export default {
       dialogVisible: false,
       submitting: false,
       detailVisible: false,
+      detailTab: 'record',
       detail: {},
+      orderOptions: [],
+      itemOptions: [],
       rules: {
-        orderId: [{ required: true, message: '请输入入库单ID', trigger: 'blur' }],
-        itemId: [{ required: true, message: '请输入入库单明细ID', trigger: 'blur' }],
-        skuId: [{ required: true, message: '请输入SKU ID', trigger: 'blur' }],
+        orderId: [{ required: true, message: '请选择入库单', trigger: 'change' }],
+        itemId: [{ required: true, message: '请选择入库单明细', trigger: 'change' }],
+        skuId: [{ required: true, message: '请选择', trigger: 'change' }],
         batchNo: [{ required: true, message: '请输入批次号', trigger: 'blur' }, { max: 64, message: '批次号长度不能超过64个字符', trigger: 'blur' }],
         receivedQty: [{ required: true, message: '请输入收货数量', trigger: 'blur' }],
-        receivedAt: [{ required: true, message: '请选择收货时间', trigger: 'change' }],
       },
       form: defaultForm()
       // <gen:end key="vue-data">
@@ -250,13 +259,54 @@ export default {
       this.query.page = 1
       this.fetchList()
     },
+    fmtOrder (r) { return r.orderNo || r.orderId || '-' },
+    fmtItem (r) {
+      if (!r) return '-'
+      if (r.itemLineNo || r.itemSkuName) {
+        return `#${r.itemLineNo || '-'} ${r.itemSkuName || ''}`.trim()
+      }
+      return r.itemId || '-'
+    },
     openDetail(row) {
       this.detail = row || {}
+      this.detailTab = 'record'
       this.detailVisible = true
     },
-    openDialog(row) {
-      this.form = row ? { ...defaultForm(), ...row } : defaultForm()
+    async loadOrders () {
+      try {
+        const r = await getWmsInboundOrderList({ page: 1, size: 200 })
+        this.orderOptions = (r.data && r.data.list) || []
+      } catch (e) { this.orderOptions = [] }
+    },
+    async loadItems (orderId) {
+      if (!orderId) { this.itemOptions = []; return }
+      try {
+        const r = await getWmsInboundOrderItemList({ page: 1, size: 200, orderId })
+        const all = (r.data && r.data.list) || []
+        this.itemOptions = all.filter(it => String(it.orderId) === String(orderId))
+      } catch (e) { this.itemOptions = [] }
+    },
+    onOrderChange (orderId) {
+      this.form.itemId = undefined
+      this.form.skuId = undefined
+      this.form.batchNo = ''
+      this.loadItems(orderId)
+    },
+    onItemChange (itemId) {
+      const it = this.itemOptions.find(x => String(x.id) === String(itemId))
+      if (!it) return
+      this.form.skuId = it.skuId ? String(it.skuId) : undefined
+      this.form.batchNo = it.batchNo || ''
+      this.form.receivedQty = it.expectedQty
+    },
+    async openDialog(row) {
+      this.form = row ? { ...defaultForm(), ...row,
+        orderId: row.orderId != null ? String(row.orderId) : undefined,
+        itemId: row.itemId != null ? String(row.itemId) : undefined,
+        skuId: row.skuId != null ? String(row.skuId) : undefined } : defaultForm()
       this.dialogVisible = true
+      await this.loadOrders()
+      await this.loadItems(this.form.orderId)
       this.$nextTick(() => {
         if (this.$refs.form) this.$refs.form.clearValidate()
       })

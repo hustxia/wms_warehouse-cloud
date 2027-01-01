@@ -3,6 +3,7 @@ package com.wms_warehouse.service;
 import com.baomidou.dynamic.datasource.annotation.DS;
 import com.wms_warehouse.common.auth.OwnerScopeGuard;
 import com.wms_warehouse.common.exception.BusinessException;
+import com.wms_warehouse.common.ref.RefNameResolver;
 import com.wms_warehouse.common.result.BizCode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +30,9 @@ public class V40DashboardService {
 
     @Autowired
     private OwnerScopeGuard ownerScopeGuard;
+
+    @Autowired
+    private RefNameResolver refNameResolver;
 
     public Map<String, Object> ownerDashboard(Map<String, Object> body) {
         List<Object> args = new ArrayList<>();
@@ -106,6 +111,7 @@ public class V40DashboardService {
             r.put("warehouseId", String.valueOf(r.remove("warehouse_id")));
             r.put("skuId", String.valueOf(r.remove("sku_id")));
         }
+        fillRefNames(rows);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("caliber", "库存快照 + 近30天流水聚合（与对账同源）");
         out.put("summary", summary);
@@ -151,6 +157,7 @@ public class V40DashboardService {
             r.put("locationId", r.remove("location_id"));
             r.put("skuId", r.remove("sku_id"));
         }
+        fillRefNames(rows);
         return Map.of("total", total == null ? 0 : total, "pageNum", pageNum, "pageSize", pageSize, "records", rows);
     }
 
@@ -202,6 +209,7 @@ public class V40DashboardService {
             r.put("ownerId", r.get("owner_id") == null ? "" : String.valueOf(r.get("owner_id")));
             r.put("apiPath", r.get("detail"));
         }
+        fillRefNames(rows);
         return Map.of("total", total == null ? 0 : total, "pageNum", pageNum, "pageSize", pageSize, "records", rows);
     }
 
@@ -243,6 +251,28 @@ public class V40DashboardService {
                 conds.add("i.owner_id IN (" + String.join(",", java.util.Collections.nCopies(allowed.size(), "?")) + ")");
                 args.addAll(allowed);
             }
+        }
+    }
+
+    /** 把看板 / 库存 / 审计记录中的外键 ID 追加翻译为业务名称，保留原 ID 便于下钻与对账。 */
+    private void fillRefNames(Collection<Map<String, Object>> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        refNameResolver.fillOwners(rows, r -> asLong(r.get("ownerId")), (r, n) -> r.put("ownerName", n));
+        refNameResolver.fillWarehouses(rows, r -> asLong(r.get("warehouseId")), (r, n) -> r.put("warehouseName", n));
+        refNameResolver.fillLocations(rows, r -> asLong(r.get("locationId")), (r, n) -> r.put("locationCode", n));
+        refNameResolver.fillSkus(rows, r -> asLong(r.get("skuId")), (r, n) -> r.put("skuName", n));
+    }
+
+    private static Long asLong(Object v) {
+        if (v == null) {
+            return null;
+        }
+        try {
+            return Long.valueOf(String.valueOf(v).trim());
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 

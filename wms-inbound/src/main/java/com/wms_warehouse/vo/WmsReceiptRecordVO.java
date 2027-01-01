@@ -32,4 +32,14 @@ public class WmsReceiptRecordVO implements Serializable {
     /** 关联字段名称（列表/详情展示用，避免页面显示裸 id） */
     private String skuName;
     private String locationCode;
+    /** 入库单号与入库明细摘要（详情多 tab 展示） */
+    private String orderNo;
+    private String orderType;
+    private String orderStatus;
+    private Integer itemLineNo;
+    private String itemSkuName;
+    private String itemBatchNo;
+    private BigDecimal itemExpectedQty;
+    private BigDecimal itemReceivedQty;
+    private String itemStatus;
 }

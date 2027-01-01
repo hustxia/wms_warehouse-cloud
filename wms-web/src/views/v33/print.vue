@@ -126,6 +126,10 @@
     <el-dialog title="打印任务详情" :visible.sync="jobVisible" width="700px">
       <div class="tip" v-if="currentJob">任务 {{ currentJob.jobNo }} · 模板 {{ currentJob.templateCode }} · 状态 {{ currentJob.status }}</div>
       <div class="preview" v-html="currentJob && currentJob.renderedHtml"></div>
+      <div slot="footer">
+        <el-button size="small" @click="jobVisible = false">关闭</el-button>
+        <el-button size="small" type="primary" icon="el-icon-printer" @click="printJob">A4 打印</el-button>
+      </div>
     </el-dialog>
   </div>
 </template>
@@ -135,6 +139,7 @@ import {
   printerPage, printerOptions, printerCreate, printerUpdate, printerDelete, printerDefault,
   printJobRender, printJobPage, printJobDetail, printJobPrinted, printJobFailed, exportPrintJobs
 } from '@/api/wms_v33'
+import { printA4Html } from '@/utils/a4-print'
 
 export default {
   name: 'V33Print',
@@ -214,6 +219,11 @@ export default {
     async showJob (row) {
       this.currentJob = (await printJobDetail(row.id)).data || row
       this.jobVisible = true
+    },
+    printJob () {
+      const html = this.currentJob && this.currentJob.renderedHtml
+      if (!html) return this.$message.warning('该打印任务暂无渲染内容')
+      printA4Html(html, `打印任务 ${this.currentJob.jobNo || ''}`)
     },
     async markJob (row, action) {
       if (action === 'printed') await printJobPrinted(row.id)

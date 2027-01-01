@@ -82,7 +82,7 @@
           </el-col>
           <el-col :span="12">
         <el-form-item label="SKU ID" prop="skuId">
-          <el-input-number v-model="form.skuId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.skuId" kind="skus" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -228,7 +228,7 @@ export default {
       rules: {
         orderId: [{ required: true, message: '请输入出库单ID', trigger: 'blur' }],
         lineNo: [{ required: true, message: '请输入行号', trigger: 'blur' }],
-        skuId: [{ required: true, message: '请输入SKU ID', trigger: 'blur' }],
+        skuId: [{ required: true, message: '请选择', trigger: 'change' }],
         batchNo: [{ required: true, message: '请输入批次号', trigger: 'blur' }, { max: 64, message: '批次号长度不能超过64个字符', trigger: 'blur' }],
         orderQty: [{ required: true, message: '请输入订单数量', trigger: 'blur' }],
         allocatedQty: [{ required: true, message: '请输入已分配数量', trigger: 'blur' }],

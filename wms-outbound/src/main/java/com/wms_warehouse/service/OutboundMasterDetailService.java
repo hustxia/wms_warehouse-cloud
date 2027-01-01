@@ -1,0 +1,259 @@
+package com.wms_warehouse.service;
+
+import com.wms_warehouse.common.exception.BusinessException;
+import com.wms_warehouse.common.ref.RefNameResolver;
+import com.wms_warehouse.common.result.BizCode;
+import com.wms_warehouse.vo.WmsOutboundOrderItemVO;
+import com.wms_warehouse.vo.WmsOutboundOrderVO;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 出库单主从级联写（修复「单据信息主从支持级联新增/删除/更新同一事务」）。
+ *
+ * <p>主表与明细在同一本地事务提交；明细按外键全量替换（先逻辑删旧行再逐行插入）。
+ */
+@Service
+public class OutboundMasterDetailService {
+
+    private static final Set<String> HEADER_FIELDS = Set.of(
+            "order_no", "order_type", "warehouse_id", "owner_id", "customer_id",
+            "ref_no", "status", "priority", "carrier", "tracking_no");
+    private static final Set<String> EDITABLE_STATUS = Set.of("CREATED", "DRAFT", "新建", "草稿");
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+    @Autowired
+    private RefNameResolver refNameResolver;
+
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> saveWithChildren(Map<String, Object> body) {
+        Map<String, Object> header = asMap(body.get("order"));
+        if (header.isEmpty()) {
+            throw new BusinessException(BizCode.FIELD_READONLY, "出库单主表信息不能为空");
+        }
+        Long id = toLong(first(header, "id"));
+        Map<String, Object> current = id == null ? null : one("SELECT * FROM wms_outbound_order WHERE id = ? AND deleted = 0", id);
+        if (id != null && current == null) {
+            throw new BusinessException(BizCode.NOT_FOUND, "出库单不存在：" + id);
+        }
+        if (current != null && !EDITABLE_STATUS.contains(str(current.get("status")))) {
+            throw new BusinessException(BizCode.FIELD_READONLY,
+                    "当前状态不允许修改出库单主从数据：" + str(current.get("status")));
+        }
+        if (id == null) {
+            id = insertHeader(header);
+        } else {
+            updateHeader(id, header);
+        }
+
+        Object itemsObj = body.get("items");
+        int itemCount = 0;
+        if (itemsObj instanceof List<?> list) {
+            jdbcTemplate.update("UPDATE wms_outbound_order_item SET deleted = 1 WHERE order_id = ? AND deleted = 0", id);
+            int line = 1;
+            Object ownerId = first(header, "ownerId", "owner_id");
+            if (ownerId == null && current != null) {
+                ownerId = current.get("owner_id");
+            }
+            for (Object row : list) {
+                Map<String, Object> item = asMap(row);
+                if (item.isEmpty()) {
+                    continue;
+                }
+                insertItem(id, line++, item, ownerId);
+                itemCount++;
+            }
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("id", id);
+        result.put("itemCount", itemCount);
+        return result;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteWithChildren(Long id) {
+        jdbcTemplate.update("UPDATE wms_outbound_order_item SET deleted = 1 WHERE order_id = ? AND deleted = 0", id);
+        jdbcTemplate.update("UPDATE wms_outbound_order SET deleted = 1 WHERE id = ? AND deleted = 0", id);
+    }
+
+    public Map<String, Object> withChildren(Long id) {
+        Map<String, Object> header = one("SELECT * FROM wms_outbound_order WHERE id = ? AND deleted = 0", id);
+        if (header == null) {
+            throw new BusinessException(BizCode.NOT_FOUND, "出库单不存在：" + id);
+        }
+        List<Map<String, Object>> itemRows = jdbcTemplate.queryForList(
+                "SELECT * FROM wms_outbound_order_item WHERE order_id = ? AND deleted = 0 ORDER BY line_no, id", id);
+        WmsOutboundOrderVO hvo = new WmsOutboundOrderVO();
+        hvo.setId(toLong(header.get("id")));
+        hvo.setOrderNo(str(header.get("order_no")));
+        hvo.setOrderType(str(header.get("order_type")));
+        hvo.setWarehouseId(toLong(header.get("warehouse_id")));
+        hvo.setOwnerId(toLong(header.get("owner_id")));
+        hvo.setCustomerId(toLong(header.get("customer_id")));
+        hvo.setRefNo(str(header.get("ref_no")));
+        hvo.setStatus(str(header.get("status")));
+        hvo.setPriority(toInt(header.get("priority")));
+        hvo.setCarrier(str(header.get("carrier")));
+        hvo.setTrackingNo(str(header.get("tracking_no")));
+        hvo.setCreatedAt(toLdt(header.get("created_at")));
+        hvo.setUpdatedAt(toLdt(header.get("updated_at")));
+        hvo.setCreateTime(toLdt(header.get("create_time")));
+        hvo.setUpdateTime(toLdt(header.get("update_time")));
+        refNameResolver.fillWarehouses(List.of(hvo), WmsOutboundOrderVO::getWarehouseId, WmsOutboundOrderVO::setWarehouseName);
+        refNameResolver.fillOwners(List.of(hvo), WmsOutboundOrderVO::getOwnerId, WmsOutboundOrderVO::setOwnerName);
+        refNameResolver.fillCustomers(List.of(hvo), WmsOutboundOrderVO::getCustomerId, WmsOutboundOrderVO::setCustomerName);
+
+        List<WmsOutboundOrderItemVO> ivos = new ArrayList<>();
+        for (Map<String, Object> r : itemRows) {
+            WmsOutboundOrderItemVO vo = new WmsOutboundOrderItemVO();
+            vo.setId(toLong(r.get("id")));
+            vo.setOrderId(toLong(r.get("order_id")));
+            vo.setLineNo(toInt(r.get("line_no")));
+            vo.setSkuId(toLong(r.get("sku_id")));
+            vo.setBatchNo(str(r.get("batch_no")));
+            vo.setOrderQty(toDec(r.get("order_qty")));
+            vo.setAllocatedQty(toDec(r.get("allocated_qty")));
+            vo.setPickedQty(toDec(r.get("picked_qty")));
+            vo.setShippedQty(toDec(r.get("shipped_qty")));
+            vo.setStatus(str(r.get("status")));
+            vo.setCreateTime(toLdt(r.get("create_time")));
+            vo.setUpdateTime(toLdt(r.get("update_time")));
+            ivos.add(vo);
+        }
+        refNameResolver.fillSkus(ivos, WmsOutboundOrderItemVO::getSkuId, WmsOutboundOrderItemVO::setSkuName);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("header", hvo);
+        result.put("items", ivos);
+        return result;
+    }
+
+    private Long insertHeader(Map<String, Object> header) {
+        String orderNo = str(first(header, "orderNo", "order_no"));
+        if (orderNo == null || orderNo.isBlank()) {
+            throw new BusinessException(BizCode.FIELD_READONLY, "出库单号不能为空");
+        }
+        if (toLong(first(header, "warehouseId", "warehouse_id")) == null
+                || toLong(first(header, "ownerId", "owner_id")) == null) {
+            throw new BusinessException(BizCode.FIELD_READONLY, "仓库与货主不能为空");
+        }
+        List<String> cols = new ArrayList<>();
+        List<Object> args = new ArrayList<>();
+        for (Map.Entry<String, Object> e : header.entrySet()) {
+            String col = camelToSnake(e.getKey());
+            if (!HEADER_FIELDS.contains(col) || e.getValue() == null || "id".equals(col)) {
+                continue;
+            }
+            cols.add(col);
+            args.add(e.getValue());
+        }
+        if (cols.isEmpty()) {
+            throw new BusinessException(BizCode.FIELD_READONLY, "出库单主表缺少可保存字段");
+        }
+        String sql = "INSERT INTO wms_outbound_order (" + String.join(", ", cols) + ") VALUES ("
+                + String.join(", ", cols.stream().map(c -> "?").toList()) + ")";
+        jdbcTemplate.update(sql, args.toArray());
+        return jdbcTemplate.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+    }
+
+    private void updateHeader(Long id, Map<String, Object> header) {
+        List<String> sets = new ArrayList<>();
+        List<Object> args = new ArrayList<>();
+        for (Map.Entry<String, Object> e : header.entrySet()) {
+            String col = camelToSnake(e.getKey());
+            if (!HEADER_FIELDS.contains(col) || "id".equals(col) || e.getValue() == null) {
+                continue;
+            }
+            sets.add(col + " = ?");
+            args.add(e.getValue());
+        }
+        if (sets.isEmpty()) {
+            return;
+        }
+        args.add(id);
+        jdbcTemplate.update("UPDATE wms_outbound_order SET " + String.join(", ", sets) + " WHERE id = ?", args.toArray());
+    }
+
+    private void insertItem(Long orderId, int line, Map<String, Object> item, Object ownerId) {
+        Long skuId = toLong(first(item, "skuId", "sku_id"));
+        if (skuId == null) {
+            throw new BusinessException(BizCode.FIELD_READONLY, "出库单明细第 " + line + " 行缺少 SKU");
+        }
+        BigDecimal qty = toDec(first(item, "orderQty", "order_qty"));
+        if (qty == null || qty.signum() <= 0) {
+            throw new BusinessException(BizCode.FIELD_READONLY, "出库单明细第 " + line + " 行订购数量必须大于 0");
+        }
+        jdbcTemplate.update(
+                "INSERT INTO wms_outbound_order_item (order_id, line_no, sku_id, batch_no, order_qty, "
+                        + "allocated_qty, picked_qty, shipped_qty, status, owner_id) VALUES (?, ?, ?, ?, ?, 0, 0, 0, ?, ?)",
+                orderId, line, skuId, str(first(item, "batchNo", "batch_no")), qty,
+                strOr(first(item, "status"), "PENDING"), toLong(ownerId));
+    }
+
+    private static Map<String, Object> asMap(Object o) {
+        return o instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
+    }
+
+    private static Object first(Map<String, Object> m, String... keys) {
+        for (String k : keys) {
+            if (m.containsKey(k) && m.get(k) != null) {
+                return m.get(k);
+            }
+        }
+        return null;
+    }
+
+    private static Long toLong(Object o) {
+        if (o == null || String.valueOf(o).isBlank()) return null;
+        return Long.valueOf(String.valueOf(o));
+    }
+
+    private static Integer toInt(Object o) {
+        if (o == null || String.valueOf(o).isBlank()) return null;
+        return Integer.valueOf(String.valueOf(o));
+    }
+
+    private static LocalDateTime toLdt(Object o) {
+        if (o == null) return null;
+        if (o instanceof LocalDateTime l) return l;
+        if (o instanceof java.sql.Timestamp t) return t.toLocalDateTime();
+        if (o instanceof java.util.Date d) {
+            return LocalDateTime.ofInstant(d.toInstant(), java.time.ZoneId.systemDefault());
+        }
+        return LocalDateTime.parse(String.valueOf(o).replace(' ', 'T'));
+    }
+
+    private static BigDecimal toDec(Object o) {
+        if (o == null || String.valueOf(o).isBlank()) return null;
+        return new BigDecimal(String.valueOf(o));
+    }
+
+    private static String str(Object o) {
+        return o == null ? null : String.valueOf(o);
+    }
+
+    private static String strOr(Object o, String def) {
+        String s = str(o);
+        return s == null || s.isBlank() ? def : s;
+    }
+
+    private static String camelToSnake(String name) {
+        return name.replaceAll("([A-Z])", "_$1").toLowerCase();
+    }
+
+    private Map<String, Object> one(String sql, Object... args) {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, args);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+}

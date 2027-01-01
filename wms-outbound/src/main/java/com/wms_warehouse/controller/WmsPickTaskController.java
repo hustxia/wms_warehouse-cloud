@@ -17,6 +17,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,7 +28,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -60,6 +65,9 @@ public class WmsPickTaskController {
 
     @Autowired
     private RefNameResolver refNameResolver;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
     // <gen:begin key="controller-body">
 
 @Operation(summary = "分页查询拣货任务表")
@@ -212,5 +220,44 @@ public Result<Void> delete(@PathVariable("id") Long id) {
         refNameResolver.fillSkus(rows, WmsPickTaskVO::getSkuId, WmsPickTaskVO::setSkuName);
         refNameResolver.fillLocations(rows, WmsPickTaskVO::getLocationId, WmsPickTaskVO::setLocationCode);
         refNameResolver.fillUsers(rows, WmsPickTaskVO::getAssigneeId, WmsPickTaskVO::setAssigneeName);
+        if (rows == null || rows.isEmpty()) return;
+        Set<Long> orderIds = new HashSet<>();
+        Set<Long> itemIds = new HashSet<>();
+        for (WmsPickTaskVO r : rows) {
+            if (r.getOrderId() != null) orderIds.add(r.getOrderId());
+            if (r.getItemId() != null) itemIds.add(r.getItemId());
+        }
+        Map<Long, Map<String, Object>> orders = new HashMap<>();
+        if (!orderIds.isEmpty()) {
+            String sql = "SELECT id, order_no, status FROM wms_outbound_order WHERE deleted=0 AND id IN ("
+                    + String.join(",", java.util.Collections.nCopies(orderIds.size(), "?")) + ")";
+            for (Map<String, Object> m : jdbcTemplate.queryForList(sql, orderIds.toArray())) {
+                orders.put(((Number) m.get("id")).longValue(), m);
+            }
+        }
+        Map<Long, Map<String, Object>> items = new HashMap<>();
+        if (!itemIds.isEmpty()) {
+            String sql = "SELECT i.id, i.line_no, i.batch_no, i.order_qty, s.sku_name "
+                    + "FROM wms_outbound_order_item i LEFT JOIN wms_sku s ON s.id=i.sku_id "
+                    + "WHERE i.deleted=0 AND i.id IN ("
+                    + String.join(",", java.util.Collections.nCopies(itemIds.size(), "?")) + ")";
+            for (Map<String, Object> m : jdbcTemplate.queryForList(sql, itemIds.toArray())) {
+                items.put(((Number) m.get("id")).longValue(), m);
+            }
+        }
+        for (WmsPickTaskVO r : rows) {
+            Map<String, Object> o = orders.get(r.getOrderId());
+            if (o != null) {
+                r.setOrderNo(o.get("order_no") == null ? null : String.valueOf(o.get("order_no")));
+                r.setOrderStatus(o.get("status") == null ? null : String.valueOf(o.get("status")));
+            }
+            Map<String, Object> it = items.get(r.getItemId());
+            if (it != null) {
+                r.setItemLineNo(it.get("line_no") == null ? null : ((Number) it.get("line_no")).intValue());
+                r.setItemSkuName(it.get("sku_name") == null ? null : String.valueOf(it.get("sku_name")));
+                r.setItemBatchNo(it.get("batch_no") == null ? null : String.valueOf(it.get("batch_no")));
+                r.setItemOrderQty(it.get("order_qty") == null ? null : new BigDecimal(String.valueOf(it.get("order_qty"))));
+            }
+        }
     }
 }

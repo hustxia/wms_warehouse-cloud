@@ -38,9 +38,7 @@ public class WmsWarehouseSaveDTO implements Serializable {
     private String contactPhone;
     @NotNull(message = "状态不能为空")
     private Integer status;
-    @NotNull(message = "创建时间不能为空")
     private LocalDateTime createdAt;
-    @NotNull(message = "更新时间不能为空")
     private LocalDateTime updatedAt;
     // <gen:end key="dto-fields">
     // ===== 以下为手写区：写在 gen:end 之后的内容，重新生成不会被覆盖 =====

@@ -87,12 +87,12 @@
           </el-col>
           <el-col :span="12">
         <el-form-item label="SKU ID" prop="skuId">
-          <el-input-number v-model="form.skuId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.skuId" kind="skus" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
         <el-form-item label="库位" prop="locationId">
-          <el-input-number v-model="form.locationId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.locationId" kind="locations" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -232,13 +232,11 @@ export default {
         orderId: [{ required: true, message: '请输入出库单ID', trigger: 'blur' }],
         itemId: [{ required: true, message: '请输入出库单明细ID', trigger: 'blur' }],
         inventoryId: [{ required: true, message: '请输入库存ID', trigger: 'blur' }],
-        skuId: [{ required: true, message: '请输入SKU ID', trigger: 'blur' }],
-        locationId: [{ required: true, message: '请输入库位ID', trigger: 'blur' }],
+        skuId: [{ required: true, message: '请选择', trigger: 'change' }],
+        locationId: [{ required: true, message: '请选择', trigger: 'change' }],
         batchNo: [{ required: true, message: '请输入批次号', trigger: 'blur' }, { max: 64, message: '批次号长度不能超过64个字符', trigger: 'blur' }],
         allocatedQty: [{ required: true, message: '请输入分配数量', trigger: 'blur' }],
-        status: [{ required: true, message: '请选择状态', trigger: 'change' }],
-        createdAt: [{ required: true, message: '请选择创建时间', trigger: 'change' }],
-      },
+        status: [{ required: true, message: '请选择状态', trigger: 'change' }],      },
       form: defaultForm()
       // <gen:end key="vue-data">
     }

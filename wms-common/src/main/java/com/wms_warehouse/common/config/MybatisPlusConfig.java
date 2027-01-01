@@ -3,6 +3,7 @@ package com.wms_warehouse.common.config;
 import com.baomidou.mybatisplus.annotation.DbType;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
+import com.wms_warehouse.common.audit.AuditStampInterceptor;
 import com.wms_warehouse.common.datascope.DataScopeInterceptor;
 import com.wms_warehouse.common.datascope.OwnerScopeInterceptor;
 import org.springframework.context.annotation.Bean;
@@ -26,6 +27,8 @@ public class MybatisPlusConfig {
         // V4.1 F-06：货主隔离在数据权限之前 —— 先按货主收窄可见单据，再按本人/部门收窄
         interceptor.addInnerInterceptor(new OwnerScopeInterceptor());
         interceptor.addInnerInterceptor(new DataScopeInterceptor());
+        // 审计字段自动填充：INSERT 补创建人/创建时间，UPDATE 补修改人/修改时间（SQL 已显式写入则不覆盖）
+        interceptor.addInnerInterceptor(new AuditStampInterceptor());
         PaginationInnerInterceptor pagination = new PaginationInnerInterceptor(DbType.MYSQL);
         // 单页上限，防止前端传 pageSize=999999 拖垮库
         pagination.setMaxLimit(500L);

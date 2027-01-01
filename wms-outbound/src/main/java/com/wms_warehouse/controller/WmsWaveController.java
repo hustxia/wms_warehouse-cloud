@@ -140,8 +140,30 @@ public Result<WmsWaveVO> getById(@PathVariable("id") Long id) {
 public Result<Void> add(@Valid @RequestBody WmsWaveSaveDTO dto) {
     WmsWave entity = new WmsWave();
     BeanUtils.copyProperties(dto, entity);
+    // 波次号与创建时间由后台自动生成，页面无需录入
+    if (entity.getWaveNo() == null || entity.getWaveNo().isBlank()) {
+        entity.setWaveNo(nextWaveNo());
+    }
+    if (entity.getCreatedAt() == null) {
+        entity.setCreatedAt(java.time.LocalDateTime.now());
+    }
+    if (entity.getStatus() == null || entity.getStatus().isBlank()) {
+        entity.setStatus("CREATED");
+    }
     wmsWaveService.save(entity);
     return Result.ok();
+}
+
+private String nextWaveNo() {
+    String day = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd"));
+    String prefix = "WV-" + day + "-";
+    // 序号取同日已有波次数 + 1，冲突时顺延，保证唯一
+    Long count = wmsWaveService.lambdaQuery().likeRight(WmsWave::getWaveNo, prefix).count();
+    int seq = (count == null ? 0 : count.intValue()) + 1;
+    while (wmsWaveService.lambdaQuery().eq(WmsWave::getWaveNo, prefix + String.format("%04d", seq)).count() > 0) {
+        seq++;
+    }
+    return prefix + String.format("%04d", seq);
 }
 
 @Operation(summary = "修改波次表")
