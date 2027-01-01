@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>WMS V6.0 效果图 · 规则引擎与策略可配置（策略配置 / 决策留痕 / 阶梯计费）</title>
+<style>
+:root{--app-primary:#e1251b;--app-primary-soft:rgba(225,37,27,.09);--bg:#f5f7fb;--line:#edf0f6;--text:#1f2937;--sub:#8a94a6;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;}
+body{background:var(--bg);color:var(--text);font-size:13px;}
+.sheet{max-width:1280px;margin:0 auto;padding:18px 20px 40px;}
+.sheet-title{display:flex;align-items:center;gap:10px;margin:22px 0 10px;color:#4b5563;font-weight:700;font-size:14px;}
+.sheet-title:first-child{margin-top:0;}
+.sheet-title i{width:6px;height:16px;border-radius:3px;background:var(--app-primary);display:inline-block;}
+.sheet-title small{color:var(--sub);font-weight:400;margin-left:auto;}
+.layout{display:flex;min-height:420px;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:14px;}
+.sider{width:212px;background:#fff;border-right:1px solid var(--line);padding:0 10px;flex:0 0 212px;}
+.brand{display:flex;align-items:center;gap:10px;height:56px;border-bottom:1px solid #f0f3f9;}
+.brand-mark{width:32px;height:32px;line-height:32px;text-align:center;border-radius:9px;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--app-primary),#ff6a3d);}
+.brand-name{font-size:14px;font-weight:700;}.brand-sub{font-size:10px;color:#a5aec4;letter-spacing:2px;}
+.menu-group{margin:14px 8px 6px;font-size:12px;color:var(--sub);}
+.menu-item{padding:9px 12px;border-radius:8px;color:#4b5563;margin-bottom:2px;}
+.menu-item.active{background:var(--app-primary-soft);color:var(--app-primary);font-weight:600;}
+.main{flex:1;padding:14px 18px;min-width:0;}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.crumb{font-size:16px;font-weight:700;}.crumb span{font-size:12px;color:var(--sub);font-weight:400;margin-left:10px;}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px;}
+.card h3{font-size:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
+.card h3 small{font-size:11px;color:var(--sub);font-weight:400;}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center;}
+.filters input,.filters select{height:30px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#4b5563;background:#fff;min-width:118px;}
+.filters input::placeholder{color:#b6bfd0;}
+.filters .note{font-size:11px;color:var(--sub);}
+.btn{border:none;border-radius:8px;padding:7px 14px;background:var(--app-primary);color:#fff;cursor:pointer;font-size:12px;}
+.btn.ghost{background:#fff;color:#4b5563;border:1px solid #e2e7f0;}
+.btn.soft{background:var(--app-primary-soft);color:var(--app-primary);}
+table{width:100%;border-collapse:collapse;}
+th{background:#fafbfe;color:var(--sub);font-weight:500;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:12px;}
+td{padding:10px;border-bottom:1px solid #f4f6fb;font-size:12px;white-space:nowrap;vertical-align:top;}
+.num{font-variant-numeric:tabular-nums;}
+.sub{color:var(--sub);font-size:11px;}
+.r{text-align:right;}
+.tag{display:inline-block;padding:2px 9px;border-radius:6px;font-size:11px;}
+.t-blue{background:#eef4ff;color:#3b6fd4;}.t-green{background:#e9f9ef;color:#1a9e54;}.t-red{background:var(--app-primary-soft);color:var(--app-primary);}
+.t-orange{background:#fff4e6;color:#d97b12;}.t-gray{background:#f1f3f8;color:#8a94a6;}.t-purple{background:#f0edff;color:#6b4fd8;}
+.link{color:var(--app-primary);margin-right:10px;cursor:pointer;white-space:nowrap;}
+.link.danger{color:#d9534f;}.link.muted{color:#a5aec4;}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin-bottom:12px;font-size:13px;color:#64748b;}
+.tabs span{padding:6px 0;cursor:pointer;}
+.tabs span.on{color:var(--app-primary);font-weight:600;border-bottom:2px solid var(--app-primary);}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px;}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;}
+.kpi label{font-size:12px;color:var(--sub);}.kpi b{display:block;font-size:22px;margin-top:6px;font-variant-numeric:tabular-nums;}
+.kpi small{color:var(--sub);font-size:11px;margin-left:4px;font-weight:400;}
+.kpi.hl b{color:var(--app-primary);}
+.dialog{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;}
+.dialog h3{font-size:14px;margin-bottom:12px;display:flex;justify-content:space-between;}
+.form{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 14px;}
+.field label{display:block;font-size:12px;color:var(--sub);margin-bottom:4px;}
+.field label i{color:var(--app-primary);font-style:normal;margin-right:2px;}
+.field input,.field select{width:100%;height:32px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#374151;background:#fff;}
+.field input[readonly]{background:#fafbfe;color:#8a94a6;}
+.field.wide{grid-column:span 2;}
+.dialog-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
+.hint{font-size:12px;color:var(--sub);line-height:1.8;}
+.tip{background:#f1f5f9;border-radius:8px;padding:8px 10px;font-size:12px;color:#475569;margin-bottom:10px;}
+.alert{display:flex;gap:8px;align-items:flex-start;border-radius:8px;padding:9px 12px;font-size:12px;margin-top:6px;}
+.alert.ok{background:#e9f9ef;color:#1a9e54;}
+.alert.err{background:var(--app-primary-soft);color:var(--app-primary);}
+.dialog-prev{margin-top:12px;}
+.dialog-prev .sheet-title{margin-top:0;}
+</style>
+<body>
+<div class="sheet">
+
+<!-- ============ 页面一：策略配置 ============ -->
+<div class="sheet-title"><i></i>页面一：策略配置 <small>策略表列转行 · FIFO/FEFO 切换零 DDL · 候选排序与策略驱动分配</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">STRATEGY ENGINE</div></div></div>
+    <div class="menu-group">规则引擎 V6.0</div>
+    <div class="menu-item active">V6.0 策略配置</div>
+    <div class="menu-item">V6.0 决策留痕</div>
+    <div class="menu-item">V6.0 阶梯计费</div>
+    <div class="menu-group">运营总览</div><div class="menu-item">运营工作台</div>
+  </aside>
+  <div class="main">
+    <div class="topbar"><div class="crumb">规则引擎 / 策略配置<span>11 个策略编码覆盖 12 条排期条目</span></div><span class="sub">admin · 权限 wms:v6:strategy</span></div>
+    <div class="kpis">
+      <div class="kpi hl"><label>当前分配策略</label><b>FEFO</b><small>默认近效期先出，与 V1.0~V5.4 一致</small></div>
+      <div class="kpi"><label>启用规则行</label><b>16</b><small>列转行，新增零 DDL</small></div>
+      <div class="kpi"><label>决策留痕（今日）</label><b>128</b><small>只追加，无 deleted</small></div>
+      <div class="kpi"><label>阶梯计费区间</label><b>3</b><small>与 wms_billing_rule 共用</small></div>
+    </div>
+
+    <div class="card">
+      <h3>FIFO / FEFO 切换 <small>切换只更新 wms_strategy_rule.action_code，不改表结构</small></h3>
+      <div class="tip">核心验收：同一份 e2e 脚本分别切到 FIFO 与 FEFO 各跑一次，两轮都通过；策略改动零 DDL。</div>
+      <div class="filters">
+        <select><option>库存分配 (ALLOC_FIFO_FEFO)</option><option>拣货策略 (PICK_STRATEGY)</option></select>
+        <select><option selected>近效期先出(FEFO)</option><option>先进先出(FIFO)</option><option>近效期优先(NEAR_EXPIRY)</option></select>
+        <button class="btn">切换生效动作</button>
+        <button class="btn ghost">查看当前生效</button>
+        <span class="note">种子：DEFAULT-FEFO(启用) / ALT-FIFO(停用)，切换零 DDL</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>策略规则表（列转行） <small>优先级数字越小越优先；范围 0 = 全部</small></h3>
+      <div class="filters">
+        <select><option>全部策略</option><option>库存分配先进先出切换</option><option>拣货策略</option><option>波次策略</option><option>订单拆分规则</option></select>
+        <select><option>启用状态</option><option>启用</option><option>停用</option></select>
+        <input placeholder="规则编码"><button class="btn">查询</button><button class="btn ghost">重置</button><button class="btn soft">新增规则行</button>
+      </div>
+      <table>
+        <thead><tr><th>策略编码</th><th>策略名称</th><th>规则编码</th><th>规则名称</th><th>范围</th><th>优先级</th><th>动作编码</th><th>启用</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>ALLOC_FIFO_FEFO</td><td>库存分配先进先出切换</td><td>DEFAULT-FEFO</td><td>默认近效期先出(FEFO)</td><td>全部 / 全部</td><td class="num">100</td><td><span class="tag t-red">FEFO</span></td><td><span class="tag t-green">启用</span></td><td><span class="link">切换生效</span><span class="link">停用</span><span class="link">编辑</span></td></tr>
+          <tr><td>ALLOC_FIFO_FEFO</td><td>库存分配先进先出切换</td><td>ALT-FIFO</td><td>备选先进先出(FIFO)</td><td>全部 / 全部</td><td class="num">200</td><td><span class="tag t-blue">FIFO</span></td><td><span class="tag t-gray">停用</span></td><td><span class="link">切换生效</span><span class="link">启用</span><span class="link">编辑</span></td></tr>
+          <tr><td>ORDER_SPLIT</td><td>订单拆分规则</td><td>SPLIT-AVAILABLE</td><td>按可用量拆单</td><td>全部 / 全部</td><td class="num">100</td><td><span class="tag t-blue">AVAILABLE</span></td><td><span class="tag t-green">启用</span></td><td><span class="link">切换生效</span><span class="link">停用</span><span class="link">编辑</span></td></tr>
+          <tr><td>LOCATION_ASSIGN</td><td>库位分配策略</td><td>LOC-ABC-TEMP</td><td>ABC分区与温层隔离</td><td>全部 / 全部</td><td class="num">100</td><td><span class="tag t-purple">ABC_ZONE</span></td><td><span class="tag t-green">启用</span></td><td><span class="link">切换生效</span><span class="link">停用</span><span class="link">编辑</span></td></tr>
+          <tr><td>BILLING_TIER</td><td>阶梯计费</td><td>TIER-STEP</td><td>按量阶梯累进计费</td><td>全部 / 全部</td><td class="num">100</td><td><span class="tag t-orange">TIERED_PROGRESSIVE</span></td><td><span class="tag t-green">启用</span></td><td><span class="link">切换生效</span><span class="link">停用</span><span class="link">编辑</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h3>候选库存排序（FIFO vs FEFO 对照） <small>只经 InventoryCoreService.tryAllocate 占用，必有流水</small></h3>
+      <table>
+        <thead><tr><th>排序位置</th><th>库存ID</th><th>批次</th><th>生产日期</th><th>到期日期</th><th>库位</th><th>可用量</th><th>FIFO 顺序</th><th>FEFO 顺序</th></tr></thead>
+        <tbody>
+          <tr><td class="num">1</td><td>610001</td><td>V60-OLD</td><td>2026-01-10</td><td>2027-06-30</td><td>A-01-01</td><td class="num">8</td><td><span class="tag t-blue">第 1 位</span></td><td><span class="tag t-red">第 2 位</span></td></tr>
+          <tr><td class="num">2</td><td>610002</td><td>V60-EXP</td><td>2026-03-01</td><td>2027-02-28</td><td>A-01-02</td><td class="num">6</td><td><span class="tag t-blue">第 2 位</span></td><td><span class="tag t-red">第 1 位</span></td></tr>
+          <tr><td class="num">3</td><td>610003</td><td>V60-NEW</td><td>2026-11-01</td><td>2028-05-01</td><td>A-02-01</td><td class="num">12</td><td><span class="tag t-blue">第 3 位</span></td><td><span class="tag t-red">第 3 位</span></td></tr>
+        </tbody>
+      </table>
+      <div class="alert ok">切换 FIFO 后优先命中 V60-OLD（早生产），切换 FEFO 后优先命中 V60-EXP（近效期）——同一脚本双策略各自自证。</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 页面二：决策留痕 ============ -->
+<div class="sheet-title"><i></i>页面二：决策留痕 <small>wms_strategy_decision_log 只追加，无 deleted 列、无改删端点</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">STRATEGY ENGINE</div></div></div>
+    <div class="menu-group">规则引擎 V6.0</div>
+    <div class="menu-item">V6.0 策略配置</div>
+    <div class="menu-item active">V6.0 决策留痕</div>
+    <div class="menu-item">V6.0 阶梯计费</div>
+  </aside>
+  <div class="main">
+    <div class="topbar"><div class="crumb">规则引擎 / 决策留痕<span>命中规则、动作、输入、结果与理由全回溯</span></div><span class="sub">admin · 权限 wms:v6:decision</span></div>
+    <div class="card">
+      <h3>策略决策日志 <small>查询不拼 deleted = 0</small></h3>
+      <div class="filters">
+        <select><option>全部策略</option><option>ALLOC_FIFO_FEFO</option><option>PICK_STRATEGY</option><option>ORDER_SPLIT</option><option>PICK_PATH</option></select>
+        <select><option>业务类型</option><option>ALLOCATE</option><option>PICK</option><option>SPLIT</option><option>PATH</option><option>BILLING</option><option>CONFIG</option></select>
+        <input placeholder="业务单号"><input placeholder="requestId"><button class="btn">查询</button><button class="btn ghost">重置</button>
+      </div>
+      <table>
+        <thead><tr><th>日志ID</th><th>策略编码</th><th>规则编码</th><th>动作</th><th>业务类型</th><th>业务单号</th><th>决策理由</th><th>操作人</th><th>决策时间</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>610901</td><td>ALLOC_FIFO_FEFO</td><td>DEFAULT-FEFO</td><td><span class="tag t-red">FEFO</span></td><td>ALLOCATE</td><td>OUT-V60-001</td><td>按 FEFO 策略排序候选库存并经库存核心占用</td><td>admin</td><td>2027-01-01 11:20:03</td><td><span class="link">详情</span></td></tr>
+          <tr><td>610902</td><td>PICK_PATH</td><td>PATH-SNAKE</td><td><span class="tag t-blue">SNAKE</span></td><td>PATH</td><td>OUT-V60-001</td><td>只给建议路径，人工可覆盖并记原因</td><td>admin</td><td>2027-01-01 11:20:04</td><td><span class="link">详情</span></td></tr>
+          <tr><td>610903</td><td>PICK_PATH</td><td>PATH-SNAKE</td><td><span class="tag t-orange">OVERRIDE</span></td><td>PATH</td><td>OUT-V60-001</td><td>人工覆盖建议路径：A-02 通道临时盘点封存</td><td>operator1</td><td>2027-01-01 11:21:12</td><td><span class="link">详情</span></td></tr>
+          <tr><td>610904</td><td>ALLOC_FIFO_FEFO</td><td>DEFAULT-FEFO</td><td><span class="tag t-blue">FIFO</span></td><td>CONFIG</td><td>ALLOC_FIFO_FEFO</td><td>策略切换只更新规则行，零 DDL</td><td>admin</td><td>2027-01-01 11:22:00</td><td><span class="link">详情</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="dialog dialog-prev">
+      <h3>决策快照 <small>日志ID 610903 · 输入 / 结果 JSON 只读</small></h3>
+      <div class="p hint"><b>策略 / 规则 / 动作：</b>PICK_PATH / PATH-SNAKE / OVERRIDE　<b>业务单号：</b>OUT-V60-001<br><b>覆盖原因：</b>A-02 通道临时盘点封存　<b>幂等键：</b>v60-path-override-20270101-001　<b>操作人：</b>operator1</div>
+      <div class="form" style="margin-top:10px">
+        <div class="field wide"><label>输入 JSON</label><input readonly value='{"adviceNo":"V60-PATH-...","overridePath":"A-01-01 > A-02-01 > A-01-02","overrideReason":"A-02 通道临时盘点封存"}'></div>
+        <div class="field wide"><label>结果 JSON</label><input readonly value='{"adviceNo":"V60-PATH-...","status":"OVERRIDDEN"}'></div>
+      </div>
+      <div class="dialog-foot"><button class="btn ghost">关闭</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 页面三：阶梯计费 ============ -->
+<div class="sheet-title"><i></i>页面三：阶梯计费 <small>区间阶梯列转行 · 与 V4.0 计费规则表共用 · 新增档位零 DDL</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">STRATEGY ENGINE</div></div></div>
+    <div class="menu-group">规则引擎 V6.0</div>
+    <div class="menu-item">V6.0 策略配置</div>
+    <div class="menu-item">V6.0 决策留痕</div>
+    <div class="menu-item active">V6.0 阶梯计费</div>
+  </aside>
+  <div class="main">
+    <div class="topbar"><div class="crumb">规则引擎 / 阶梯计费<span>wms_billing_tier(rule_id) → wms_billing_rule(id=601001)</span></div><span class="sub">admin · 权限 wms:v6:billing</span></div>
+    <div class="card">
+      <h3>阶梯区间（列转行） <small>半开区间 [下限, 上限) 不重叠；上限留空 = 无上限</small></h3>
+      <div class="filters">
+        <select><option>阶梯仓储费(件·天) (#601001)</option></select><input placeholder="计费项"><button class="btn">查询</button><button class="btn ghost">重置</button><button class="btn soft">新增阶梯区间</button>
+      </div>
+      <table>
+        <thead><tr><th>区间ID</th><th>规则ID</th><th>计费项</th><th>下限(含)</th><th>上限(不含)</th><th>单价(¥)</th><th>计费口径</th><th>启用</th><th>说明</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>601101</td><td>601001</td><td>TIER_STORAGE</td><td class="num">0</td><td class="num">100</td><td class="num">0.1000</td><td><span class="tag t-blue">按区间累进</span></td><td><span class="tag t-green">启用</span></td><td>[0,100) 首档单价</td><td><span class="link">编辑</span></td></tr>
+          <tr><td>601102</td><td>601001</td><td>TIER_STORAGE</td><td class="num">100</td><td class="num">500</td><td class="num">0.0800</td><td><span class="tag t-blue">按区间累进</span></td><td><span class="tag t-green">启用</span></td><td>[100,500) 第二档</td><td><span class="link">编辑</span></td></tr>
+          <tr><td>601103</td><td>601001</td><td>TIER_STORAGE</td><td class="num">500</td><td>无上限</td><td class="num">0.0600</td><td><span class="tag t-blue">按区间累进</span></td><td><span class="tag t-green">启用</span></td><td>[500,+∞) 第三档</td><td><span class="link">编辑</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3>阶梯试算 <small>示范：按区间累进，数量 150 → 100×0.10 + 50×0.08 = 14.00</small></h3>
+      <div class="filters">
+        <select><option>阶梯仓储费(件·天) (#601001)</option></select>
+        <select><option>按区间累进</option><option>满量阶梯单价</option></select>
+        <input value="150"><button class="btn">试算金额</button>
+        <span class="note">结果：<b style="color:var(--app-primary)">¥14.00</b> · 落档单价 ¥0.0800 · 2 段 · 同时写决策留痕</span>
+      </div>
+      <table>
+        <thead><tr><th>下限</th><th>上限</th><th>单价</th><th>计费量</th><th>分段金额</th></tr></thead>
+        <tbody>
+          <tr><td class="num">0</td><td class="num">100</td><td class="num">0.1000</td><td class="num">100</td><td class="num">10.00</td></tr>
+          <tr><td class="num">100</td><td class="num">500</td><td class="num">0.0800</td><td class="num">50</td><td class="num">4.00</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+</div>
+</body>
+</html>
