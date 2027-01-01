@@ -133,6 +133,42 @@ export const BUSINESS_GROUPS = [
     ]
   },
   {
+    key: 'v55-integration',
+    title: '对外集成',
+    icon: 'el-icon-connection',
+    color: '#0284c7',
+    desc: 'ERP/OMS/TMS/SRM/电商/门店/SOAP 适配 → 邮件短信通道 → 退供与退客户',
+    pages: [
+      { path: '/v55/integration', title: '对外集成适配' },
+      { path: '/v55/notify', title: '通知通道' },
+      { path: '/v55/returnout', title: '退货出库' }
+    ]
+  },
+  {
+    key: 'industry-hardware',
+    title: '行业与硬件',
+    icon: 'el-icon-cpu',
+    color: '#7c3aed',
+    desc: '设备档案与利用率 → 语音/PTL/RFID/称重模拟作业 → 冷链危化与 2D 库位',
+    pages: [
+      { path: '/v56/device', title: '设备档案与利用率' },
+      { path: '/v56/hardware', title: '模拟硬件作业' },
+      { path: '/v56/industry', title: '行业扩展' }
+    ]
+  },
+  {
+    key: 'strategy-engine',
+    title: '规则引擎',
+    icon: 'el-icon-set-up',
+    color: '#0f766e',
+    desc: 'FIFO/FEFO 等 12 条策略可配置 → 决策留痕 → 阶梯计费',
+    pages: [
+      { path: '/v60/strategy', title: '策略配置' },
+      { path: '/v60/decision', title: '决策留痕' },
+      { path: '/v60/billing', title: '阶梯计费' }
+    ]
+  },
+  {
     key: 'stocktake',
     title: '盘点管理',
     icon: 'el-icon-s-claim',

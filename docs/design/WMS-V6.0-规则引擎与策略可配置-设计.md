@@ -88,15 +88,13 @@
 - **为什么策略切换不改 `InventoryAllocationService`**：历史 5037+ 断言依赖既有 FEFO SQL；V6.0 通过新 Service 按规则行排序候选库存、复用 `InventoryCoreService.tryAllocate`，既满足「切换零 DDL / 双策略 e2e」，又保证历史链路零回归。主 agent 如需把 V6.0 策略接入既有分配链路，挂接点见交付报告。
 - **为什么 `wms_billing_tier` 通过 `rule_id` 关联**：V4.0 `wms_billing_rule` 已有 `(owner_id, fee_type)` 唯一键与单价列；用 `rule_id` 挂区间行，既「与计费规则表共用」，又不改既有表，新增档位零 DDL。
 
-## 7. 验证记录（S8 实测回填）
+## 7. 验证记录（S8 主 agent 串行实测回填）
 
-> 本节由主 agent 在执行迁移、编译打包、启停服务与串行 e2e/门禁后回填；编译已通过的本工作树记录见交付报告，不将「应该可以」当作验证证据。
-
-- **S2 迁移幂等**：待主 agent 串行执行 `bash scripts/db-migrate.sh` 后回填。
-- **S6 后端编译与健康**：待主 agent 串行全量打包与服务启动后回填。
-- **S8 接口层**：待主 agent 串行执行 `node scripts/e2e-v60-strategy.mjs` 后回填。
-- **S8 UI 层**：待主 agent 串行执行 `ui-check-pages.mjs` 与 `node scripts/e2e-v60-strategy-ui.mjs` 后回填。
-- **对账与全量门禁**：待主 agent 串行执行 `node scripts/reconcile.mjs` 与 `bash scripts/verify.sh --ci --skip-build --with-ui` 后回填。
+- **S2 迁移幂等**：`docs/sql/V6.0__strategy_engine.sql` 修复 `wms_billing_tier.calc_mode VARCHAR(24)` 后执行成功；重跑 0 迁移；主库 131 表、库存库 16 表、`schema_version` 18。
+- **S6 后端编译与健康**：全模块 `mvn clean package -DskipTests` **BUILD SUCCESS**；网关与 6 个业务服务正常监听。
+- **S8 接口层**：`node scripts/e2e-v60-strategy.mjs` → **328/328 断言通过**（同一脚本跑 FIFO/FEFO 双策略、切换零 DDL、12 条策略列转行、决策留痕与阶梯计费）。
+- **S8 UI 层**：`TOKEN=... node scripts/e2e-v60-strategy-ui.mjs` → **43/43 断言通过**（策略切换与分配、拣货与路径覆盖、波次/合并/拆单/承运商/库位/补货/优先级、决策详情、阶梯试算 ¥14.00）；`ui-check-pages.mjs` 40 页含 V6.0 三页 console 零 error。
+- **实测修复**：`V60StrategyService.idempotent()` 回放补 `replayed=true`、决策详情等方法统一驼峰 `rows().get(0)`；前端 `billing.vue` 默认试算规则优先命中带阶梯区间的 V6.0 规则（601001）；`menu-groups.js` V5.5 分组 key 改 `v55-integration` 消除 `/_group/integration` Vue 重复键告警。
 
 ## 8. 修订记录
 

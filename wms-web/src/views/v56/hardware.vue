@@ -244,6 +244,7 @@ export default {
       voiceStatusOpts: optionOf(VOICE_STATUS), ptlStatusOpts: optionOf(PTL_STATUS),
       rfidActionOpts: optionOf(RFID_ACTIONS), sortStatusOpts: optionOf(SORT_STATUS),
       tab: 'voice', meta: {}, loading: false,
+      v56Devices: [],
       voices: [], voiceDetail: {}, ptls: [], signals: [], rfids: [], scales: [], sorts: [], sortDetail: {},
       vq: { pageNum: 1, pageSize: 20, status: '' }, pq: { pageNum: 1, pageSize: 20, status: '' },
       sq: { pageNum: 1, pageSize: 20, status: '' },

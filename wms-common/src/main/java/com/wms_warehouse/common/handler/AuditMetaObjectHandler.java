@@ -23,10 +23,11 @@ public class AuditMetaObjectHandler implements MetaObjectHandler {
         LocalDateTime now = LocalDateTime.now();
         this.strictInsertFill(metaObject, "createTime", LocalDateTime.class, now);
         this.strictInsertFill(metaObject, "updateTime", LocalDateTime.class, now);
-        Long userId = UserContext.getUserId();
-        if (userId != null) {
-            this.strictInsertFill(metaObject, "createBy", Long.class, userId);
-            this.strictInsertFill(metaObject, "updateBy", Long.class, userId);
+        String operator = UserContext.getUserId() != null
+                ? String.valueOf(UserContext.getUserId()) : UserContext.getUsername();
+        if (operator != null) {
+            this.strictInsertFill(metaObject, "createBy", String.class, operator);
+            this.strictInsertFill(metaObject, "updateBy", String.class, operator);
         }
         fillOwner(metaObject);
     }
@@ -64,9 +65,10 @@ public class AuditMetaObjectHandler implements MetaObjectHandler {
     @Override
     public void updateFill(MetaObject metaObject) {
         this.strictUpdateFill(metaObject, "updateTime", LocalDateTime.class, LocalDateTime.now());
-        Long userId = UserContext.getUserId();
-        if (userId != null) {
-            this.strictUpdateFill(metaObject, "updateBy", Long.class, userId);
+        String operator = UserContext.getUserId() != null
+                ? String.valueOf(UserContext.getUserId()) : UserContext.getUsername();
+        if (operator != null) {
+            this.strictUpdateFill(metaObject, "updateBy", String.class, operator);
         }
     }
 }

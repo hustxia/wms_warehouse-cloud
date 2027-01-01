@@ -166,7 +166,7 @@ function cleanup() {
   sqlRaw(`DELETE FROM wms_request_log WHERE request_id LIKE '${P}-%'`);
   sqlRaw(`DELETE FROM wms_warehouse.wms_request_log WHERE request_id LIKE '${P}-%'`);
   sqlRaw(`DELETE FROM wms_inventory.wms_request_log WHERE request_id LIKE '${P}-%'`);
-  sqlRaw(`DELETE FROM wms_notify_message WHERE msg_no LIKE 'V55-%'`);
+  sqlRaw(`DELETE FROM wms_notify_message WHERE msg_no LIKE 'V55-%' OR title LIKE '%SKU1002%'`);
   sqlRaw(`DELETE FROM wms_sku WHERE sku_code LIKE '${P}-%'`);
   sqlRaw(`DELETE FROM wms_supplier WHERE supplier_code LIKE '${P}-%'`);
   sqlRaw(`DELETE FROM wms_customer WHERE customer_code LIKE '${P}-%'`);
@@ -264,9 +264,11 @@ async function runErp() {
     eq(recv.txnType, 'ERP_PURCHASE_IN', '库存流水类型 ERP_PURCHASE_IN');
     eq(recv.qty, 12, '收货数量 12');
     eq(txnCount('ERP_PURCHASE_IN', r1.docNo), 1, '写 1 条 ERP_PURCHASE_IN 流水');
-    const invRow = sqlOne(`SELECT id, qty_on_hand, qty_before, qty_after, qty_change FROM wms_inventory_txn
-      WHERE txn_type='ERP_PURCHASE_IN' AND ref_order_no='${r1.docNo}'`);
-    ok(invRow.includes('|12|12|'), '流水 qty_before=0、qty_change=12、qty_after=12 守恒');
+    const invParts = sqlOne(`SELECT qty_before, qty_change, qty_after FROM wms_inventory_txn
+      WHERE txn_type='ERP_PURCHASE_IN' AND ref_order_no='${r1.docNo}'`).split('\t').map(Number);
+    eq(invParts[0], 0, '流水 qty_before=0');
+    eq(invParts[1], 12, '流水 qty_change=12');
+    eq(invParts[2], 12, '流水 qty_after=12 守恒');
     const recv2 = await api('POST', '/wms_inventory/v55/erp/purchase-in/receive',
       { requestId: recvReq, docNo: r1.docNo }, '收货重放');
     eq(recv2.replayed, true, '收货重放 replayed=true');
@@ -554,7 +556,8 @@ async function runNotify() {
       { requestId: rid('notify-retry'), deliveryNo: failed.deliveryNo, mockStatus: 'SENT' }, '失败送达重试');
     eq(retried.status, 'SENT', '重试成功 SENT');
     eq(retried.retryOf, failed.deliveryNo, '重试关联原送达流水');
-    eq(num(`SELECT COUNT(*) FROM wms_v55_notify_delivery WHERE channel='SMS' AND receiver='13800138000'`), 2, '只追加：原失败记录保留 + 新增重试记录');
+    eq(num(`SELECT COUNT(*) FROM wms_v55_notify_delivery WHERE request_id LIKE '${P}-%' AND channel='SMS' AND receiver='13800138000'`),
+      2, '只追加：原失败记录保留 + 新增重试记录');
 
     const ch = await api('POST', '/wms_inventory/v55/notify/channel/push', {
       requestId: rid('ch-push'), channel: 'ALL', templateCode: 'TPL_STOCK_ALERT',

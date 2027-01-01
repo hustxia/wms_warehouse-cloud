@@ -27,7 +27,7 @@ public class V55AdapterRegistry {
     public V55PartnerAdapter route(String appCode, String docType) {
         V55PartnerAdapter adapter = byApp.get(appCode);
         if (adapter == null) {
-            throw new BusinessException(BizCode.BIZ_FAIL, "未注册对接方适配器：" + appCode);
+            throw new BusinessException(BizCode.BIZ_FAIL, "对接方不存在：" + appCode);
         }
         if (docType != null && !adapter.docTypes().contains(docType)) {
             throw new BusinessException(BizCode.BIZ_FAIL,

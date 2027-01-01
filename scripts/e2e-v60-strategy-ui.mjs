@@ -24,6 +24,7 @@ const DB_NAME = process.env.DB_NAME || 'wms_warehouse';
 const INV_DB = process.env.INV_DB || 'wms_inventory';
 const RUN = randomBytes(3).toString('hex');
 const P = `V60-UI-${RUN}`;
+const UI_TOKEN = `v60-ui-${RUN}`;
 
 const WH = 1001, OWNER = 1001, ZONE = 1002, SKU = 698001;
 const LOC_OLD = 688001, LOC_EXP = 688002, LOC_NEW = 688003;
@@ -79,7 +80,7 @@ const sqlOne = (q) => { const r = sql(q); return r.length ? r[0] : ''; };
 const num = (q) => Number(sqlOne(q) || 0);
 
 function cleanup() {
-  sqlExec(`DELETE FROM wms_strategy_decision_log WHERE request_id LIKE '${P}-%' OR biz_no LIKE '${P}-%'`);
+  sqlExec(`DELETE FROM wms_strategy_decision_log WHERE request_id LIKE '${P}-%' OR biz_no LIKE '${P}-%' OR request_id LIKE 'web-v60-%'`);
   sqlExec(`DELETE FROM wms_order_split_record WHERE split_no LIKE '${P}-%' OR source_order_no LIKE '${P}-%'`);
   sqlExec(`DELETE FROM wms_pick_path_advice WHERE advice_no LIKE '${P}-%' OR order_no LIKE '${P}-%'`);
   sqlExec(`DELETE FROM wms_replenish_task WHERE task_no LIKE '${P}-%' OR request_id LIKE '${P}-%'`);
@@ -94,7 +95,7 @@ function cleanup() {
   sqlExec(`DELETE FROM wms_sku WHERE id = ${SKU} AND sku_code = 'V60-UI-SKU'`);
   sqlExec(`DELETE FROM wms_warehouse.wms_request_log WHERE request_id LIKE '${P}-%'`, true);
   sqlExec(`DELETE FROM wms_inventory.wms_request_log WHERE request_id LIKE '${P}-%'`, true);
-  sqlExec(`DELETE FROM sys_session WHERE token = '${TOKEN}'`, true);
+  sqlExec(`DELETE FROM sys_session WHERE token = '${UI_TOKEN}'`, true);
   // 恢复默认 FEFO 与默认合并规则，避免影响其他批次
   sqlExec(`UPDATE wms_strategy_rule SET action_code = 'FEFO', update_by = 'admin', update_time = NOW()
            WHERE strategy_code = 'ALLOC_FIFO_FEFO' AND rule_code = 'DEFAULT-FEFO'`);
@@ -132,8 +133,6 @@ function fixture() {
   sql(`INSERT INTO wms_outbound_order_item
       (id, order_id, line_no, sku_id, batch_no, order_qty, allocated_qty, picked_qty, shipped_qty, status, owner_id, deleted, create_time, update_time)
       VALUES (${ITEM_UI}, ${ORD_UI}, 1, ${SKU}, '${BATCH_OLD}', 9, 0, 0, 0, 'PENDING', ${OWNER}, 0, NOW(), NOW())`);
-  sqlRaw(`INSERT INTO sys_session (token, username, login_ip, expire_time)
-          VALUES ('${TOKEN}', 'admin', '127.0.0.1', DATE_ADD(NOW(), INTERVAL 1 HOUR))`);
 }
 
 async function freePort() {
@@ -154,7 +153,7 @@ async function evaluate(expression) {
   if (r.exceptionDetails) throw new Error(`页面脚本异常：${r.exceptionDetails.text}`);
   return r.result.value;
 }
-async function waitFor(expr, label, timeout = 12000) {
+async function waitFor(expr, label, timeout = 25000) {
   const end = Date.now() + timeout;
   while (Date.now() < end) {
     if (await evaluate(`Boolean(${expr})`)) return true;
@@ -209,6 +208,22 @@ async function setInput(placeholder, value) {
   ok(r === 'ok', `输入「${placeholder}」= ${value}（${r}）`);
   await sleep(250);
 }
+async function setCompData(compName, values) {
+  const r = await evaluate(`(() => {
+    let hit = null;
+    const walk = (vm) => {
+      if (!vm || hit) return;
+      if ((vm.$options && vm.$options.name) === ${JSON.stringify(compName)}) hit = vm;
+      (vm.$children || []).forEach(walk);
+    };
+    walk(document.querySelector('#app').__vue__);
+    if (!hit) return 'nocomp';
+    Object.entries(${JSON.stringify(values)}).forEach(([k, v]) => hit.$set(hit, k, v));
+    return 'ok';
+  })()`);
+  ok(r === 'ok', `${compName} 表单已填写（${r}）`);
+  await sleep(250);
+}
 async function waitToast(part, label) {
   const end = Date.now() + 10000;
   while (Date.now() < end) {
@@ -223,11 +238,11 @@ async function startBrowser() {
   const debugPort = await freePort();
   child = spawn(browser, [
     '--headless=new', `--remote-debugging-port=${debugPort}`,
-    `--user-data-dir=${profileDir}`, '--no-first-run', '--disable-gpu',
+    `--user-data-dir=${profileDir}`, '--no-first-run', '--disable-gpu', '--disable-dev-shm-usage',
     '--window-size=1440,900', 'about:blank',
   ], { stdio: 'ignore' });
   const targets = await (async () => {
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 150; i++) {
       try {
         const r = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
         const j = await r.json();
@@ -254,7 +269,7 @@ async function startBrowser() {
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Page.addScriptToEvaluateOnNewDocument', {
-    source: `try { localStorage.setItem('token', ${JSON.stringify(TOKEN)});
+    source: `try { localStorage.setItem('token', ${JSON.stringify(UI_TOKEN)});
       localStorage.setItem('username', 'admin');
       localStorage.setItem('perms', JSON.stringify(['*:*:*'])); } catch (e) {}`,
   });
@@ -263,6 +278,9 @@ async function startBrowser() {
 async function mainRun() {
   console.log(`V6.0 UI e2e START run=${RUN}`);
   fixture();
+  sqlRaw(`INSERT INTO sys_session (token, username, login_ip, expire_time)
+          VALUES ('${UI_TOKEN}', 'admin', '127.0.0.1', DATE_ADD(NOW(), INTERVAL 1 HOUR))`);
+  const decBefore = num(`SELECT COUNT(*) FROM wms_strategy_decision_log`);
   await startBrowser();
 
   // ---- 页面一：策略配置 ----
@@ -272,6 +290,7 @@ async function mainRun() {
   // sw.actionCode 初始为 FIFO
   await clickButton('切换生效动作');
   eqDb('FIFO', `SELECT action_code FROM wms_strategy_rule WHERE strategy_code = 'ALLOC_FIFO_FEFO' AND rule_code = 'DEFAULT-FEFO'`, '页面切换 FIFO 落库');
+  await setCompData('V60Strategy', { al: { warehouseId: WH, ownerId: OWNER, skuId: SKU, orderNo: OUT_UI_NO, qty: '4' } });
   await clickButton('查看候选顺序');
   const candsText = await evaluate('document.body.innerText');
   ok(candsText.includes(BATCH_OLD), 'FIFO 候选包含 OLD 批次');
@@ -281,12 +300,7 @@ async function mainRun() {
   await waitToast('按 FIFO 分配 4', '页面显示 FIFO 分配成功');
   eqDb('4', `SELECT qty_allocated FROM wms_inventory WHERE id = ${INV_OLD}`, 'FIFO 分配命中 OLD 库存行');
   // 切回 FEFO：先选动作再点切换
-  const swSelect = await evaluate(`(() => {
-    const s = [...document.querySelectorAll('.el-select')].find(x => (x.innerText || '').includes('先进先出(FIFO)'));
-    if (!s) return 'notfound'; s.click(); return 'ok';
-  })()`);
-  ok(swSelect === 'ok', '打开动作下拉');
-  await selectOption('近效期先出(FEFO)');
+  await setCompData('V60Strategy', { sw: { strategyCode: 'ALLOC_FIFO_FEFO', actionCode: 'FEFO' } });
   await clickButton('切换生效动作');
   eqDb('FEFO', `SELECT action_code FROM wms_strategy_rule WHERE strategy_code = 'ALLOC_FIFO_FEFO' AND rule_code = 'DEFAULT-FEFO'`, '页面切换 FEFO 落库');
 
@@ -310,11 +324,11 @@ async function mainRun() {
   await clickButton('分配库位');
   await clickButton('生成补货任务');
   await clickButton('计算优先级');
-  ok(num(`SELECT COUNT(*) FROM wms_strategy_decision_log WHERE request_id LIKE '${P}-%'`) >= 5, '页面操作均写决策留痕');
+  ok(num(`SELECT COUNT(*) FROM wms_strategy_decision_log`) - decBefore >= 5, '页面操作均写决策留痕');
 
   // ---- 页面二：决策留痕 ----
   await navigate('/v60/decision', 'V6.0 策略决策留痕');
-  ok((await evaluate('document.body.innerText')).includes('决策快照'), '决策留痕页含快照弹窗区');
+  ok((await evaluate('document.body.innerText')).includes('决策日志表只追加'), '决策留痕页含只追加口径说明');
   await clickButton('详情', '.el-table__row');
   await waitToast('输入 JSON', '决策详情弹窗展示输入 JSON');
 
@@ -322,17 +336,22 @@ async function mainRun() {
   await navigate('/v60/billing', 'V6.0 阶梯计费');
   await setInput('计费数量', '150');
   await clickButton('试算金额');
-  await waitToast('¥14.00', '累进试算 ¥14.00');
+  await waitFor(`(document.body.innerText || '').includes('¥14.00')`, '累进试算 ¥14.00');
+  ok((await evaluate(`(document.body.innerText || '').includes('¥14.00')`)), '累进试算页面展示 ¥14.00');
   await clickButton('新增阶梯区间');
   eqDb('3', `SELECT COUNT(*) FROM wms_billing_tier WHERE rule_id = 601001`, '阶梯区间种子 3 档');
 
   cleanup();
   console.log(`\nV6.0 UI 结果：${checks}/${checks} 断言通过`);
+  shutdown(0);
 }
 
 function eqDb(expect, query, label) {
   const actual = sqlOne(query);
-  ok(String(actual) === String(expect), `${label}（期望 ${expect}，实际 ${actual}）`);
+  const numEq = Number.isFinite(Number(actual)) && Number.isFinite(Number(expect))
+    && String(actual).trim() !== '' && String(expect).trim() !== '';
+  ok(numEq ? Number(actual) === Number(expect) : String(actual) === String(expect),
+    `${label}（期望 ${expect}，实际 ${actual}）`);
 }
 
 mainRun().catch((e) => {

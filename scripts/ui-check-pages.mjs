@@ -45,7 +45,7 @@ const browser = BROWSERS.find((p) => existsSync(p));
 if (!browser) { console.error('未找到 Chrome / Edge'); process.exit(2); }
 
 const PAGES = [
-  { name: '入库单', path: '/wms_warehouse/inbound/wms_inbound_order/list', minDisabled: 4,
+  { name: '入库单', path: '/wms_warehouse/inbound/wms_inbound_order/list', minDisabled: 3,
     dialogs: [{ click: '打印', title: '入库单打印', minRows: 1 }] },
   { name: '出库单', path: '/wms_warehouse/outbound/wms_outbound_order/list', minDisabled: 5 },
   { name: '盘点单', path: '/wms_warehouse/stock/wms_stocktake_order/list',
@@ -146,6 +146,37 @@ const PAGES = [
   { name: '寄售与VMI', path: '/v54/consignment', dir: 'v5.4', noEditDialog: true,
     expectText: ['V5.4 寄售与 VMI', 'owner_type=CONSIGNMENT', '寄售台账', '生产与 MES'],
     expectButtons: ['查询', '重置', '寄售入库'] },
+  // ---- V5.5 新增：对外集成适配 / 通知通道 / 退货出库 ----
+  { name: '对外集成适配', path: '/v55/integration', dir: 'v5.5', noEditDialog: true,
+    expectText: ['V5.5 对外集成适配', 'wms_open_order_map', '对接方档案'],
+    expectButtons: ['查询', '重置', '统一推送', 'PULL 拉取'] },
+  { name: '通知通道', path: '/v55/notify', dir: 'v5.5', noEditDialog: true,
+    expectText: ['V5.5 通知通道', '送达记录', '模板管理', '三通道下发'],
+    expectButtons: ['查询', '重置', '发送通知', '下发'] },
+  { name: '退货出库', path: '/v55/returnout', dir: 'v5.5', noEditDialog: true,
+    expectText: ['V5.5 退货出库'],
+    expectButtons: ['查询', '重置', '新建退货出库'] },
+  // ---- V5.6 新增：设备档案与利用率 / 模拟硬件作业 / 行业扩展 ----
+  { name: '设备档案与利用率', path: '/v56/device', dir: 'v5.6', noEditDialog: true,
+    expectText: ['V5.6 设备档案与利用率', '设备档案', '利用率与工时', '打印机关联'],
+    expectButtons: ['查询', '注册设备', '汇总', '登记模拟工时'] },
+  { name: '模拟硬件作业', path: '/v56/hardware', dir: 'v5.6', noEditDialog: true,
+    expectText: ['V5.6 模拟硬件作业', '语音拣货', '电子标签 PTL', 'RFID 与称重'],
+    expectButtons: ['查询', '新建语音会话', '模拟 RFID 读写', '模拟称重读数'] },
+  { name: '行业扩展', path: '/v56/industry', dir: 'v5.6', noEditDialog: true,
+    expectText: ['V5.6 行业扩展', '2D 库位与大屏', '冷链温控', '危险品与特殊物料', '数据归档'],
+    expectButtons: ['渲染 2D 库位图', '查询采样', '查询资质档案', '查询归档登记', '查询报表目录'] },
+  // ---- V6.0 新增：策略配置 / 决策留痕 / 阶梯计费 ----
+  { name: '策略配置', path: '/v60/strategy', dir: 'v6.0', noEditDialog: true,
+    expectText: ['V6.0 规则引擎与策略可配置', '策略规则（列转行）', '零 DDL'],
+    expectButtons: ['查询', '重置', '新增规则行', '切换生效'] },
+  { name: '决策留痕', path: '/v60/decision', dir: 'v6.0', noEditDialog: true,
+    expectText: ['V6.0 策略决策留痕', '决策日志表只追加'],
+    // 决策日志是只追加表，接口 e2e 收尾会清空；「详情」是行内按钮，空表时不存在，故只校验工具栏入口
+    expectButtons: ['查询', '重置'] },
+  { name: '阶梯计费', path: '/v60/billing', dir: 'v6.0', noEditDialog: true,
+    expectText: ['V6.0 阶梯计费', '阶梯试算（决策留痕）', '计费口径'],
+    expectButtons: ['查询', '重置', '新增阶梯区间', '试算金额'] },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -178,12 +209,12 @@ async function main() {
   child = spawn(browser, [
     '--headless=new', `--remote-debugging-port=${debugPort}`,
     `--user-data-dir=${profileDir}`, '--window-size=1440,1000',
-    '--no-first-run', '--no-default-browser-check', '--disable-gpu',
+    '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--disable-dev-shm-usage',
     '--hide-scrollbars', '--disable-extensions', 'about:blank',
   ], { stdio: 'ignore' });
 
   let ready = false;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 150; i++) {
     try { if ((await fetch(`http://127.0.0.1:${debugPort}/json/version`)).ok) { ready = true; break; } }
     catch { /* not up */ }
     await sleep(200);

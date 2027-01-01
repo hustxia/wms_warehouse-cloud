@@ -105,12 +105,14 @@
 - **为什么归档用只读登记 + 样本流水**：真实按年归档/分区会删改 `wms_inventory_txn`，破坏主线对账与铁律；只读元数据 + 样本恒等式校验可在不动真实流水的前提下验证「归档后对账口径不变」，真实归档须在设备/合规到位后另立独立脚本。
 - **为什么自定义报表不做设计器**：排期 §5 明确「避免自研报表设计器」；本版只登记外接 BI 数据集与导出模板，导出仅生成模板表头与记录，不执行用户自定义 SQL。
 
-## 7. 验证记录（留待主 agent 串行执行后回填）
+## 7. 验证记录（S8 主 agent 串行实测回填，独立验收不进主线）
 
-- **S2 迁移幂等**：待主 agent 串行执行 `docs/sql/V5.6__industry_hardware.sql` 后回填（首跑/重跑变更数、主库表数、`sys_menu` 501001~501003 授权）。
-- **S6 编译与健康**：本工作树 `/c/dev/maven/bin/mvn -f D:/workspace/wms-v56/pom.xml -pl wms-inventory -am compile -DskipTests` **BUILD SUCCESS**（127 源文件，wms-common 71 源文件）；前端三页 + API/路由经 `vue-template-compiler` + `@babel/parser` 语法检查通过。服务启动与主 agent 串行合并后打包待回填。
-- **S8 独立验收**：`node scripts/e2e-v56-hardware.mjs`、`TOKEN=... node scripts/e2e-v56-hardware-ui.mjs` 待主 agent 串行执行后回填；**不进 `verify.sh` 主线**。
-- **主线门禁**：未接设备时主线门禁仍全绿待主 agent 实测回填。
+- **S2 迁移幂等**：`docs/sql/V5.6__industry_hardware.sql` 合并后执行成功；含 2D 库位坐标补齐 UPDATE 与 role 4 仅授 501001 的 fail-closed 收紧；重跑 0 迁移。
+- **S6 编译与健康**：全模块 `mvn clean package -DskipTests` **BUILD SUCCESS**；网关与 6 个业务服务正常监听；前端三页 + API/路由语法检查通过。
+- **S8 接口层（独立验收）**：`node scripts/e2e-v56-hardware.mjs` → **176/176 断言通过**（F-01~F-15；零库存流水写入与清理复核通过）。
+- **S8 UI 层（独立验收）**：`TOKEN=... node scripts/e2e-v56-hardware-ui.mjs` → **63/63 断言通过**（设备注册/停用启用、语音会话、PTL、称重、播种、2D 图、冷链超标采样、危化禁忌、归档与报表目录）。
+- **实测修复**：`V56DeviceService.deviceCreate` 幂等重放先判、`deviceStatus` 允许 `DISABLED → ONLINE`、前端 `hardware.vue` 补 `v56Devices: []` 使 Vue 2 computed 响应式生效、UI 脚本使用独立 `v56-ui-<run>` 会话令牌避免误删调用方 token。
+- **主线门禁**：未接真实硬件时主线门禁不受影响；V5.6 独立验收按既定纪律不进 `verify.sh` 主线断言。
 
 ## 8. 修订记录
 

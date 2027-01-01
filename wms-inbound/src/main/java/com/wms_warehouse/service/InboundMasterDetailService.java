@@ -85,7 +85,8 @@ public class InboundMasterDetailService {
             }
         }
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("id", id);
+        // Map 返回值不走 LongIdJacksonConfig 的 Bean 属性保护，必须显式转字符串，避免 19 位雪花 ID 在前端 JS 丢精度
+        result.put("id", String.valueOf(id));
         result.put("itemCount", itemCount);
         return result;
     }

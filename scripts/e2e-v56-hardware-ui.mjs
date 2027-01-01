@@ -25,8 +25,10 @@ const DB_PASS = process.env.DB_PASS || 'root';
 const DB_NAME = process.env.DB_NAME || 'wms_warehouse';
 const RUN = randomBytes(3).toString('hex');
 const P = `V56-UI-${RUN}`;
+const UI_TOKEN = `v56-ui-${RUN}`;
 const WH = 1001, SKU = 1001, DEV_VOICE = 560003, DEV_PTL = 560004, DEV_RFID = 560005,
   DEV_SCALE = 560006, DEV_TEMP = 560007, TAG1 = 'PTL-A0101', TAG2 = 'PTL-A0102', WALL = 560701;
+const LOC_CHILL = 560199;
 const BROWSERS = [
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
@@ -67,7 +69,7 @@ function cleanup() {
     `DELETE FROM wms_ptl_signal_log WHERE task_no LIKE '${P}-%' OR request_id LIKE 'web-v56-ui-%'`,
     `DELETE FROM wms_rfid_read_log WHERE request_id LIKE 'web-v56-ui-%' OR epc LIKE '${P}-%'`,
     `DELETE FROM wms_scale_reading_log WHERE request_id LIKE 'web-v56-ui-%' OR biz_no LIKE '${P}-%'`,
-    `DELETE FROM wms_temp_sample_log WHERE request_id LIKE 'web-v56-ui-%'`,
+    `DELETE FROM wms_temp_sample_log WHERE request_id LIKE 'web-v56-ui-%' OR request_id LIKE 'web-v56-temp-%' OR location_id = ${LOC_CHILL}`,
     `DELETE FROM wms_archive_sample_txn WHERE archive_no LIKE '${P}-%'`,
     `DELETE FROM wms_archive_record WHERE request_id LIKE 'web-v56-ui-%'`,
     `DELETE FROM wms_report_export_log WHERE report_code LIKE '${P}-%'`,
@@ -79,7 +81,8 @@ function cleanup() {
     `DELETE FROM wms_voice_pick_session WHERE session_no LIKE '${P}-%' OR request_id LIKE 'web-v56-ui-%'`,
     `DELETE FROM wms_device WHERE request_id LIKE 'web-v56-ui-%'`,
     `DELETE FROM wms_warehouse.wms_request_log WHERE request_id LIKE 'web-v56-ui-${RUN}-%'`,
-    `DELETE FROM sys_session WHERE token = '${TOKEN}'`,
+    `DELETE FROM wms_location WHERE id = ${LOC_CHILL}`,
+    `DELETE FROM sys_session WHERE token = '${UI_TOKEN}'`,
   ];
   for (const q of stmts) { try { sqlRaw(q); } catch { /* ignore */ } }
 }
@@ -100,7 +103,7 @@ async function evaluate(expression) {
   if (r.exceptionDetails) throw new Error(`页面脚本异常：${r.exceptionDetails.text}`);
   return r.result.value;
 }
-async function waitFor(expr, label, timeout = 12000) {
+async function waitFor(expr, label, timeout = 25000) {
   const end = Date.now() + timeout;
   while (Date.now() < end) {
     if (await evaluate(`Boolean(${expr})`)) return true;
@@ -124,11 +127,24 @@ async function dialogClick(label) {
   })()`);
   ok(r === 'ok', `弹窗按钮「${label}」点击成功（${r}）`);
 }
+async function closeDialog() {
+  const r = await evaluate(`(() => {
+    const d = ${VISIBLE_DIALOG};
+    if (!d) return 'nodialog';
+    const b = d.querySelector('.el-dialog__headerbtn');
+    if (!b) return 'nobtn';
+    b.click(); return 'ok';
+  })()`);
+  ok(r === 'ok', `关闭弹窗（${r}）`);
+  await sleep(300);
+}
 async function pageClick(label) {
   const r = await evaluate(`(() => {
     const b = [...document.querySelectorAll('button')].find(x =>
       (x.innerText || '').trim() === ${JSON.stringify(label)} && x.getBoundingClientRect().width > 0);
-    if (!b) return 'notfound';
+    if (!b) return 'notfound@' + location.href + ' tok=' + localStorage.getItem('token')
+      + ' text=' + (document.body.innerText || '').slice(0, 120).replace(/\s+/g, ' ')
+      + ' btns=' + [...document.querySelectorAll('button')].map(x => ((x.innerText || '').trim() + '#' + Math.round(x.getBoundingClientRect().width))).slice(0, 24).join('|');
     b.click(); return 'ok';
   })()`);
   ok(r === 'ok', `页面按钮「${label}」点击成功（${r}）`);
@@ -164,7 +180,7 @@ async function selectOption(label, text) {
     const item = [...d.querySelectorAll('.el-form-item')].find(x =>
       (x.querySelector('.el-form-item__label') || {}).innerText &&
       x.querySelector('.el-form-item__label').innerText.includes(${JSON.stringify(label)}));
-    const trigger = item && item.querySelector('.el-select');
+    const trigger = item && (item.querySelector('.el-select input') || item.querySelector('.el-select'));
     if (!trigger) return 'notfound';
     trigger.click(); return 'ok';
   })()`);
@@ -173,24 +189,30 @@ async function selectOption(label, text) {
   const pick = await evaluate(`(() => {
     const opt = [...document.querySelectorAll('.el-select-dropdown__item')].find(x =>
       (x.innerText || '').includes(${JSON.stringify(text)}) && x.getBoundingClientRect().width > 0);
-    if (!opt) return 'notfound';
+    if (!opt) return 'notfound visible=' + [...document.querySelectorAll('.el-select-dropdown__item')].filter(x => x.getBoundingClientRect().width > 0).map(x => (x.innerText || '').trim()).slice(0, 20).join('|')
+      + ' all=' + [...document.querySelectorAll('.el-select-dropdown__item')].map(x => (x.innerText || '').trim() + '@' + Math.round(x.getBoundingClientRect().width)).slice(0, 20).join('|');
     opt.click(); return 'ok';
   })()`);
-  ok(pick === 'ok', `选择下拉项「${text}」`);
+  ok(pick === 'ok', `选择下拉项「${text}」（${pick}）`);
 }
 
 async function main() {
   console.log(`V5.6 页面交互独立验收 (${RUN}) 三页：设备档案 / 模拟硬件 / 行业扩展`);
   cleanup();
+  sqlRaw(`INSERT INTO sys_session (token, username, login_ip, expire_time)
+          VALUES ('${UI_TOKEN}', 'admin', '127.0.0.1', DATE_ADD(NOW(), INTERVAL 1 HOUR))`);
+  sqlRaw(`INSERT INTO wms_location
+    (id, warehouse_id, zone_id, location_code, location_type, row_no, col_no, layer_no, temp_zone, status, deleted)
+    VALUES (${LOC_CHILL}, ${WH}, 1002, '${P}-CHILL', '冷藏', 1, 1, 1, 'CHILL', 1, 0)`);
   const debugPort = await freePort();
   child = spawn(browser, [
     '--headless=new', `--remote-debugging-port=${debugPort}`,
     `--user-data-dir=${profileDir}`, '--window-size=1440,1000',
-    '--no-first-run', '--no-default-browser-check', '--disable-gpu',
+    '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--disable-dev-shm-usage',
     '--hide-scrollbars', '--disable-extensions', 'about:blank',
   ], { stdio: 'ignore' });
   let ready = false;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 150; i++) {
     try { if ((await fetch(`http://127.0.0.1:${debugPort}/json/version`)).ok) { ready = true; break; } }
     catch { /* not up */ }
     await sleep(200);
@@ -214,15 +236,18 @@ async function main() {
   });
   await send('Page.enable');
   await send('Runtime.enable');
-  await send('Page.navigate', { url: APP.replace(/\/+$/, '') + '/#/login' });
-  await sleep(600);
-  await evaluate(`localStorage.setItem('token', ${JSON.stringify(TOKEN)})`);
+  await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `try { localStorage.setItem('token', ${JSON.stringify(UI_TOKEN)});
+      localStorage.setItem('username', 'admin');
+      localStorage.setItem('perms', JSON.stringify(['*:*:*'])); } catch (e) {}`,
+  });
 
   await navigate('/v56/device', 'V5.6 设备档案与利用率');
   await pageClick('注册设备');
   await fillInput('设备编码', `${P}-SCALE`);
   await fillInput('设备名称', 'V56 页面模拟秤');
   await selectOption('设备类型', '称重设备');
+  await selectOption('所属仓库', '演示仓');
   await dialogClick('保存');
   await sleep(700);
   ok(num(`SELECT COUNT(*) FROM wms_device WHERE device_code = '${P}-SCALE'`) === 1, '注册模拟设备落库');
@@ -232,6 +257,7 @@ async function main() {
   await navigate('/v56/hardware', 'V5.6 模拟硬件作业');
   await pageClick('新建语音会话');
   await fillInput('拣货任务号', `${P}-PICK`);
+  await selectOption('语音设备', 'DEV-VOICE-01');
   await dialogClick('生成语音指令');
   await sleep(700);
   ok(num(`SELECT COUNT(*) FROM wms_voice_pick_session WHERE pick_task_no = '${P}-PICK'`) === 1, '语音会话落库');
@@ -249,11 +275,14 @@ async function main() {
   await fillInput('毛重(kg)', '9.5');
   await fillInput('皮重(kg)', '1.5');
   await fillInput('业务单号', `${P}-VAS`);
+  await selectOption('电子秤', 'DEV-SCALE-01');
   await dialogClick('采集读数');
   await sleep(700);
   ok(num(`SELECT COUNT(*) FROM wms_scale_reading_log WHERE biz_no = '${P}-VAS'`) === 1, '模拟称重读数落库');
   await clickTab('分拣播种');
   await pageClick('新建播种任务');
+  await selectOption('SKU', 'WMS_SK202600001');
+  await selectOption('格口1标签', 'PTL-A0101');
   await fillInput('计划总量', '4');
   await fillInput('格口1数量', '4');
   await fillInput('格口1订单', `${P}-OUT`);
@@ -268,15 +297,18 @@ async function main() {
   await sleep(700);
   await clickTab('冷链温控');
   await pageClick('模拟温度采集');
+  await selectOption('温度采集器', 'DEV-TEMP-CHILL-01');
+  await selectOption('温区库位', `${P}-CHILL`);
   await fillInput('温度℃', '11.5');
   await dialogClick('提交采样');
   await sleep(700);
-  ok(num(`SELECT COUNT(*) FROM wms_temp_sample_log WHERE alarm_flag = 1 AND request_id LIKE 'web-v56-ui-%'`) >= 1,
+  ok(num(`SELECT COUNT(*) FROM wms_temp_sample_log WHERE alarm_flag = 1 AND request_id LIKE 'web-v56-temp-%'`) >= 1,
     '冷链超标采样落库');
   await clickTab('危险品与特殊物料');
   await pageClick('同区禁忌校验');
   await dialogClick('执行校验');
   await sleep(600);
+  await closeDialog();
   await clickTab('数据归档');
   await pageClick('登记年度归档');
   await dialogClick('登记');

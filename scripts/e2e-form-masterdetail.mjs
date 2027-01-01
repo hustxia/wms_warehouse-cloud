@@ -116,7 +116,8 @@ async function main() {
     assert(locRow[1] === '1', `create_by 期望当前用户 id=1，实际 ${locRow[1]}`);
     assert(locRow[2] && locRow[3], `create_time/created_at 未自动写入：${locRow.join('|')}`);
     assert(locRow[5], `update_time 未自动写入`);
-    const locId = Number(locRow[0]);
+    // 雪花 ID 19 位超过 Number.MAX_SAFE_INTEGER，必须保持字符串；转 Number 会丢精度导致后续 PUT 命中不存在的行
+    const locId = locRow[0];
     ok(`新增库位 #${locId} 自动写入 create_by=${locRow[1]}、create_time=${locRow[2]}、created_at=${locRow[3]}`);
 
     await new Promise(r => setTimeout(r, 1100));
@@ -135,9 +136,10 @@ async function main() {
 
     // 老表 bigint 审计列校验（坑库 #34：不得把用户名字符串写进 bigint）
     const outOrderNo = `${PREFIX}-AUDIT-OUT`;
+    // V1.1 F-03：wms_outbound_order.status 为受保护字段，通用 POST 携带即拒；DB 默认 CREATED
     await api('POST', '/wms_outbound_order', {
       orderNo: outOrderNo, orderType: 'SALES', warehouseId: whId, ownerId: opts.owners[0].id,
-      customerId: opts.customers[0].id, priority: 1, status: 'CREATED'
+      customerId: opts.customers[0].id, priority: 1
     });
     const auditBy = sql(`SELECT create_by FROM wms_outbound_order WHERE order_no = '${outOrderNo}'`);
     assert(/^\d+$/.test(auditBy), `老表 bigint create_by 写入异常：${auditBy}`);
@@ -172,7 +174,8 @@ async function main() {
       ]
     });
     const inId = saved.id;
-    assert(Number.isFinite(inId) && saved.itemCount === 2, `入库主从新增失败：${JSON.stringify(saved)}`);
+    assert(typeof inId === 'string' && /^\d+$/.test(inId) && saved.itemCount === 2,
+      `入库主从新增失败或雪花 ID 未字符串化：${JSON.stringify(saved)}`);
     assert(Number(sql(`SELECT COUNT(*) FROM wms_inbound_order_item WHERE order_id = ${inId} AND deleted = 0`)) === 2,
       '入库明细未级联落库 2 行');
     const withChildren = await api('GET', `/wms_inbound_order/${inId}/with-children`);
@@ -222,6 +225,7 @@ async function main() {
       items: [{ skuId: sku1, batchNo: 'O1', orderQty: 4 }, { skuId: sku2, batchNo: 'O2', orderQty: 6 }]
     });
     const outId = outSaved.id;
+    assert(typeof outId === 'string' && /^\d+$/.test(outId), `出库雪花 ID 未字符串化：${JSON.stringify(outSaved)}`);
     assert(outSaved.itemCount === 2
       && Number(sql(`SELECT COUNT(*) FROM wms_outbound_order_item WHERE order_id = ${outId} AND deleted = 0`)) === 2,
       '出库主从新增失败');

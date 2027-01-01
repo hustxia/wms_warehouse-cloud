@@ -25,7 +25,7 @@ const RUN = randomBytes(3).toString('hex');
 const P = `V56-${RUN}`;
 const INV_TABLES = ['wms_inventory', 'wms_inventory_txn', 'wms_allocation', 'wms_request_log'];
 const WH = 1001, SKU = 1001, SKU2 = 1002;
-const LOC_A = 1001, LOC_B = 1002, HAZ_LOC = 1003;
+const LOC_A = 1001, LOC_B = 1002, HAZ_LOC = 1003, LOC_CHILL = 560099;
 const DEV_VOICE = 560003, DEV_PTL = 560004, DEV_RFID = 560005, DEV_SCALE = 560006, DEV_TEMP = 560007;
 const WALL = 560701, TAG1 = 'PTL-A0101', TAG2 = 'PTL-A0102';
 
@@ -66,7 +66,8 @@ function sqlRaw(q) {
   }
 }
 const sql = (q) => sqlRaw(qualifyInv(q));
-const num = (q) => Number(sql(q).trim() || 0);
+const sqlOne = (q) => sql(q).trim();
+const num = (q) => Number(sqlOne(q) || 0);
 
 async function raw(method, url, body, headers) {
   const ctrl = new AbortController();
@@ -92,9 +93,16 @@ async function api(method, path, body, label) {
   ok(r.json && r.json.code === 200, `${label || path} 业务码非 200：${r.text.slice(0, 240)}`);
   return r.json.data;
 }
+async function apiAs(tok, method, path, body, label) {
+  const r = await raw(method, GATEWAY + path, body, headersOf(tok));
+  ok(r.status === 200, `${label || path} HTTP ${r.status}：${r.text.slice(0, 180)}`);
+  ok(r.json && r.json.code === 200, `${label || path} 业务码非 200：${r.text.slice(0, 240)}`);
+  return r.json.data;
+}
 async function failAs(tok, method, path, body, code, label, msgPart) {
   const r = await raw(method, GATEWAY + path, body, headersOf(tok));
-  eq(r.status, 200, `${label || path} 应 HTTP 200（业务异常契约）`);
+  // 权限拒绝走 HTTP 403（网关/PermissionChecker），业务异常走 HTTP 200 + body.code
+  ok(r.status === 200 || r.status === 403, `${label || path} 应 HTTP 200/403，实际 ${r.status}：${r.text.slice(0, 180)}`);
   eq(r.json && r.json.code, code, `${label || path} 业务码：${r.text.slice(0, 240)}`);
   if (msgPart) includes(r.json.msg, msgPart, `${label || path} 提示`);
   return r.json;
@@ -108,7 +116,7 @@ function issueToken(username, tag) {
   return token;
 }
 function cleanup() {
-  sqlRaw(`DELETE FROM wms_device_usage_log WHERE request_id LIKE '${P}-%' OR task_no LIKE '${P}-%'`);
+  sqlRaw(`DELETE FROM wms_device_usage_log WHERE task_no LIKE '${P}-%' OR biz_no LIKE '${P}-%'`);
   sqlRaw(`DELETE FROM wms_ptl_signal_log WHERE request_id LIKE '${P}-%' OR task_no LIKE '${P}-%'`);
   sqlRaw(`DELETE FROM wms_rfid_read_log WHERE request_id LIKE '${P}-%'`);
   sqlRaw(`DELETE FROM wms_scale_reading_log WHERE request_id LIKE '${P}-%'`);
@@ -127,6 +135,7 @@ function cleanup() {
   sqlRaw(`DELETE FROM wms_voice_pick_session WHERE request_id LIKE '${P}-%' OR session_no LIKE '${P}-%'`);
   sqlRaw(`DELETE FROM wms_device WHERE request_id LIKE '${P}-%'`);
   sqlRaw(`DELETE FROM wms_temp_threshold WHERE create_by = '${P}'`);
+  sqlRaw(`DELETE FROM wms_location WHERE id = ${LOC_CHILL}`);
   sqlRaw(`DELETE FROM wms_warehouse.wms_request_log WHERE request_id LIKE '${P}-%'`);
   sqlRaw(`DELETE FROM sys_session WHERE token LIKE 'v56-${RUN}-%'`);
 }
@@ -139,9 +148,13 @@ const B = '/wms_inventory/v56';
 
 async function mainRun() {
   cleanup();
+  // 冷链采样专用 CHILL 库位（温区隔离校验要求库位温区与采样一致）
+  sqlRaw(`INSERT IGNORE INTO wms_location
+    (id, location_code, warehouse_id, zone_id, location_type, row_no, col_no, layer_no, temp_zone, status, deleted)
+    VALUES (${LOC_CHILL}, '${P}-CHILL-01', ${WH}, 1, '冷藏', 9, 9, 1, 'CHILL', 1, 0)`);
   TOKEN = issueToken('admin', 'admin');
   TOK_OP = issueToken('operator1', 'op');
-  TOK_NODEV = issueToken('manager1', 'mgr');
+  TOK_NODEV = issueToken('owner_a', 'owner');
   const invTxnBefore = num(`SELECT COUNT(*) FROM wms_inventory_txn`);
 
   await step('F-01 元数据与设备档案（M1-16）', async () => {
@@ -286,15 +299,15 @@ async function mainRun() {
     });
     eq(th.minTemp, 2, '温区下限配置生效');
     const okSample = await api('POST', B + '/temp/sample', {
-      requestId: rid('t1'), deviceId: DEV_TEMP, locationId: LOC_A, tempZone: 'CHILL', temperature: 4.5,
+      requestId: rid('t1'), deviceId: DEV_TEMP, locationId: LOC_CHILL, tempZone: 'CHILL', temperature: 4.5,
     });
     eq(okSample.alarmFlag, false, '阈值内采样正常');
     const bad = await api('POST', B + '/temp/sample', {
-      requestId: rid('t2'), deviceId: DEV_TEMP, locationId: LOC_A, tempZone: 'CHILL', temperature: 10.5,
+      requestId: rid('t2'), deviceId: DEV_TEMP, locationId: LOC_CHILL, tempZone: 'CHILL', temperature: 10.5,
     });
     eq(bad.alarmFlag, true, '超上限触发告警');
     const alarms = await api('POST', B + '/temp/sample/page', { alarmFlag: '1' });
-    ok((alarms.records || []).some(r => String(r.temperature) === '10.50'), '告警页可筛选超标采样');
+    ok((alarms.records || []).some(r => Number(r.temperature) === 10.5), '告警页可筛选超标采样');
   });
 
   await step('F-11 危险品资质分区与禁忌矩阵（M19-6）', async () => {
@@ -350,7 +363,7 @@ async function mainRun() {
 
   await step('F-14 fail-closed 权限与范围守卫', async () => {
     const meta = await apiAs(TOK_NODEV, 'GET', B + '/meta');
-    ok(meta.currentUser === 'manager1', '持 wms:v5:device 的管理员可访问 meta');
+    ok(meta.currentUser === 'owner_a', '持 wms:v5:device 的货主操作员可访问 meta');
     await failAs(TOK_NODEV, 'POST', B + '/rfid/read', {
       requestId: rid('noperm'), deviceId: DEV_RFID, epc: `EPC-${P}-NO`,
     }, 403, '无 hardware 权限点读写均拒绝（fail-closed）');
@@ -372,11 +385,15 @@ async function mainRun() {
       'wms_hazmat_material', 'wms_archive_record', 'wms_archive_sample_txn',
       'wms_report_definition', 'wms_report_export_log',
     ];
+    const cand = ['request_id', 'task_no', 'session_no', 'device_code', 'tag_code',
+      'report_code', 'archive_no', 'wall_code', 'create_by'];
     for (const t of tables) {
-      eq(num(`SELECT COUNT(*) FROM ${t} WHERE request_id LIKE '${P}-%' OR task_no LIKE '${P}-%'
-               OR session_no LIKE '${P}-%' OR device_code LIKE '${P}-%' OR tag_code LIKE '${P}-%'
-               OR report_code LIKE '${P}-%' OR archive_no LIKE '${P}-%' OR wall_code LIKE '${P}-%'
-               OR create_by = '${P}'`), 0, `清理后 ${t} 归零`);
+      // 每张表只按自身真实存在的列构造清理复核条件，避免 1054 Unknown column
+      const cols = sqlOne(`SELECT GROUP_CONCAT(COLUMN_NAME) FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = '${DB_NAME}' AND TABLE_NAME = '${t}'
+          AND COLUMN_NAME IN ('${cand.join("','")}')`).split(',').filter(Boolean);
+      const where = cols.map(c => c === 'create_by' ? `create_by = '${P}'` : `${c} LIKE '${P}-%'`).join(' OR ');
+      eq(num(`SELECT COUNT(*) FROM ${t} WHERE ${where}`), 0, `清理后 ${t} 归零`);
     }
   });
 

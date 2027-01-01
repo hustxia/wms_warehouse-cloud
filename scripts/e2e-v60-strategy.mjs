@@ -149,7 +149,10 @@ async function step(name, fn) {
 // ==================== 夹具 ====================
 
 function cleanup() {
-  sql(`DELETE FROM wms_strategy_decision_log WHERE request_id LIKE '${P}-%' OR biz_no LIKE '${P}-%'`);
+  // 部分策略（波次/合并/承运商/计费）留痕无 requestId/bizNo，按 V60 全前缀 + 空业务号一并清理
+  sql(`DELETE FROM wms_strategy_decision_log
+       WHERE request_id LIKE 'V60-%' OR biz_no LIKE 'V60-%'
+          OR (request_id IS NULL AND biz_no IS NULL)`);
   sql(`DELETE FROM wms_order_split_record WHERE split_no LIKE '${P}-%' OR source_order_no LIKE '${P}-%'`);
   sql(`DELETE FROM wms_pick_path_advice WHERE advice_no LIKE '${P}-%' OR order_no LIKE '${P}-%'`);
   sql(`DELETE FROM wms_replenish_task WHERE task_no LIKE '${P}-%' OR request_id LIKE '${P}-%'`);
@@ -170,6 +173,9 @@ function cleanup() {
 
 function setup() {
   cleanup();
+  // 恢复基线策略：上一轮失败可能在切换后中断，重跑必须从 FEFO 默认语义开始
+  sql(`UPDATE wms_strategy_rule SET action_code = 'FEFO', update_time = NOW()
+       WHERE strategy_code = 'ALLOC_FIFO_FEFO' AND rule_code = 'DEFAULT-FEFO' AND enabled = 1 AND deleted = 0`);
   // 专用 SKU：避免与历史 seed 库存纠缠，保证候选排序断言稳定
   sql(`INSERT INTO wms_sku (id, sku_code, sku_name, spec, unit, weight, is_batch, status, deleted)
        VALUES (${SKU}, 'V60-E2E-SKU', 'V6.0 策略引擎专用SKU', 'E2E', '件', 0.5, 1, 1, 0)`);
@@ -181,7 +187,7 @@ function setup() {
       (${LOC_OLD}, ${WH}, ${ZONE}, '${P}-A-01-01', '横梁', 1, 1, 'NORMAL', 1, 0),
       (${LOC_EXP}, ${WH}, ${ZONE}, '${P}-A-01-02', '横梁', 1, 2, 'NORMAL', 1, 0),
       (${LOC_NEW}, ${WH}, ${ZONE}, '${P}-A-02-01', '横梁', 2, 1, 'NORMAL', 1, 0),
-      (${LOC_CHILL}, ${WH}, ${ZONE}, '${P}-C-01-01', '冷藏', 1, 1, 'CHILL', 1, 0)`);
+      (${LOC_CHILL}, ${WH}, ${ZONE}, 'A-${P}-C-01-01', '冷藏', 1, 1, 'CHILL', 1, 0)`);
   // 期初库存与流水一一对应（FIFO 与 FEFO 排序故意不同：OLD 早生产但效期远，EXP 晚生产但效期近）
   sql(`INSERT INTO wms_inventory
       (id, warehouse_id, owner_id, sku_id, location_id, batch_no, production_date, expiry_date,
@@ -240,7 +246,7 @@ async function mainRun() {
     await apiAs(TOK_OP, 'POST', '/wms_inventory/v60/decision/page', { pageNum: 1, pageSize: 5 }, 'operator1 使用 decision 权限点');
     await apiAs(TOK_OP, 'POST', '/wms_inventory/v60/billing/tier/page', { pageNum: 1, pageSize: 5 }, 'operator1 使用 billing 权限点');
     await failStatus(TOK_OP, 'POST', '/wms_inventory/v60/unregistered', {}, 403, '未注册 V60 端点 fail-closed');
-    await failStatus(TOK_OP, 'GET', '/wms_inventory/v60/strategy/allocate', {}, 403, 'GET 未注册端点 fail-closed');
+    await failStatus(TOK_OP, 'GET', '/wms_inventory/v60/strategy/allocate', null, 403, 'GET 未注册端点 fail-closed');
     const seed = await api('POST', '/wms_inventory/v60/strategy/page', { strategyCode: 'ALLOC_FIFO_FEFO' });
     eq(seed.total, 2, '分配策略种子 2 条规则行');
     eq(seed.records.filter(r => r.enabled === 1)[0].actionCode, 'FEFO', '默认启用 FEFO');
@@ -260,13 +266,14 @@ async function mainRun() {
       const expectFirstInv = action === 'FIFO' ? INV_OLD : INV_EXP;
 
       const schemaBefore = sqlOne(`SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = '${DB_NAME}' AND TABLE_NAME = 'wms_strategy_rule'`);
+      const swReq = rid(`switch-${action}`);
       const sw = await api('POST', '/wms_inventory/v60/strategy/switch', {
-        requestId: rid(`switch-${action}`), strategyCode: 'ALLOC_FIFO_FEFO', actionCode: action,
+        requestId: swReq, strategyCode: 'ALLOC_FIFO_FEFO', actionCode: action,
       }, `切换 ${action}`);
       eq(sw.actionCode, action, `切换生效动作 ${action}`);
       eq(sw.affectedRules, 1, '仅更新 1 条规则行');
       const swReplay = await api('POST', '/wms_inventory/v60/strategy/switch', {
-        requestId: rid(`switch-${action}`), strategyCode: 'ALLOC_FIFO_FEFO', actionCode: action,
+        requestId: swReq, strategyCode: 'ALLOC_FIFO_FEFO', actionCode: action,
       });
       eq(swReplay.replayed, true, '切换幂等重放');
       const eff = await api('GET', `/wms_inventory/v60/strategy/effective?strategyCode=ALLOC_FIFO_FEFO&warehouseId=${WH}&ownerId=${OWNER}`);
@@ -324,7 +331,7 @@ async function mainRun() {
       ok(r.suggestedPath.includes('>'), '建议路径含库位序列');
       eq(num(`SELECT COUNT(*) FROM wms_pick_path_advice WHERE advice_no = '${r.adviceNo}' AND status = 'SUGGESTED'`), 1, '路径建议落库');
     }
-    eq(num(`SELECT COUNT(*) FROM wms_strategy_decision_log WHERE biz_type = 'PICK' AND biz_no LIKE '${P}-PICK-%'`), 6, '拣货与路径决策各留痕 3 条');
+    eq(num(`SELECT COUNT(*) FROM wms_strategy_decision_log WHERE biz_type IN ('PICK','PATH') AND biz_no LIKE '${P}-PICK-%'`), 6, '拣货与路径决策各留痕 3 条');
     const unavailable = await api('POST', '/wms_inventory/v60/strategy/candidates', {
       warehouseId: WH, ownerId: OWNER, skuId: SKU, actionCode: 'NEAR_EXPIRY',
     }, '近效期候选（显式动作）');
@@ -383,24 +390,27 @@ async function mainRun() {
       warehouseId: WH, orderNos, actionCode: 'SAME_SKU',
     }, '按同 SKU 合并');
     eq(mergeSku.groups.length, 1, '同 SKU 合并 1 组');
-    eq(num(`SELECT COUNT(*) FROM wms_strategy_decision_log WHERE biz_type IN ('WAVE','MERGE') AND strategy_code IN ('WAVE_STRATEGY','ORDER_MERGE')`), 6,
-      '波次与合并共 6 条决策留痕');
+    eq(num(`SELECT COUNT(*) FROM wms_strategy_decision_log WHERE biz_type IN ('WAVE','MERGE') AND strategy_code IN ('WAVE_STRATEGY','ORDER_MERGE')`), 5,
+      '波次与合并共 5 条决策留痕（3 次组波 + 2 次合并）');
   });
 
   await step('F-06 M10-12 / M4-8 订单拆分与单据层落点', async () => {
+    const splitReq = rid('split-avail');
     const available = await api('POST', '/wms_inventory/v60/order/split', {
-      requestId: rid('split-avail'), sourceOrderNo: OUT_SPLIT_NO, splitMode: 'AVAILABLE',
+      requestId: splitReq, sourceOrderNo: OUT_SPLIT_NO, splitMode: 'AVAILABLE',
     }, '按可用量拆单');
     eq(available.splitMode, 'AVAILABLE', '拆单口径 AVAILABLE');
-    eq(available.children.length, 2, '按 2 个批次可用量拆 2 子单（6 + 3）');
+    // F-02 已分别占用 OLD 4 件、EXP 4 件，故 FEFO 可用序列为 EXP 2 + OLD 6 + NEW 12
+    eq(available.children.length, 3, '按扣除已占用后的可用量拆 3 子单（2 + 6 + 1）');
     eq(available.children.reduce((s, c) => s + Number(c.childQty), 0), 9, '子单数量合计 9');
+    eq(available.children.map(c => Number(c.childQty)).join(','), '2,6,1', '各子单不超过对应批次可用量');
     const expectedTotal = num(`SELECT COUNT(*) FROM wms_order_split_record WHERE split_no = '${available.splitNo}'`);
-    eq(expectedTotal, 2, '单据层记录 2 条');
+    eq(expectedTotal, 3, '单据层记录 3 条');
     const replay = await api('POST', '/wms_inventory/v60/order/split', {
-      requestId: rid('split-avail'), sourceOrderNo: OUT_SPLIT_NO, splitMode: 'AVAILABLE',
+      requestId: splitReq, sourceOrderNo: OUT_SPLIT_NO, splitMode: 'AVAILABLE',
     });
     eq(replay.replayed, true, '拆单幂等重放');
-    eq(num(`SELECT COUNT(*) FROM wms_order_split_record WHERE split_no = '${available.splitNo}'`), 2, '幂等未重复落子单');
+    eq(num(`SELECT COUNT(*) FROM wms_order_split_record WHERE split_no = '${available.splitNo}'`), 3, '幂等未重复落子单');
 
     const byExpiry = await api('POST', '/wms_inventory/v60/order/split', {
       requestId: rid('split-exp'), sourceOrderNo: OUT_SPLIT_NO, splitMode: 'EXPIRY',
@@ -417,7 +427,7 @@ async function mainRun() {
     eq(byCarrier.children.reduce((s, c) => s + Number(c.childQty), 0), 9, '承运商拆单数量合计 9');
 
     const page = await api('POST', '/wms_inventory/v60/order/split/page', { sourceOrderNo: OUT_SPLIT_NO });
-    eq(page.total, 2 + byExpiry.children.length + 2, '拆单分页可查全量子单');
+    eq(page.total, available.children.length + byExpiry.children.length + 2, '拆单分页可查全量子单');
     eq(num(`SELECT COUNT(*) FROM wms_strategy_decision_log WHERE biz_type = 'SPLIT' AND biz_no = '${OUT_SPLIT_NO}'`), 3, '拆单决策留痕 3 条');
     eq(num(`SELECT qty_on_hand FROM wms_inventory WHERE id = ${INV_OLD}`), 10, '拆单不动库存');
   });
@@ -445,8 +455,9 @@ async function mainRun() {
     ok(normal.locationCode.startsWith(P), '命中夹具库位');
     const chill = await api('POST', '/wms_inventory/v60/location/assign', {
       warehouseId: WH, ownerId: OWNER, tempZone: 'CHILL',
-    }, '分配 CHILL 温层库位');
-    eq(chill.locationCode, `${P}-C-01-01`, '温层隔离命中冷藏库位');
+    }, '分配 CHILL 温层库位（默认 ABC 分区 A）');
+    eq(chill.locationCode, `A-${P}-C-01-01`, '温层隔离命中冷藏库位');
+    eq(chill.abcZone, 'A', '默认 ABC 分区来自规则 actionJson');
     await fail('POST', '/wms_inventory/v60/location/assign', {
       warehouseId: WH, ownerId: OWNER, tempZone: 'FROZEN',
     }, 40001, '无 FROZEN 温层库位直接拒绝', '温层隔离冲突');
@@ -508,7 +519,7 @@ async function mainRun() {
     const big = await api('POST', '/wms_inventory/v60/billing/tier/calc', {
       ruleId: 601001, qty: 600, calcMode: 'TIERED_PROGRESSIVE',
     }, '三档累进试算');
-    eq(big.amount, '40.00', '[0,100)×0.10 + [100,500)×0.08 + [500,+∞)×0.06 = 40.00');
+    eq(big.amount, '48.00', '[0,100)×0.10 + [100,500)×0.08 + [500,+∞)×0.06 = 10+32+6 = 48.00');
 
     const colsBefore = sqlOne(`SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = '${DB_NAME}' AND TABLE_NAME = 'wms_billing_tier'`);
     const save = await api('POST', '/wms_inventory/v60/billing/tier/save', {
@@ -524,7 +535,7 @@ async function mainRun() {
     }, 40001, '区间重叠被拒绝', '区间重叠');
     const tierPage = await api('POST', '/wms_inventory/v60/billing/tier/page', { ruleId: 699001 });
     eq(tierPage.total, 1, '专用计费规则新增 1 档');
-    eq(num(`SELECT COUNT(*) FROM wms_strategy_decision_log WHERE biz_type = 'BILLING'`), 5, '计费决策留痕 5 条');
+    eq(num(`SELECT COUNT(*) FROM wms_strategy_decision_log WHERE biz_type = 'BILLING'`), 4, '计费决策留痕 4 条（3 次试算 + 1 次新增档位）');
   });
 
   await step('F-12 策略配置增改启停与决策留痕只追加', async () => {

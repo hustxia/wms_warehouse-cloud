@@ -114,7 +114,7 @@ async function evaluate(expression) {
   if (r.exceptionDetails) throw new Error(`页面脚本异常：${r.exceptionDetails.text}`);
   return r.result.value;
 }
-async function waitFor(expr, label, timeout = 12000) {
+async function waitFor(expr, label, timeout = 25000) {
   const end = Date.now() + timeout;
   while (Date.now() < end) {
     const r = await evaluate(`Boolean(${expr})`);
@@ -242,11 +242,11 @@ async function main() {
   child = spawn(browser, [
     '--headless=new', `--remote-debugging-port=${debugPort}`,
     `--user-data-dir=${profileDir}`, '--window-size=1440,1000',
-    '--no-first-run', '--no-default-browser-check', '--disable-gpu',
+    '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--disable-dev-shm-usage',
     '--hide-scrollbars', '--disable-extensions', 'about:blank',
   ], { stdio: 'ignore' });
   let ready = false;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 150; i++) {
     try { if ((await fetch(`http://127.0.0.1:${debugPort}/json/version`)).ok) { ready = true; break; } }
     catch { /* not up */ }
     await sleep(200);

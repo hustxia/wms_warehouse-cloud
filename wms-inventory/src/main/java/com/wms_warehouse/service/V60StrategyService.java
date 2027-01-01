@@ -210,8 +210,9 @@ public class V60StrategyService {
         if (ruleId == null || enabled == null || (enabled != 0 && enabled != 1)) {
             throw new BusinessException(BizCode.BIZ_FAIL, "ruleId 与 enabled(0/1) 必填");
         }
-        Map<String, Object> rule = one("SELECT * FROM wms_strategy_rule WHERE id = ? AND deleted = 0", ruleId);
-        if (rule == null) throw new BusinessException(BizCode.FIELD_READONLY, "规则不存在");
+        List<Map<String, Object>> ruleList = rows("SELECT * FROM wms_strategy_rule WHERE id = ? AND deleted = 0", ruleId);
+        if (ruleList.isEmpty()) throw new BusinessException(BizCode.FIELD_READONLY, "规则不存在");
+        Map<String, Object> rule = ruleList.get(0);
         String strategyCode = str(rule, "strategyCode");
         if (enabled == 0) {
             int active = count("SELECT COUNT(*) FROM wms_strategy_rule WHERE strategy_code = ? AND enabled = 1 AND deleted = 0", strategyCode);
@@ -466,8 +467,10 @@ public class V60StrategyService {
         if (!StringUtils.hasText(adviceNo) || !StringUtils.hasText(overridePath) || !StringUtils.hasText(overrideReason)) {
             throw new BusinessException(BizCode.BIZ_FAIL, "adviceNo/overridePath/overrideReason 均必填，覆盖必须记原因");
         }
-        Map<String, Object> advice = one("SELECT * FROM wms_pick_path_advice WHERE advice_no = ? AND deleted = 0", adviceNo);
-        if (advice == null) throw new BusinessException(BizCode.FIELD_READONLY, "路径建议不存在");
+        // rows() 归一化驼峰，后续 advice.get("warehouseId") / str(advice, "orderNo") 才取得到值
+        List<Map<String, Object>> adviceList = rows("SELECT * FROM wms_pick_path_advice WHERE advice_no = ? AND deleted = 0", adviceNo);
+        if (adviceList.isEmpty()) throw new BusinessException(BizCode.FIELD_READONLY, "路径建议不存在");
+        Map<String, Object> advice = adviceList.get(0);
         Long warehouseId = toLong(advice.get("warehouseId"));
         warehouseScopeGuard.assertWriteWarehouse(warehouseId);
         return idempotent(reqId, "V60_PATH_OVERRIDE", () -> {
@@ -589,8 +592,10 @@ public class V60StrategyService {
         if (!StringUtils.hasText(sourceOrderNo)) {
             throw new BusinessException(BizCode.BIZ_FAIL, "sourceOrderNo 必填");
         }
-        Map<String, Object> order = one("SELECT * FROM wms_outbound_order WHERE order_no = ? AND deleted = 0", sourceOrderNo);
-        if (order == null) throw new BusinessException(BizCode.FIELD_READONLY, "来源出库单不存在");
+        // rows() 归一化驼峰，后续 order.get("warehouseId"/"ownerId"/"id") 才取得到值
+        List<Map<String, Object>> orderList = rows("SELECT * FROM wms_outbound_order WHERE order_no = ? AND deleted = 0", sourceOrderNo);
+        if (orderList.isEmpty()) throw new BusinessException(BizCode.FIELD_READONLY, "来源出库单不存在");
+        Map<String, Object> order = orderList.get(0);
         Long warehouseId = toLong(order.get("warehouseId"));
         Long ownerId = toLong(order.get("ownerId"));
         ownerScopeGuard.assertOwnerAllowed(ownerId);
@@ -1037,16 +1042,17 @@ public class V60StrategyService {
     public Map<String, Object> decisionDetail(Map<String, Object> body) {
         Long id = lng(body, "id");
         if (id == null) throw new BusinessException(BizCode.BIZ_FAIL, "id 必填");
-        Map<String, Object> row = one("SELECT * FROM wms_strategy_decision_log WHERE id = ?", id);
-        if (row == null) throw new BusinessException(BizCode.FIELD_READONLY, "决策日志不存在");
-        return row;
+        // rows() 会把蛇形列归一化为驼峰，与前端 decision.vue 的 bizNo/actionCode 绑定一致
+        List<Map<String, Object>> list = rows("SELECT * FROM wms_strategy_decision_log WHERE id = ?", id);
+        if (list.isEmpty()) throw new BusinessException(BizCode.FIELD_READONLY, "决策日志不存在");
+        return list.get(0);
     }
 
     // ==================== 内部：规则解析、候选排序、留痕 ====================
 
     private Map<String, Object> resolveRule(String strategyCode, Long warehouseId, Long ownerId, String carrier) {
         requireStrategyDef(strategyCode);
-        Map<String, Object> def = one("SELECT * FROM wms_strategy_def WHERE strategy_code = ? AND deleted = 0", strategyCode);
+        Map<String, Object> def = rows("SELECT * FROM wms_strategy_def WHERE strategy_code = ? AND deleted = 0", strategyCode).get(0);
         String defaultAction = str(def, "defaultAction");
         List<Map<String, Object>> rules = rows("""
                 SELECT * FROM wms_strategy_rule
@@ -1436,8 +1442,10 @@ public class V60StrategyService {
         Map<String, Object> replay = StringUtils.hasText(requestId)
                 ? idempotentService.beginOrReplay(requestId.trim(), action, "") : null;
         if (replay != null) {
+            Map<String, Object> out = new LinkedHashMap<>(replay);
+            out.put("replayed", true);
             @SuppressWarnings("unchecked")
-            T r = (T) replay;
+            T r = (T) out;
             return r;
         }
         try {

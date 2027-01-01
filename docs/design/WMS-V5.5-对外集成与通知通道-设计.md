@@ -81,16 +81,14 @@
 - **集成单先落库再执行适配动作**：`acceptDoc` 先插 `wms_v55_integration_doc` 再回调 `DocAction`，使 `wms_v55_soap_log`、`wms_v55_return_out_order` 等带 `doc_id` 外键的依赖表引用自洽。
 - **模拟网关确定性**：`MOCK-GATEWAY` 不连真实 SMTP/短信服务，用 `payloadHash(channel+receiver+requestId)` 生成 `mock_message_id`，并支持 `params.mockStatus=FAILED` 触发失败与重试验收；真实通道成本待确认，正式接入时仅替换适配器内的网关调用。
 
-## 7. 验证记录（S8 实测回填，留待主 agent 串行执行后填写）
+## 7. 验证记录（S8 主 agent 串行实测回填）
 
-> 本 agent 受并行隔离约束：禁止执行任何数据库 DDL/DML、禁止启动/停止服务、禁止跑 e2e/UI 自动化。以下项目**尚未实测**，由主 agent 串行执行后回填，严禁把「应该可以」当证据。
-
-- **S2 迁移幂等**：待回填（`bash scripts/db-migrate.sh` 首跑 / 重跑、表数、`sys_menu` 500901~500903 与外键自洽）。
-- **S6 后端编译与健康**：已实测 `/c/dev/maven/bin/mvn -pl wms-inventory -am compile -DskipTests`（不加 `-o`）→ **BUILD SUCCESS**（`wms-common` 71 源、`wms-inventory` 136 源，0 错误；最终重跑 33.8s）；服务健康待主 agent 串行回填。
-- **静态检查**：`node --check scripts/e2e-v55-integration.mjs`、`node --check scripts/e2e-v55-integration-ui.mjs`、`node --check wms-web/src/api/wms_v55.js` 全部通过；前端三页导入路径与导出符号校验通过；`V55ApiPerms` 与 `V55Controller` 39 个端点一一对应。
-- **S8 接口层**：待回填（`node scripts/e2e-v55-integration.mjs`，按对接方独立分组）。
-- **S8 UI 层**：待回填（`ui-check-pages.mjs` 33 页、`node scripts/e2e-v55-integration-ui.mjs`）。
-- **对账与全量门禁**：待回填（`node scripts/reconcile.mjs` 0 差异、`bash scripts/verify.sh --ci --skip-build --with-ui` 20 环节全绿、断言合计 ≥ 4300）。
+- **S2 迁移幂等**：`bash scripts/db-migrate.sh` 首跑成功、重跑 0 迁移；主库 131 表、库存库 16 表、`schema_version` 18；`sys_menu` 权限点 500901~500903 与外键自洽。
+- **S6 后端编译与健康**：全模块 `mvn clean package -DskipTests` **BUILD SUCCESS**；网关 8100 与 6 个业务服务端口均正常监听。
+- **静态检查**：`node --check scripts/e2e-v55-integration.mjs`、`node --check scripts/e2e-v55-integration-ui.mjs`、`node --check wms-web/src/api/wms_v55.js` 全部通过；`V55ApiPerms` 与 `V55Controller` 39 个端点一一对应。
+- **S8 接口层**：`node scripts/e2e-v55-integration.mjs` → **309/309 断言通过**（ERP/OMS/TMS/SRM/ECOM/STORE/SOAP/NOTIFY/RETURN 九族适配、三层幂等、回传重投与邮件短信模拟通道）。
+- **S8 UI 层**：`TOKEN=... node scripts/e2e-v55-integration-ui.mjs` → **49/49 断言通过**（三页按钮/弹窗/A4 打印预览/状态机与清理复核）；`ui-check-pages.mjs` 40 页含 V5.5 三页 console 零 error。
+- **实测修复**：`V55AdapterRegistry` 未知对接方文案、`V55CoreService` 同单不同内容 40001、`V55TmsAdapter.appendTrace` 轨迹时间幂等、`V55NotifyAdapter` mockStatus 空值 NPE、前端 `integration.vue` ERP 采购入库 `partnerCode → supplierCode` 映射、`e2e-v55-integration-ui.mjs` 清理复核跨库限定。
 
 ## 8. 修订记录
 

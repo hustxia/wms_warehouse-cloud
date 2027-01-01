@@ -324,7 +324,7 @@ export default {
       try {
         const payload = { ...f }
         if (payload.docType === 'SOAP_LEGACY_IN') { payload.soapAction = 'urn:wms:CreatePurchaseIn' }
-        if (payload.docType === 'SRM_APPOINT') { payload.supplierCode = payload.partnerCode }
+        if (payload.docType === 'ERP_PURCHASE_IN' || payload.docType === 'SRM_APPOINT') { payload.supplierCode = payload.partnerCode }
         if (payload.docType === 'TMS_SHIPMENT') { payload.carrierCode = payload.partnerCode }
         if (payload.docType === 'ECOM_ORDER') { payload.platformCode = payload.partnerCode || 'TAOBAO' }
         if (payload.docType === 'STORE_REPLENISH' || payload.docType === 'STORE_TRANSFER') { payload.storeCode = payload.partnerCode || 'STORE-001' }

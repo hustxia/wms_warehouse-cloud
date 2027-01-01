@@ -150,6 +150,21 @@ function issueSessions() {
 
 function fixture() {
   cleanup();
+  // 0) 调拨仓种子库位幂等兜底：仓库/库区已由 V4.1 迁移落库，但保留 ID 可能被误删或被其它脚本覆写
+  //    （曾出现 410201 被改成 1001 仓的 WMS_LO202600001 重复行），先清掉不匹配的占位行再按迁移原值补齐。
+  sqlRaw(`DELETE FROM wms_location WHERE
+      (id = 410101 AND (warehouse_id <> 4101 OR location_code <> 'V41-N-A01'))
+      OR (id = 410102 AND (warehouse_id <> 4101 OR location_code <> 'V41-N-A02'))
+      OR (id = 410201 AND (warehouse_id <> 4102 OR location_code <> 'V41-S-B01'))
+      OR (id = 410202 AND (warehouse_id <> 4102 OR location_code <> 'V41-S-B02'))`);
+  sqlRaw(`INSERT IGNORE INTO wms_location
+        (id, warehouse_id, zone_id, location_code, location_type, max_capacity, is_mixed, status,
+         created_at, create_time, update_time, create_by, update_by, deleted)
+      VALUES
+        (410101, 4101, 410101, 'V41-N-A01', 'STORAGE', 1000.000, 0, 1, NOW(), NOW(), NOW(), 1, 1, 0),
+        (410102, 4101, 410101, 'V41-N-A02', 'STORAGE', 1000.000, 0, 1, NOW(), NOW(), NOW(), 1, 1, 0),
+        (410201, 4102, 410201, 'V41-S-B01', 'STORAGE', 1000.000, 0, 1, NOW(), NOW(), NOW(), 1, 1, 0),
+        (410202, 4102, 410201, 'V41-S-B02', 'STORAGE', 1000.000, 0, 1, NOW(), NOW(), NOW(), 1, 1, 0)`);
   // 1) 专属调拨库存：4101/410102，货主 2001，批次 V41-<run>，期初 500 + 配对流水
   sql(`INSERT INTO wms_inventory
         (id, warehouse_id, owner_id, sku_id, location_id, batch_no, production_date, expiry_date,

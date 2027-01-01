@@ -24,6 +24,8 @@ const DB_NAME = process.env.DB_NAME || 'wms_warehouse';
 const INV_DB = process.env.INV_DB || 'wms_inventory';
 const RUN = randomBytes(3).toString('hex');
 const P = `V54-UI-${RUN}`;
+// 自建独立 UI 会话：不能删除或复用调用方传入的 TOKEN，否则 verify.sh 后续 UI 脚本会被重定向到登录页
+const UI_TOKEN = `v54-ui-${RUN}`;
 
 // ---- 固定夹具常量 ----
 const WH = 1001, ZONE = 1002, OWNER = 1001, SKU_TEE = 1001, SKU_BAG = 1002;
@@ -107,7 +109,7 @@ function cleanup() {
   sqlExec(`DELETE FROM wms_location WHERE id IN (${LOC_IDS.join(',')})`);
   sqlExec(`DELETE FROM wms_warehouse.wms_request_log WHERE request_id LIKE 'web-v54-ui-${RUN}-%'`, true);
   sqlExec(`DELETE FROM wms_inventory.wms_request_log WHERE request_id LIKE 'web-v54-ui-${RUN}-%'`, true);
-  sqlExec(`DELETE FROM sys_session WHERE token = '${TOKEN}'`, true);
+  sqlExec(`DELETE FROM sys_session WHERE token = '${UI_TOKEN}'`, true);
 }
 
 function fixture() {
@@ -151,7 +153,7 @@ function fixture() {
       (${ITM_OUT_FLOW}, ${ORD_OUT_FLOW}, 1, ${SKU_BAG}, '${BATCH_FLOW}', 6, 0, 0, 0, 'PENDING', ${OWNER}, 0, NOW(), NOW()),
       (${ITM_OUT_VAS}, ${ORD_OUT_VAS}, 1, ${SKU_TEE}, '${BATCH_ISSUE}', 2, 0, 0, 0, 'PENDING', ${OWNER}, 0, NOW(), NOW())`);
   sqlRaw(`INSERT INTO sys_session (token, username, login_ip, expire_time)
-          VALUES ('${TOKEN}', 'admin', '127.0.0.1', DATE_ADD(NOW(), INTERVAL 1 HOUR))`);
+          VALUES ('${UI_TOKEN}', 'admin', '127.0.0.1', DATE_ADD(NOW(), INTERVAL 1 HOUR))`);
 }
 
 async function freePort() {
@@ -173,7 +175,7 @@ async function evaluate(expression) {
   if (r.exceptionDetails) throw new Error(`页面脚本异常：${r.exceptionDetails.text}`);
   return r.result.value;
 }
-async function waitFor(expr, label, timeout = 12000) {
+async function waitFor(expr, label, timeout = 25000) {
   const end = Date.now() + timeout;
   while (Date.now() < end) {
     if (await evaluate(`Boolean(${expr})`)) return true;
@@ -318,11 +320,11 @@ async function main() {
   child = spawn(browser, [
     '--headless=new', `--remote-debugging-port=${debugPort}`,
     `--user-data-dir=${profileDir}`, '--window-size=1440,1000',
-    '--no-first-run', '--no-default-browser-check', '--disable-gpu',
+    '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--disable-dev-shm-usage',
     '--hide-scrollbars', '--disable-extensions', 'about:blank',
   ], { stdio: 'ignore' });
   let ready = false;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 150; i++) {
     try { if ((await fetch(`http://127.0.0.1:${debugPort}/json/version`)).ok) { ready = true; break; } }
     catch { /* not up */ }
     await sleep(200);
@@ -347,7 +349,7 @@ async function main() {
   await send('Runtime.enable');
   await send('Page.enable');
   await send('Page.addScriptToEvaluateOnNewDocument', {
-    source: `try { localStorage.setItem('token', ${JSON.stringify(TOKEN)});
+    source: `try { localStorage.setItem('token', ${JSON.stringify(UI_TOKEN)});
       localStorage.setItem('username', 'admin');
       localStorage.setItem('perms', JSON.stringify(['*:*:*'])); } catch (e) {}`,
   });

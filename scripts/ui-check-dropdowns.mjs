@@ -60,11 +60,11 @@ async function main() {
   child = spawn(browser, [
     '--headless=new', `--remote-debugging-port=${debugPort}`,
     `--user-data-dir=${profileDir}`, '--window-size=1440,1000',
-    '--no-first-run', '--no-default-browser-check', '--disable-gpu',
+    '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--disable-dev-shm-usage',
     '--hide-scrollbars', '--disable-extensions', 'about:blank',
   ], { stdio: 'ignore' });
   let ready = false;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 150; i++) {
     try { if ((await fetch(`http://127.0.0.1:${debugPort}/json/version`)).ok) { ready = true; break; } }
     catch {}
     await sleep(200);
@@ -134,6 +134,7 @@ async function main() {
       return JSON.stringify({
         shown: true,
         selects: sels.length,
+        values,
         numericValues: values.filter(v => /^\\d+$/.test(v.trim())).length,
         optionCount: options.length,
         numericOptions: options.filter(o => /^\\d+$/.test(o)).length,
@@ -143,7 +144,7 @@ async function main() {
     })()`));
     assert(info.shown, `${t.name} 编辑弹窗正常打开`);
     assert(info.selects >= t.minSelects, `${t.name} 弹窗含 ${info.selects} 个下拉选（要求 ≥ ${t.minSelects}）`);
-    assert(info.numericValues === 0, `${t.name} 下拉选无裸数字回显（${info.numericValues} 个）`);
+    assert(info.numericValues === 0, `${t.name} 下拉选无裸数字回显（${info.numericValues} 个，当前值=${JSON.stringify(info.values)}）`);
     assert(info.optionCount > 0 && info.numericOptions === 0,
       `${t.name} 下拉选项共 ${info.optionCount} 项且全部为业务名称（裸数字 ${info.numericOptions}）`);
     if (t.detail) {

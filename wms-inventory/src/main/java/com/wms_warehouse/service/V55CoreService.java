@@ -152,7 +152,7 @@ public class V55CoreService {
                     appCode, extOrderNo, docType);
             if (existing != null) {
                 if (!hash.equals(str(existing, "payload_hash"))) {
-                    throw new BusinessException(BizCode.BIZ_FAIL,
+                    throw new BusinessException(BizCode.FIELD_READONLY,
                             "外部单号已存在且内容不一致：" + appCode + "/" + extOrderNo + "/" + docType + "，如需改单请先取消再重推");
                 }
                 Map<String, Object> r = docDetail(String.valueOf(existing.get("wms_doc_no")));
@@ -208,7 +208,7 @@ public class V55CoreService {
                         + "WHERE app_code = ? AND ext_order_no = ? AND doc_type = ? AND deleted = 0",
                         appCode, extOrderNo, docType);
                 if (raced == null || !hash.equals(str(raced, "payload_hash"))) {
-                    throw new BusinessException(BizCode.BIZ_FAIL, "外部单号已存在且内容不一致：" + extOrderNo);
+                    throw new BusinessException(BizCode.FIELD_READONLY, "外部单号已存在且内容不一致：" + extOrderNo);
                 }
                 Map<String, Object> r = docDetail(String.valueOf(raced.get("wms_doc_no")));
                 r.put("replayed", true);

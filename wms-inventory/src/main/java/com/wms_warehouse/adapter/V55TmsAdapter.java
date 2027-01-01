@@ -46,8 +46,9 @@ public class V55TmsAdapter implements V55PartnerAdapter {
                 ? V55CoreService.nextNo("WB") : V55CoreService.str(body, "waybillNo");
         return core.acceptDoc(APP_CODE, "TMS_SHIPMENT", "V55-TMS", extOrderNo,
                 V55CoreService.str(body, "requestId"), body, (docId, docNo) -> {
-                    appendTrace(docId, waybillNo, carrierCode, "CREATED", V55CoreService.str(body, "traceLocation"),
-                            "发运单创建：" + extOrderNo);
+                    appendTrace(docId, waybillNo, carrierCode, "CREATED",
+                            java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")),
+                            V55CoreService.str(body, "traceLocation"), "发运单创建：" + extOrderNo);
                     Map<String, Object> r = new LinkedHashMap<>();
                     r.put("status", "DONE");
                     r.put("partnerCode", carrierCode);
@@ -106,7 +107,7 @@ public class V55TmsAdapter implements V55PartnerAdapter {
                 return r;
             }
             Map<String, Object> r = appendTrace(V55CoreService.toLong(doc.get("id")), waybillNo,
-                    carrier, traceStatus, V55CoreService.str(body, "traceLocation"), V55CoreService.str(body, "remark"));
+                    carrier, traceStatus, time, V55CoreService.str(body, "traceLocation"), V55CoreService.str(body, "remark"));
             core.update("UPDATE wms_v55_integration_doc SET ext_status = ?, update_by = ?, update_time = NOW() "
                     + "WHERE id = ? AND deleted = 0", traceStatus, V55CoreService.operator(), doc.get("id"));
             return r;
@@ -140,15 +141,15 @@ public class V55TmsAdapter implements V55PartnerAdapter {
     }
 
     private Map<String, Object> appendTrace(Long docId, String waybillNo, String carrierCode,
-                                            String traceStatus, String location, String remark) {
+                                            String traceStatus, String time, String location, String remark) {
         long id = IdWorker.getId();
         String traceNo = V55CoreService.nextNo("TR");
         core.update("""
                 INSERT IGNORE INTO wms_v55_tms_trace
                   (id, trace_no, doc_id, waybill_no, carrier_code, trace_status, trace_location,
                    trace_time, remark, operator, operated_at, create_by, create_time, update_by, update_time)
-                VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), ?, ?, NOW(), ?, NOW(), ?, NOW())
-                """, id, traceNo, docId, waybillNo, carrierCode, traceStatus, location, remark,
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?, NOW(), ?, NOW())
+                """, id, traceNo, docId, waybillNo, carrierCode, traceStatus, location, time, remark,
                 V55CoreService.operator(), V55CoreService.operator(), V55CoreService.operator());
         Map<String, Object> r = core.oneCamel("SELECT * FROM wms_v55_tms_trace "
                 + "WHERE waybill_no = ? AND trace_status = ? ORDER BY id DESC LIMIT 1", waybillNo, traceStatus);

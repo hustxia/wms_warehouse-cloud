@@ -60,7 +60,7 @@ public class V55NotifyAdapter implements V55PartnerAdapter {
         String content = render(String.valueOf(tpl.get("content")), params);
         return core.idempotent(V55CoreService.str(body, "requestId"), "V55_NOTIFY_SEND", () -> {
             String mockStatus = V55CoreService.str(params, "mockStatus");
-            if (!List.of("SENT", "DELIVERED", "FAILED").contains(mockStatus)) mockStatus = "SENT";
+            if (mockStatus == null || !List.of("SENT", "DELIVERED", "FAILED").contains(mockStatus)) mockStatus = "SENT";
             String reqId = V55CoreService.requireRequestId(V55CoreService.str(body, "requestId"));
             String mockMessageId = "MOCK-" + V55CoreService.payloadHash(
                     Map.of("channel", channel, "receiver", receiver, "requestId", reqId)).substring(0, 16);

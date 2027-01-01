@@ -5,3 +5,7 @@ derby.log
 
 # V2.0 F-05：备份与演练产物不进仓库
 backups/
+
+# JVM 故障转储（本地环境资源不足时产生，不进仓库）
+hs_err_pid*.log
+replay_pid*.log

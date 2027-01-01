@@ -44,11 +44,11 @@ public class V56DeviceService {
         requireEnum(connectionType, CONNECTION_TYPES, "connectionType");
         s.requireWarehouseScope(warehouseId);
         s.requireLocationInWarehouse(locationId, warehouseId, "安装库位");
-        if (s.count("SELECT COUNT(*) FROM wms_device WHERE device_code = ? AND deleted = 0", code) > 0) {
-            throw new BusinessException(BizCode.BIZ_FAIL, "设备编码已存在：" + code);
-        }
         final String fConn = connectionType;
         return s.idempotent(str(b, "requestId"), "V56_DEVICE_CREATE", () -> {
+            if (s.count("SELECT COUNT(*) FROM wms_device WHERE device_code = ? AND deleted = 0", code) > 0) {
+                throw new BusinessException(BizCode.BIZ_FAIL, "设备编码已存在：" + code);
+            }
             long id = IdWorker.getId();
             s.jdbcTemplate.update("""
                     INSERT INTO wms_device
@@ -68,7 +68,9 @@ public class V56DeviceService {
         String status = str(b, "status");
         requireEnum(status, DEVICE_STATUSES, "status");
         if (deviceId == null) throw new BusinessException(BizCode.BIZ_FAIL, "deviceId 必填");
-        Map<String, Object> dev = s.requireDevice(deviceId, null, false);
+        // 状态切换本身必须能把 DISABLED 恢复为 ONLINE，不能走 requireDevice 的停用拦截
+        Map<String, Object> dev = s.one("SELECT * FROM wms_device WHERE id = ? AND deleted = 0", deviceId);
+        if (dev == null) throw new BusinessException(BizCode.NOT_FOUND, "设备不存在：" + deviceId);
         s.requireWarehouseScope(toLong(dev.get("warehouseId")));
         return s.idempotent(str(b, "requestId"), "V56_DEVICE_STATUS", () -> {
             s.transition("wms_device", deviceId, str(dev, "status"), status,

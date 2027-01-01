@@ -150,6 +150,17 @@ const routes = [
       { path: 'industry', name: 'V56Industry', component: () => import('@/views/v56/industry.vue'), meta: { title: '行业扩展' } }
     ]
   },
+  {
+    // V6.0：规则引擎与策略可配置（策略配置 / 决策留痕 / 阶梯计费）
+    path: '/v60',
+    component: Layout,
+    meta: { title: 'V6.0 规则引擎与策略可配置' },
+    children: [
+      { path: 'strategy', name: 'V60Strategy', component: () => import('@/views/v60/strategy.vue'), meta: { title: '策略配置' } },
+      { path: 'decision', name: 'V60Decision', component: () => import('@/views/v60/decision.vue'), meta: { title: '决策留痕' } },
+      { path: 'billing', name: 'V60Billing', component: () => import('@/views/v60/billing.vue'), meta: { title: '阶梯计费' } }
+    ]
+  },
   ...genRoutes
 ]
 

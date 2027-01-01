@@ -124,7 +124,8 @@ public class BarcodeService {
                 if (v < 0) v = payload.charAt(i) % 36;
                 sum += v * (i + 1);
             }
-            int check = (37 - (sum % 37)) % 37;
+            // 36 进制加权和取模，校验字符限定 0-9A-Z；不能用 %37（余数 36 会让 Character.forDigit(36,36) 返回 NUL）
+            int check = (36 - (sum % 36)) % 36;
             return String.valueOf(Character.forDigit(check, 36));
         }
         throw new BusinessException(BizCode.FIELD_READONLY, "不支持的校验位算法：" + type);

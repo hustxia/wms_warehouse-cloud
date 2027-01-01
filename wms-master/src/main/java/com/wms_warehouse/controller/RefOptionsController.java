@@ -48,7 +48,9 @@ public class RefOptionsController {
             List<Map<String, Object>> rows = new ArrayList<>();
             while (rs.next()) {
                 Map<String, Object> row = new LinkedHashMap<>();
-                row.put("id", rs.getLong(1));
+                // 与 LongIdJacksonConfig 口径一致：ID 全程字符串，否则 el-select 的 number 选项
+                // 匹配不上表单里的字符串外键，回显裸数字
+                row.put("id", String.valueOf(rs.getLong(1)));
                 String label = rs.getString(2);
                 if (rs.getMetaData().getColumnCount() >= 3) {
                     String extra = rs.getString(3);

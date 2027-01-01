@@ -121,7 +121,9 @@ export default {
     v60Meta().then(m => {
       const rules = (m && m.billingRules) || []
       this.billingRules = rules
-      if (rules.length) { this.calc.ruleId = rules[0].id; this.tf.ruleId = rules[0].id; this.tf.feeType = rules[0].feeType }
+      // V4.0 计费规则在前，默认试算/新增档位必须命中带阶梯区间的 V6.0 规则
+      const tierRule = rules.find(r => String(r.id) === '601001' || r.feeType === 'TIER_STORAGE') || rules[0]
+      if (tierRule) { this.calc.ruleId = tierRule.id; this.tf.ruleId = tierRule.id; this.tf.feeType = tierRule.feeType }
     }).catch(() => {})
     this.load()
   },

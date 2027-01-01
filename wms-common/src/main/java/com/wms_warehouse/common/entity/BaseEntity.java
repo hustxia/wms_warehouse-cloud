@@ -36,9 +36,10 @@ public abstract class BaseEntity implements Serializable {
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private LocalDateTime updateTime;
 
-    private Long createBy;
+    /** 审计人：主库 84 张表为 varchar(64)（如 admin），18 张表为 bigint；统一 String 兼容两类列 */
+    private String createBy;
 
-    private Long updateBy;
+    private String updateBy;
 
     @TableLogic
     private Integer deleted;

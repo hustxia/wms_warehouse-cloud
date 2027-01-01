@@ -568,4 +568,18 @@ INSERT IGNORE INTO sys_menu (id, parent_id, name, path, component, perms, type, 
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES
   (2, 501001), (2, 501002), (2, 501003),
   (3, 501001), (3, 501002), (3, 501003),
-  (4, 501001), (4, 501002), (4, 501003);
+  -- role 4（货主操作员）仅可读设备档案与利用率，不能执行硬件模拟作业/行业配置，供 fail-closed 验证
+  (4, 501001);
+
+-- ---------- 22. 2D 库位图坐标补齐（M14-5：V1.0 种子库位缺 row_no/col_no/layer_no，幂等补） ----------
+UPDATE wms_location l
+JOIN (
+  SELECT id, ROW_NUMBER() OVER (ORDER BY id) AS rn
+  FROM wms_location
+  WHERE warehouse_id = 1001 AND deleted = 0
+    AND (row_no IS NULL OR col_no IS NULL OR layer_no IS NULL)
+) x ON x.id = l.id
+SET l.row_no = ((x.rn - 1) DIV 10) + 1,
+    l.col_no = ((x.rn - 1) MOD 10) + 1,
+    l.layer_no = 1,
+    l.update_time = NOW();

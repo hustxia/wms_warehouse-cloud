@@ -74,7 +74,7 @@ async function evaluate(expression) {
   if (r.exceptionDetails) throw new Error(`页面脚本异常：${r.exceptionDetails.text}`);
   return r.result.value;
 }
-async function waitFor(expr, label, timeout = 12000) {
+async function waitFor(expr, label, timeout = 25000) {
   const end = Date.now() + timeout;
   while (Date.now() < end) {
     const r = await evaluate(`Boolean(${expr})`);
@@ -139,6 +139,18 @@ async function rowText(no) {
     return row ? row.innerText : '';
   })()`);
 }
+/** 高负载下固定 sleep 800ms 不足以等 API 刷新列表，轮询等待行状态文本 */
+async function waitRowText(no, part, label, timeout = 8000) {
+  const end = Date.now() + timeout;
+  let text = '';
+  while (Date.now() < end) {
+    text = await rowText(no);
+    if (text.includes(part)) { ok(true, label); return text; }
+    await sleep(200);
+  }
+  ok(false, `${label}（当前行：${text.slice(0, 160)}）`);
+  return text;
+}
 async function firstColByBatch(suffix) {
   return evaluate(`(() => {
     const rows = [...document.querySelectorAll('.el-table__row')];
@@ -163,11 +175,11 @@ async function main() {
   child = spawn(browser, [
     '--headless=new', `--remote-debugging-port=${debugPort}`,
     `--user-data-dir=${profileDir}`, '--window-size=1440,1000',
-    '--no-first-run', '--no-default-browser-check', '--disable-gpu',
+    '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--disable-dev-shm-usage',
     '--hide-scrollbars', '--disable-extensions', 'about:blank',
   ], { stdio: 'ignore' });
   let ready = false;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 150; i++) {
     try { if ((await fetch(`http://127.0.0.1:${debugPort}/json/version`)).ok) { ready = true; break; } }
     catch { /* not up */ }
     await sleep(200);
@@ -219,10 +231,10 @@ async function main() {
 
   const rma1 = await createRma('GOOD', 20, 'DAMAGED');
   const rma2 = await createRma('BAD', 10, 'QUALITY_FAIL');
-  await rowClick(rma1, '审核'); await sleep(800);
-  ok((await rowText(rma1)).includes('已审核'), `预约 ${rma1} 审核后状态「已审核」`);
-  await rowClick(rma2, '审核'); await sleep(800);
-  ok((await rowText(rma2)).includes('已审核'), `预约 ${rma2} 审核后状态「已审核」`);
+  await rowClick(rma1, '审核');
+  await waitRowText(rma1, '已审核', `预约 ${rma1} 审核后状态「已审核」`);
+  await rowClick(rma2, '审核');
+  await waitRowText(rma2, '已审核', `预约 ${rma2} 审核后状态「已审核」`);
 
   // 取消流程（第三张预约，确认取消弹窗）
   const rma3 = await createRma('CANCEL', 5, 'OTHER');
