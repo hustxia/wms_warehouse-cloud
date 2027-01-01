@@ -84,12 +84,12 @@
           </el-col>
           <el-col :span="12">
         <el-form-item label="SKU ID" prop="skuId">
-          <el-input-number v-model="form.skuId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.skuId" kind="skus" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
         <el-form-item label="库位" prop="locationId">
-          <el-input-number v-model="form.locationId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.locationId" kind="locations" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -246,14 +246,12 @@ export default {
       rules: {
         lockNo: [{ required: true, message: '请输入锁定流水号', trigger: 'blur' }, { max: 64, message: '锁定流水号长度不能超过64个字符', trigger: 'blur' }],
         inventoryId: [{ required: true, message: '请输入库存ID', trigger: 'blur' }],
-        skuId: [{ required: true, message: '请输入SKU ID', trigger: 'blur' }],
-        locationId: [{ required: true, message: '请输入库位ID', trigger: 'blur' }],
+        skuId: [{ required: true, message: '请选择', trigger: 'change' }],
+        locationId: [{ required: true, message: '请选择', trigger: 'change' }],
         lockedQty: [{ required: true, message: '请输入锁定数量', trigger: 'blur' }],
         refOrderNo: [{ max: 64, message: '关联订单号长度不能超过64个字符', trigger: 'blur' }],
         lockType: [{ max: 32, message: '锁定类型长度不能超过32个字符', trigger: 'blur' }],
-        status: [{ required: true, message: '请选择状态', trigger: 'change' }],
-        createdAt: [{ required: true, message: '请选择创建时间', trigger: 'change' }],
-      },
+        status: [{ required: true, message: '请选择状态', trigger: 'change' }],      },
       form: defaultForm()
       // <gen:end key="vue-data">
     }

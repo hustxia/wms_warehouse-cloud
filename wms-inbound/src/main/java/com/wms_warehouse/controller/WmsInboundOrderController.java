@@ -170,7 +170,8 @@ public Result<Void> update(@Valid @RequestBody WmsInboundOrderSaveDTO dto) {
 @Log(title = "入库单主表", type = "DELETE")
 @DeleteMapping("/{id}")
 public Result<Void> delete(@PathVariable("id") Long id) {
-    wmsInboundOrderService.removeById(id);
+    // 主从级联删除：主表与明细在同一事务内逻辑删除
+    inboundMasterDetailService.deleteWithChildren(id);
     return Result.ok();
 }
     // <gen:end key="controller-body">
@@ -213,6 +214,22 @@ public Result<Void> delete(@PathVariable("id") Long id) {
 
     @Autowired
     private com.wms_warehouse.service.WmsInboundOrderItemService wmsInboundOrderItemService;
+
+    @Autowired
+    private com.wms_warehouse.service.InboundMasterDetailService inboundMasterDetailService;
+
+    @Operation(summary = "入库单主从详情（主表 + 全部明细，一次拉全）")
+    @GetMapping("/{id}/with-children")
+    public Result<Map<String, Object>> withChildren(@PathVariable("id") Long id) {
+        return Result.ok(inboundMasterDetailService.withChildren(id));
+    }
+
+    @Operation(summary = "入库单主从保存（新增/修改主表 + 明细全量替换，同一事务）")
+    @Log(title = "入库单主从", type = "UPDATE")
+    @PostMapping("/save-with-children")
+    public Result<Map<String, Object>> saveWithChildren(@RequestBody Map<String, Object> body) {
+        return Result.ok(inboundMasterDetailService.saveWithChildren(body));
+    }
 
     @Operation(summary = "入库单打印数据（头 + 明细）")
     @GetMapping("/{id}/print")

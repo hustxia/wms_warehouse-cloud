@@ -92,6 +92,7 @@ public class V32ReportService {
             row.put("warehouseId", String.valueOf(loc.get("warehouse_id")));
             row.put("zoneId", loc.get("zone_id") == null ? null : String.valueOf(loc.get("zone_id")));
             row.put("locationType", loc.get("location_type"));
+            row.put("locationTypeLabel", labelLocationType(loc.get("location_type")));
             row.put("maxCapacity", maxCap);
             row.put("onHand", onHand);
             row.put("allocated", allocated);
@@ -101,6 +102,7 @@ public class V32ReportService {
             row.put("skuCount", a == null ? 0 : intOf(a.get("sku_count")));
             row.put("batchCount", a == null ? 0 : intOf(a.get("batch_count")));
             row.put("status", status);
+            row.put("statusLabel", labelLocationStatus(status));
             rows.add(row);
         }
         rows.sort(Comparator.comparing((Map<String, Object> r) -> dec(r.get("utilizationRate"))).reversed());
@@ -313,6 +315,7 @@ public class V32ReportService {
                 warehouseId, warehouseId, fromTime, fromTime, toTime, toTime)) {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("exceptionType", r.get("exception_type"));
+            row.put("exceptionTypeLabel", labelExceptionType(r.get("exception_type")));
             row.put("total", intOf(r.get("total")));
             row.put("openCount", intOf(r.get("open_count")));
             row.put("handlingCount", intOf(r.get("handling_count")));
@@ -380,7 +383,9 @@ public class V32ReportService {
             row.put("stocktakeNo", r.get("stocktakeNo"));
             row.put("warehouseId", r.get("warehouseId") == null ? null : String.valueOf(r.get("warehouseId")));
             row.put("stocktakeType", r.get("stocktakeType"));
+            row.put("stocktakeTypeLabel", labelStocktakeType(r.get("stocktakeType")));
             row.put("status", r.get("status"));
+            row.put("statusLabel", labelStocktakeStatus(r.get("status")));
             row.put("itemCount", intOf(r.get("itemCount")));
             row.put("countedCount", intOf(r.get("countedCount")));
             row.put("systemQty", dec(r.get("systemQty")));
@@ -638,6 +643,7 @@ public class V32ReportService {
                         + "GROUP BY exception_type ORDER BY open_count DESC, total DESC", warehouseId, warehouseId)) {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("exceptionType", r.get("exception_type"));
+            row.put("exceptionTypeLabel", labelExceptionType(r.get("exception_type")));
             row.put("total", intOf(r.get("total")));
             row.put("openCount", intOf(r.get("open_count")));
             rows.add(row);
@@ -734,5 +740,61 @@ public class V32ReportService {
 
     private static int intOf(Object o) {
         return o == null ? 0 : ((Number) o).intValue();
+    }
+
+    /** 报表枚举中文化：保留原英文/数字编码供接口与对账使用，另附 *Label 供页面与 CSV 导出。 */
+    private static String labelLocationType(Object v) {
+        String s = v == null ? "" : String.valueOf(v).trim();
+        return switch (s.toUpperCase()) {
+            case "STORAGE", "0" -> "存储位";
+            case "RECEIVING", "1" -> "收货位";
+            case "QUALITY", "2" -> "质检位";
+            case "SCRAP", "3" -> "报废位";
+            default -> s.isEmpty() ? "未分类" : s;
+        };
+    }
+
+    private static String labelLocationStatus(String s) {
+        return switch (s == null ? "" : s) {
+            case "NORMAL" -> "正常";
+            case "IDLE" -> "空闲";
+            case "FULL" -> "满载";
+            case "NO_CAPACITY" -> "未配容量";
+            default -> s == null || s.isEmpty() ? "未知" : s;
+        };
+    }
+
+    private static String labelExceptionType(Object v) {
+        String s = v == null ? "" : String.valueOf(v).trim();
+        return switch (s.toUpperCase()) {
+            case "RECEIPT_DIFF" -> "收货差异";
+            case "PUTAWAY" -> "上架异常";
+            case "PICK" -> "拣货异常";
+            case "STOCKTAKE_DIFF", "DIFF" -> "盘点差异";
+            case "INVENTORY_ADJUST" -> "库存调整";
+            case "OTHER" -> "其他异常";
+            default -> s.isEmpty() ? "未分类" : s;
+        };
+    }
+
+    private static String labelStocktakeType(Object v) {
+        String s = v == null ? "" : String.valueOf(v).trim();
+        return switch (s.toUpperCase()) {
+            case "0", "FULL" -> "全盘";
+            case "1", "SAMPLE" -> "抽盘";
+            case "2", "CYCLE" -> "循环盘点";
+            default -> s.isEmpty() ? "未分类" : s;
+        };
+    }
+
+    private static String labelStocktakeStatus(Object v) {
+        String s = v == null ? "" : String.valueOf(v).trim();
+        return switch (s.toUpperCase()) {
+            case "CREATED", "DRAFT" -> "待盘点";
+            case "COUNTING", "IN_PROGRESS" -> "盘点中";
+            case "CONFIRMED" -> "已确认";
+            case "CANCELLED" -> "已取消";
+            default -> s.isEmpty() ? "未知" : s;
+        };
     }
 }

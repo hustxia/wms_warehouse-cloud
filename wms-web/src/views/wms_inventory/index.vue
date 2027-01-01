@@ -82,22 +82,22 @@
         <el-row :gutter="20">
           <el-col :span="12">
         <el-form-item label="仓库" prop="warehouseId">
-          <el-input-number v-model="form.warehouseId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.warehouseId" kind="warehouses" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
         <el-form-item label="货主" prop="ownerId">
-          <el-input-number v-model="form.ownerId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.ownerId" kind="owners" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
         <el-form-item label="SKU ID" prop="skuId">
-          <el-input-number v-model="form.skuId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.skuId" kind="skus" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
         <el-form-item label="库位" prop="locationId">
-          <el-input-number v-model="form.locationId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.locationId" kind="locations" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -274,10 +274,10 @@ export default {
       detailVisible: false,
       detail: {},
       rules: {
-        warehouseId: [{ required: true, message: '请输入仓库ID', trigger: 'blur' }],
-        ownerId: [{ required: true, message: '请输入货主ID', trigger: 'blur' }],
-        skuId: [{ required: true, message: '请输入SKU ID', trigger: 'blur' }],
-        locationId: [{ required: true, message: '请输入库位ID', trigger: 'blur' }],
+        warehouseId: [{ required: true, message: '请选择', trigger: 'change' }],
+        ownerId: [{ required: true, message: '请选择', trigger: 'change' }],
+        skuId: [{ required: true, message: '请选择', trigger: 'change' }],
+        locationId: [{ required: true, message: '请选择', trigger: 'change' }],
         batchNo: [{ required: true, message: '请输入批次号', trigger: 'blur' }, { max: 64, message: '批次号长度不能超过64个字符', trigger: 'blur' }],
         // V1.1 F-02：只读字段的 required 必须同步删掉，否则新增/编辑弹窗
         // 在 validate() 阶段就被拦住（disabled 控件不会触发用户输入）。

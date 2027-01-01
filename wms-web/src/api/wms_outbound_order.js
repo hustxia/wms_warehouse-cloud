@@ -49,3 +49,17 @@ export function deleteWmsOutboundOrder(id) {
 }
 // <gen:end key="api-fns">
 // ===== 以下为手写区：自定义请求写在这里，重新生成不会被覆盖 =====
+// 主从级联：主表 + 明细一次拉全 / 同事务保存
+export function getOutboundWithChildren(id) {
+  return request({
+    url: `/api/demo/wms_outbound_order/${id}/with-children`,
+    method: 'get'
+  }).then(r => (r && r.data) || r)
+}
+export function saveOutboundWithChildren(data) {
+  return request({
+    url: '/api/demo/wms_outbound_order/save-with-children',
+    method: 'post',
+    data
+  }).then(r => (r && r.data) || r)
+}

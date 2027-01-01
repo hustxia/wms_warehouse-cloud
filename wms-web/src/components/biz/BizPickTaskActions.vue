@@ -34,12 +34,14 @@
 
 <script>
 import { confirmPickTask, newRequestId, statusLabel, qty } from '@/api/wms_biz'
+import { fetchRefOptions } from '@/api/wms_ref_options'
+import { buildA4DocBody, printA4Html } from '@/utils/a4-print'
 
 export default {
   name: 'BizPickTaskActions',
   props: { row: { type: Object, required: true } },
   data() {
-    return { busy: false, printVisible: false, printData: null }
+    return { busy: false, printVisible: false, printData: null, refs: {} }
   },
   computed: {
     canConfirm() {
@@ -49,6 +51,12 @@ export default {
   methods: {
     statusLabel,
     qty,
+    refName(kind, id, existing) {
+      if (existing) return existing
+      if (id === null || id === undefined || id === '') return '-'
+      const hit = (this.refs[kind] || []).find(o => String(o.id) === String(id))
+      return hit ? hit.label : String(id)
+    },
     async doConfirm() {
       try {
         await this.$confirm(
@@ -69,14 +77,33 @@ export default {
       // 拣货任务无独立打印端点：直接用列表行数据渲染打印视图
       this.printData = { header: this.row }
       this.printVisible = true
+      try { this.refs = await fetchRefOptions() } catch (e) { this.refs = {} }
     },
     doPrint() {
-      const el = document.querySelector('.print-box')
-      if (!el) return
-      const w = window.open('', '_blank')
-      w.document.write(el.outerHTML)
-      w.document.close()
-      w.print()
+      const h = (this.printData && this.printData.header) || {}
+      const body = buildA4DocBody({
+        title: '拣货任务单',
+        docNo: h.taskNo || '-',
+        metaLines: [
+          `波次：${h.waveNo || '-'}`,
+          `状态：${statusLabel(h.status)}`,
+          `仓库：${this.refName('warehouses', h.warehouseId, h.warehouseName)}`,
+          `拣货人：${this.refName('users', h.assigneeId || h.operatorId, h.assigneeName || h.operatorName)}`
+        ],
+        columns: [
+          { label: 'SKU' }, { label: '库位' }, { label: '批次' }, { label: '任务量', align: 'right' }, { label: '已拣', align: 'right' }
+        ],
+        rows: [[
+          this.refName('skus', h.skuId, h.skuName),
+          this.refName('locations', h.locationId, h.locationCode),
+          h.batchNo || '不管理批次',
+          qty(h.taskQty),
+          qty(h.pickedQty)
+        ]],
+        summaryLines: [`本任务应拣 ${qty(h.taskQty)}，已拣 ${qty(h.pickedQty)}`],
+        signLabels: ['制单', '拣货人', '复核人', '交接人']
+      })
+      printA4Html(body, `拣货任务单 ${h.taskNo || ''}`)
     }
   }
 }

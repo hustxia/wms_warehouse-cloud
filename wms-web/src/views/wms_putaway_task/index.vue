@@ -21,6 +21,8 @@
         <div class="card-actions">
           <el-button v-hasPermi="['wms_warehouse_wms_putaway_task:add']" type="primary" icon="el-icon-plus" size="small" @click="openDialog()">新增上架任务表</el-button>
           <el-button icon="el-icon-download" size="small" @click="handleExport">导出</el-button>
+          <biz-a4-print title="上架任务单" :rows="list" :columns="printColumns"
+            :meta="() => ['共 ' + total + ' 条记录']" />
         </div>
       </div>
 
@@ -34,7 +36,8 @@
       >
         <el-table-column prop="id" label="ID" width="180" />
         <el-table-column prop="taskNo" label="上架任务号" min-width="140" show-overflow-tooltip />
-        <el-table-column prop="orderId" label="入库单" width="110" align="right" show-overflow-tooltip />
+        <el-table-column prop="orderNo" label="入库单" min-width="140" show-overflow-tooltip
+          :formatter="(r) => r.orderNo || r.orderId || '-'" />
         <el-table-column prop="itemId" label="入库单明细" width="138" align="right" show-overflow-tooltip />
         <el-table-column prop="skuName" label="SKU" width="124" align="right" show-overflow-tooltip />
         <el-table-column prop="fromLocation" label="来源库位" width="166" align="right" show-overflow-tooltip />
@@ -42,7 +45,7 @@
         <el-table-column prop="batchNo" label="批次号" min-width="140" show-overflow-tooltip />
         <el-table-column prop="taskQty" label="任务数量" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="doneQty" label="已完成数量" width="110" align="right" show-overflow-tooltip />
-        <el-table-column prop="status" label="状态" min-width="260" show-overflow-tooltip />
+        <el-table-column prop="status" label="状态" width="110" :formatter="fmtStatus" />
         <el-table-column prop="assigneeName" label="作业员" width="110" align="right" show-overflow-tooltip />
         <el-table-column prop="createdAt" label="创建时间" width="170" align="center" show-overflow-tooltip />
         <el-table-column prop="finishedAt" label="完成时间" width="170" align="center" show-overflow-tooltip />
@@ -80,27 +83,33 @@
           </el-col>
           <el-col :span="12">
         <el-form-item label="入库单" prop="orderId">
-          <el-input-number v-model="form.orderId" controls-position="right" style="width: 100%" />
+          <el-select v-model="form.orderId" filterable clearable placeholder="请选择入库单" style="width: 100%" @change="onOrderChange">
+            <el-option v-for="o in orderOptions" :key="o.id" :label="o.orderNo || o.id" :value="String(o.id)" />
+          </el-select>
         </el-form-item>
           </el-col>
           <el-col :span="12">
         <el-form-item label="入库单明细" prop="itemId">
-          <el-input-number v-model="form.itemId" controls-position="right" style="width: 100%" />
+          <el-select v-model="form.itemId" filterable clearable placeholder="选择入库单后自动带出明细" style="width: 100%" @change="onItemChange">
+            <el-option v-for="it in itemOptions" :key="it.id"
+              :label="`#${it.lineNo || '-'} ${it.skuName || it.skuId || ''} ${it.batchNo || ''}（预期 ${it.expectedQty || 0}）`"
+              :value="String(it.id)" />
+          </el-select>
         </el-form-item>
           </el-col>
           <el-col :span="12">
-        <el-form-item label="SKU ID" prop="skuId">
-          <el-input-number v-model="form.skuId" controls-position="right" style="width: 100%" />
+        <el-form-item label="SKU" prop="skuId">
+          <ref-select v-model="form.skuId" kind="skus" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
         <el-form-item label="来源库位" prop="fromLocation">
-          <el-input-number v-model="form.fromLocation" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.fromLocation" kind="locations" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
         <el-form-item label="目标库位" prop="toLocation">
-          <el-input-number v-model="form.toLocation" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.toLocation" kind="locations" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -120,12 +129,14 @@
           </el-col>
           <el-col :span="12">
         <el-form-item label="状态" prop="status">
-          <el-input v-model="form.status" placeholder="请输入状态" />
+          <el-select v-model="form.status" placeholder="请选择状态" style="width: 100%">
+            <el-option v-for="s in statusOptions" :key="s.value" :label="s.label" :value="s.value" />
+          </el-select>
         </el-form-item>
           </el-col>
           <el-col :span="12">
         <el-form-item label="作业员" prop="assigneeId">
-          <el-input-number v-model="form.assigneeId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.assigneeId" kind="users" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -231,6 +242,11 @@ import {
   updateWmsPutawayTask,
   deleteWmsPutawayTask
 } from '@/api/wms_putaway_task'
+import { getWmsInboundOrderList } from '@/api/wms_inbound_order'
+import { getWmsInboundOrderItemList } from '@/api/wms_inbound_order_item'
+import BizA4Print from '@/components/biz/BizA4Print.vue'
+
+const STATUS_MAP = { PENDING: '待上架', DOING: '上架中', DONE: '已完成', CANCELLED: '已取消' }
 
 const defaultForm = () => ({
   id: undefined,
@@ -251,8 +267,20 @@ const defaultForm = () => ({
 
 export default {
   name: 'WmsPutawayTask',
+  components: { BizA4Print },
   data() {
     return {
+      printColumns: [
+        { label: '任务号', prop: 'taskNo' },
+        { label: '入库单', formatter: r => r.orderNo || r.orderId || '-' },
+        { label: 'SKU', prop: 'skuName' },
+        { label: '批次', prop: 'batchNo' },
+        { label: '来源库位', prop: 'fromLocation' },
+        { label: '目标库位', prop: 'toLocation' },
+        { label: '任务量', prop: 'taskQty', align: 'right' },
+        { label: '已完成', prop: 'doneQty', align: 'right' },
+        { label: '状态', formatter: r => this.fmtStatus(r), align: 'center' }
+      ],
       // <gen:begin key="vue-data">
       loading: false,
       list: [],
@@ -262,17 +290,18 @@ export default {
       submitting: false,
       detailVisible: false,
       detail: {},
+      statusOptions: Object.entries(STATUS_MAP).map(([value, label]) => ({ value, label })),
+      orderOptions: [],
+      itemOptions: [],
       rules: {
         taskNo: [{ required: true, message: '请输入上架任务号', trigger: 'blur' }, { max: 64, message: '上架任务号长度不能超过64个字符', trigger: 'blur' }],
-        orderId: [{ required: true, message: '请输入入库单ID', trigger: 'blur' }],
-        itemId: [{ required: true, message: '请输入入库单明细ID', trigger: 'blur' }],
-        skuId: [{ required: true, message: '请输入SKU ID', trigger: 'blur' }],
+        orderId: [{ required: true, message: '请选择入库单', trigger: 'change' }],
+        itemId: [{ required: true, message: '请选择入库单明细', trigger: 'change' }],
+        skuId: [{ required: true, message: '请选择', trigger: 'change' }],
         batchNo: [{ required: true, message: '请输入批次号', trigger: 'blur' }, { max: 64, message: '批次号长度不能超过64个字符', trigger: 'blur' }],
         taskQty: [{ required: true, message: '请输入任务数量', trigger: 'blur' }],
         doneQty: [{ required: true, message: '请输入已完成数量', trigger: 'blur' }],
-        status: [{ required: true, message: '请输入状态', trigger: 'blur' }, { max: 32, message: '状态长度不能超过32个字符', trigger: 'blur' }],
-        createdAt: [{ required: true, message: '请选择创建时间', trigger: 'change' }],
-      },
+        status: [{ required: true, message: '请输入状态', trigger: 'blur' }, { max: 32, message: '状态长度不能超过32个字符', trigger: 'blur' }],      },
       form: defaultForm()
       // <gen:end key="vue-data">
     }
@@ -308,13 +337,49 @@ export default {
       this.query.page = 1
       this.fetchList()
     },
+    fmtStatus (r) { return STATUS_MAP[r.status] || r.status || '-' },
+    async loadOrders () {
+      try {
+        const r = await getWmsInboundOrderList({ page: 1, size: 200 })
+        this.orderOptions = (r.data && r.data.list) || []
+      } catch (e) { this.orderOptions = [] }
+    },
+    async loadItems (orderId) {
+      if (!orderId) { this.itemOptions = []; return }
+      try {
+        const r = await getWmsInboundOrderItemList({ page: 1, size: 200, orderId })
+        const all = (r.data && r.data.list) || []
+        this.itemOptions = all.filter(it => String(it.orderId) === String(orderId))
+      } catch (e) { this.itemOptions = [] }
+    },
+    onOrderChange (orderId) {
+      this.form.itemId = undefined
+      this.form.skuId = undefined
+      this.form.batchNo = ''
+      this.form.taskQty = undefined
+      this.loadItems(orderId)
+    },
+    onItemChange (itemId) {
+      const it = this.itemOptions.find(x => String(x.id) === String(itemId))
+      if (!it) return
+      this.form.skuId = it.skuId ? String(it.skuId) : undefined
+      this.form.batchNo = it.batchNo || ''
+      this.form.taskQty = it.expectedQty
+      this.form.doneQty = 0
+    },
     openDetail(row) {
       this.detail = row || {}
       this.detailVisible = true
     },
-    openDialog(row) {
-      this.form = row ? { ...defaultForm(), ...row } : defaultForm()
+    async openDialog(row) {
+      this.form = row ? { ...defaultForm(), ...row,
+        orderId: row.orderId != null ? String(row.orderId) : undefined,
+        itemId: row.itemId != null ? String(row.itemId) : undefined,
+        skuId: row.skuId != null ? String(row.skuId) : undefined,
+        status: row.status || 'PENDING' } : { ...defaultForm(), status: 'PENDING' }
       this.dialogVisible = true
+      await this.loadOrders()
+      await this.loadItems(this.form.orderId)
       this.$nextTick(() => {
         if (this.$refs.form) this.$refs.form.clearValidate()
       })

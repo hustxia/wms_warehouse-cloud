@@ -36,7 +36,6 @@ public class WmsOwnerSaveDTO implements Serializable {
     private String phone;
     @NotNull(message = "状态不能为空")
     private Integer status;
-    @NotNull(message = "创建时间不能为空")
     private LocalDateTime createdAt;
     // <gen:end key="dto-fields">
     // ===== 以下为手写区：写在 gen:end 之后的内容，重新生成不会被覆盖 =====

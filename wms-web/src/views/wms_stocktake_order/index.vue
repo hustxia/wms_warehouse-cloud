@@ -82,12 +82,12 @@
           </el-col>
           <el-col :span="12">
         <el-form-item label="仓库" prop="warehouseId">
-          <el-input-number v-model="form.warehouseId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.warehouseId" kind="warehouses" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
         <el-form-item label="盘点库区" prop="zoneId">
-          <el-input-number v-model="form.zoneId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.zoneId" kind="zones" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -104,7 +104,7 @@
           </el-col>
           <el-col :span="12">
         <el-form-item label="创建人" prop="createdBy">
-          <el-input-number v-model="form.createdBy" controls-position="right" style="width: 100%" disabled placeholder="由业务端点写入" />
+          <el-input v-model="form.createdBy" disabled placeholder="新增时自动录入创建人" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -229,7 +229,7 @@ export default {
       },
       rules: {
         stocktakeNo: [{ required: true, message: '请输入盘点单号', trigger: 'blur' }, { max: 64, message: '盘点单号长度不能超过64个字符', trigger: 'blur' }],
-        warehouseId: [{ required: true, message: '请输入仓库ID', trigger: 'blur' }],
+        warehouseId: [{ required: true, message: '请选择', trigger: 'change' }],
         stocktakeType: [{ max: 32, message: '类型长度不能超过32个字符', trigger: 'blur' }],
         // V1.1 F-02：status / createdAt / confirmedAt 只读，required 同步删除
       },

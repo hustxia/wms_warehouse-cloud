@@ -334,6 +334,7 @@ import {
   QC_STATUS, QC_JUDGEMENT, QC_SOURCE_TYPES, QC_LOCK_STATES, CONCESSION_STATUS,
   labelOf, typeOf
 } from '@/api/wms_v52'
+import { printA4Html } from '@/utils/a4-print'
 
 export default {
   name: 'V52Qc',
@@ -526,14 +527,8 @@ export default {
     printReport () {
       const html = document.getElementById('v52-report-body')
       if (!html) return
-      const win = window.open('', '_blank', 'width=900,height=700')
-      if (!win) { this.$message.warning('浏览器拦截了打印窗口'); return }
-      win.document.write('<html><head><title>质检报告</title><style>body{font-family:sans-serif;padding:16px;font-size:12px}table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:4px 6px;text-align:left}</style></head><body>')
-      win.document.write(html.innerHTML)
-      win.document.write('</body></html>')
-      win.document.close()
-      win.focus()
-      win.print()
+      printA4Html(html.innerHTML, '质检报告',
+        'table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #9ca3af;padding:4px 6px;text-align:left}')
     },
     openTrace () {
       this.traceQuery = { batchNo: this.q.batchNo || '', qcNo: this.q.qcNo || '' }

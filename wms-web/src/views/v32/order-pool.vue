@@ -6,7 +6,9 @@
         <p>待分配 / 已分配执行中 / 缺货挂起 三池视图；优先级调整写入操作日志留痕（F-05）</p>
       </div>
       <div class="head-actions">
-        <el-input v-model="warehouseId" size="small" clearable placeholder="仓库ID（可空=全部）" style="width: 180px" @change="load" />
+        <el-select v-model="warehouseId" size="small" clearable placeholder="全部仓库" style="width: 180px" @change="load">
+          <el-option v-for="w in warehouses" :key="w.id" :label="w.label" :value="String(w.id)" />
+        </el-select>
         <el-button size="small" icon="el-icon-refresh" :loading="loading" @click="load">刷新</el-button>
       </div>
     </div>
@@ -26,9 +28,9 @@
     <el-table :data="current" size="mini" border v-loading="loading" empty-text="该池暂无订单">
       <el-table-column prop="order_no" label="出库单号" min-width="150" />
       <el-table-column prop="order_type" label="类型" width="110" />
-      <el-table-column prop="warehouse_id" label="仓库ID" width="100" />
+      <el-table-column label="仓库" width="140" show-overflow-tooltip :formatter="fmtWarehouse" />
       <el-table-column prop="status" label="状态" width="110">
-        <template slot-scope="{ row }"><el-tag size="mini" :type="row.status === 'CREATED' ? 'info' : 'warning'">{{ row.status }}</el-tag></template>
+        <template slot-scope="{ row }"><el-tag size="mini" :type="row.status === 'CREATED' ? 'info' : 'warning'">{{ statusText(row.status) }}</el-tag></template>
       </el-table-column>
       <el-table-column prop="priority" label="优先级" width="90" align="center" />
       <el-table-column prop="carrier" label="承运商" width="110" />
@@ -44,12 +46,19 @@
 
 <script>
 import { orderPools, orderPriority } from '@/api/wms_v32'
+import { fetchRefOptions } from '@/api/wms_ref_options'
+
+const STATUS_TEXT = {
+  CREATED: '已创建', ALLOCATED: '已分配', PICKING: '拣货中', PACKING: '打包中',
+  SHORTAGE: '缺货挂起', SHIPPED: '已发运', CANCELLED: '已取消'
+}
 
 export default {
   name: 'V32OrderPool',
   data () {
     return {
       warehouseId: '',
+      warehouses: [],
       loading: false,
       pool: 'toAllocate',
       pools: { toAllocate: [], allocated: [], shortage: [] },
@@ -59,8 +68,16 @@ export default {
   computed: {
     current () { return this.pools[this.pool] || [] }
   },
-  mounted () { this.load() },
+  mounted () { this.loadWarehouses(); this.load() },
   methods: {
+    statusText (s) { return STATUS_TEXT[s] || s || '-' },
+    fmtWarehouse (r) {
+      const hit = this.warehouses.find(w => String(w.id) === String(r.warehouse_id))
+      return hit ? hit.label : (r.warehouse_id || '-')
+    },
+    async loadWarehouses () {
+      try { const o = await fetchRefOptions(); this.warehouses = o.warehouses || [] } catch (e) { this.warehouses = [] }
+    },
     async load () {
       this.loading = true
       try {

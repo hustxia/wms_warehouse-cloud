@@ -43,7 +43,6 @@ public class WmsInventoryLockSaveDTO implements Serializable {
     private String lockType;
     @NotNull(message = "状态不能为空")
     private Integer status;
-    @NotNull(message = "创建时间不能为空")
     private LocalDateTime createdAt;
     private LocalDateTime releasedAt;
     // <gen:end key="dto-fields">

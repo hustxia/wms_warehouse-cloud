@@ -88,17 +88,17 @@
           </el-col>
           <el-col :span="12">
         <el-form-item label="仓库" prop="warehouseId">
-          <el-input-number v-model="form.warehouseId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.warehouseId" kind="warehouses" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
         <el-form-item label="货主" prop="ownerId">
-          <el-input-number v-model="form.ownerId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.ownerId" kind="owners" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
         <el-form-item label="供应商" prop="supplierId">
-          <el-input-number v-model="form.supplierId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.supplierId" kind="suppliers" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -118,7 +118,7 @@
           </el-col>
           <el-col :span="12">
         <el-form-item label="操作人" prop="operatorId">
-          <el-input-number v-model="form.operatorId" controls-position="right" style="width: 100%" disabled placeholder="由业务端点写入" />
+          <ref-select v-model="form.operatorId" kind="users" />
         </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -134,6 +134,28 @@
         </el-row>
       </el-form>
 
+      <!-- 主从明细编辑：与主表在同一事务内提交 -->
+      <div style="margin-top: 12px">
+        <div class="bar" style="margin-bottom: 8px">
+          <span>单据明细（与主表在同一事务内新增 / 更新）</span>
+          <el-button size="mini" type="primary" icon="el-icon-plus" @click="addDetailItem">新增明细行</el-button>
+        </div>
+        <el-table :data="detailItems" size="mini" border>
+          <el-table-column type="index" label="#" width="44" />
+          <el-table-column label="SKU" min-width="180">
+            <template slot-scope="scope"><ref-select v-model="scope.row.skuId" kind="skus" /></template>
+          </el-table-column>
+          <el-table-column label="批次号" width="130">
+            <template slot-scope="scope"><el-input v-model="scope.row.batchNo" size="mini" /></template>
+          </el-table-column>
+          <el-table-column label="预期数量" width="120">
+            <template slot-scope="scope"><el-input-number v-model="scope.row.expectedQty" :min="0.001" :controls="false" size="mini" style="width: 100%" /></template>
+          </el-table-column>
+          <el-table-column label="操作" width="70">
+            <template slot-scope="scope"><el-button type="text" class="danger-text" @click="removeDetailItem(scope.$index)">删除</el-button></template>
+          </el-table-column>
+        </el-table>
+      </div>
 
       <div slot="footer">
         <el-button @click="dialogVisible = false">取消</el-button>
@@ -143,7 +165,7 @@
 
     <!-- 详情抽屉（只读）。主子表：宽抽屉 + el-tabs，tab1 主表字段，tab2..N 每张明细一张只读表；
          数据复用 /with-children 一次拉全，不逐 tab 发请求 -->
-    <el-drawer title="入库单主表详情" :visible.sync="detailVisible" size="420px">
+    <el-drawer title="入库单主表详情" :visible.sync="detailVisible" size="720px">
       <div class="detail-body">
         <div class="detail-row">
           <span class="detail-label">ID</span>
@@ -201,6 +223,14 @@
           <span class="detail-label">更新时间</span>
           <span class="detail-value">{{ detail.updateTime }}</span>
         </div>
+        <el-divider content-position="left">单据明细</el-divider>
+        <el-table :data="detailItems" size="mini" border>
+          <el-table-column prop="skuName" label="SKU" min-width="180" />
+          <el-table-column prop="batchNo" label="批次号" width="130" />
+          <el-table-column prop="expectedQty" label="预期数量" width="110" />
+          <el-table-column prop="receivedQty" label="实收数量" width="110" />
+          <el-table-column prop="status" label="状态" width="100" />
+        </el-table>
       </div>
     </el-drawer>
 
@@ -214,7 +244,9 @@ import {
   exportWmsInboundOrder,
   createWmsInboundOrder,
   updateWmsInboundOrder,
-  deleteWmsInboundOrder
+  deleteWmsInboundOrder,
+  getInboundWithChildren,
+  saveInboundWithChildren
 } from '@/api/wms_inbound_order'
 
 // V1.1 F-02：提交前剔除只读字段（后端 ProtectedFieldGuard 携带即拒绝）
@@ -252,11 +284,12 @@ export default {
       submitting: false,
       detailVisible: false,
       detail: {},
+      detailItems: [],
       rules: {
         orderNo: [{ required: true, message: '请输入入库单号', trigger: 'blur' }, { max: 64, message: '入库单号长度不能超过64个字符', trigger: 'blur' }],
         orderType: [{ required: true, message: '请输入类型', trigger: 'blur' }, { max: 32, message: '类型长度不能超过32个字符', trigger: 'blur' }],
-        warehouseId: [{ required: true, message: '请输入仓库ID', trigger: 'blur' }],
-        ownerId: [{ required: true, message: '请输入货主ID', trigger: 'blur' }],
+        warehouseId: [{ required: true, message: '请选择', trigger: 'change' }],
+        ownerId: [{ required: true, message: '请选择', trigger: 'change' }],
         refNo: [{ max: 64, message: '外部单号长度不能超过64个字符', trigger: 'blur' }],
         // V1.1 F-02：status / createdAt / updatedAt 置为只读，required 同步删除
       },
@@ -295,16 +328,44 @@ export default {
       this.query.page = 1
       this.fetchList()
     },
-    openDetail(row) {
+    async openDetail(row) {
       this.detail = row || {}
+      this.detailItems = []
       this.detailVisible = true
+      if (row && row.id) {
+        try {
+          const data = await getInboundWithChildren(row.id)
+          if (data) {
+            this.detail = data.header || this.detail
+            this.detailItems = data.items || []
+          }
+        } catch (e) { /* 详情明细加载失败时保留主表信息 */ }
+      }
     },
-    openDialog(row) {
+    async openDialog(row) {
       this.form = row ? { ...defaultForm(), ...row } : defaultForm()
+      this.detailItems = []
       this.dialogVisible = true
       this.$nextTick(() => {
         if (this.$refs.form) this.$refs.form.clearValidate()
       })
+      if (row && row.id) {
+        try {
+          const data = await getInboundWithChildren(row.id)
+          if (data) {
+            this.form = { ...defaultForm(), ...(data.header || row) }
+            this.detailItems = (data.items || []).map(it => ({
+              skuId: it.skuId, batchNo: it.batchNo, expectedQty: it.expectedQty
+            }))
+          }
+        } catch (e) { /* 保持列表行数据兜底 */ }
+      }
+    },
+    addDetailItem() {
+      this.detailItems.push({ skuId: undefined, batchNo: '', expectedQty: 1 })
+    },
+    removeDetailItem(index) {
+      this.detailItems.splice(index, 1)
     },
     async submitForm() {
       const valid = await this.$refs.form.validate().catch(() => false)
@@ -312,11 +373,8 @@ export default {
       this.submitting = true
       try {
         const payload = stripReadonly(this.form, 'wms_inbound_order')
-        if (this.form.id) {
-          await updateWmsInboundOrder(this.form.id, payload)
-        } else {
-          await createWmsInboundOrder(payload)
-        }
+        // 主表 + 明细在同一事务内提交（级联新增/更新）
+        await saveInboundWithChildren({ order: payload, items: this.detailItems })
         this.$message.success(this.form.id ? '更新成功' : '创建成功')
         this.dialogVisible = false
         this.fetchList()

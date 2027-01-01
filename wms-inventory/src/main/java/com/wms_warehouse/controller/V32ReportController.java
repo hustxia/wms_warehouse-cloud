@@ -54,8 +54,8 @@ public class V32ReportController {
         return CsvExport.response("库位利用率.csv",
                 List.of("库位ID", "库位编码", "仓库ID", "库区ID", "库位类型", "最大容量", "在库量", "已分配", "已锁定",
                         "可用量", "利用率", "SKU数", "批次数", "状态"),
-                List.of("locationId", "locationCode", "warehouseId", "zoneId", "locationType", "maxCapacity",
-                        "onHand", "allocated", "locked", "available", "utilizationRate", "skuCount", "batchCount", "status"),
+                List.of("locationId", "locationCode", "warehouseId", "zoneId", "locationTypeLabel", "maxCapacity",
+                        "onHand", "allocated", "locked", "available", "utilizationRate", "skuCount", "batchCount", "statusLabel"),
                 rows(data));
     }
 
@@ -94,7 +94,7 @@ public class V32ReportController {
         Map<String, Object> data = reportService.exceptionReport(warehouseId, from, to);
         return CsvExport.response("异常报表.csv",
                 List.of("异常类型", "总数", "未处理", "处理中", "已关闭", "加急未关闭", "平均关闭时长(小时)"),
-                List.of("exceptionType", "total", "openCount", "handlingCount", "closedCount", "urgentOpenCount",
+                List.of("exceptionTypeLabel", "total", "openCount", "handlingCount", "closedCount", "urgentOpenCount",
                         "avgCloseHours"),
                 rows(data));
     }
@@ -116,7 +116,7 @@ public class V32ReportController {
         return CsvExport.response("盘点报表.csv",
                 List.of("盘点单ID", "盘点单号", "仓库ID", "盘点类型", "状态", "明细行数", "已录数行数", "账面数量",
                         "实盘数量", "盘盈数量", "盘亏数量", "差异数量", "确认时间"),
-                List.of("stocktakeId", "stocktakeNo", "warehouseId", "stocktakeType", "status", "itemCount",
+                List.of("stocktakeId", "stocktakeNo", "warehouseId", "stocktakeTypeLabel", "statusLabel", "itemCount",
                         "countedCount", "systemQty", "countedQty", "profitQty", "lossQty", "diffQty", "confirmedAt"),
                 rows(data));
     }

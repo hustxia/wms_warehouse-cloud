@@ -144,6 +144,7 @@ import {
   packagePage, packageCreate, packageWeight, packageLabel,
   loadPage, loadCreate, loadItems, loadAddItems, loadSeal, loadShip
 } from '@/api/wms_v32'
+import { printA4Html } from '@/utils/a4-print'
 
 export default {
   name: 'V32PackLoad',
@@ -229,11 +230,8 @@ export default {
       this.loadPkgs()
     },
     printLabel () {
-      const w = window.open('', '_blank', 'width=520,height=680')
-      w.document.write(this.labelHtml)
-      w.document.close()
-      w.focus()
-      w.print()
+      // 面单统一在 A4 纸上输出，保留模板自身尺寸与样式，避免非 A4 纸张导致打印截断
+      printA4Html(`<div class="a4-label-wrap">${this.labelHtml || ''}</div>`, '面单 / 装箱单')
     },
     openLoad () {
       this.loadForm = { warehouseId: '', carrier: '', vehicleNo: '', driver: '' }

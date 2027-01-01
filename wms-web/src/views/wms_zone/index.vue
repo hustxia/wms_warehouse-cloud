@@ -68,7 +68,7 @@
     <el-dialog :title="form.id ? '编辑库区表' : '新增库区表'" :visible.sync="dialogVisible" width="560px" top="6vh" class="form-dialog">
       <el-form ref="form" :model="form" :rules="rules" label-width="110px">
         <el-form-item label="所属仓库" prop="warehouseId">
-          <el-input-number v-model="form.warehouseId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.warehouseId" kind="warehouses" />
         </el-form-item>
         <el-form-item label="库区编码" prop="zoneCode">
           <el-input v-model="form.zoneCode" placeholder="请输入库区编码" />
@@ -186,13 +186,11 @@ export default {
         status: [{value: 1, label: '启用'}, {value: 0, label: '停用'}]
       },
       rules: {
-        warehouseId: [{ required: true, message: '请输入所属仓库ID', trigger: 'blur' }],
+        warehouseId: [{ required: true, message: '请选择', trigger: 'change' }],
         zoneCode: [{ required: true, message: '请输入库区编码', trigger: 'blur' }, { max: 32, message: '库区编码长度不能超过32个字符', trigger: 'blur' }],
         zoneName: [{ required: true, message: '请输入库区名称', trigger: 'blur' }, { max: 128, message: '库区名称长度不能超过128个字符', trigger: 'blur' }],
         zoneType: [{ max: 32, message: '类型长度不能超过32个字符', trigger: 'blur' }],
-        status: [{ required: true, message: '请选择状态', trigger: 'change' }],
-        createdAt: [{ required: true, message: '请选择创建时间', trigger: 'change' }],
-      },
+        status: [{ required: true, message: '请选择状态', trigger: 'change' }],      },
       form: defaultForm()
       // <gen:end key="vue-data">
     }

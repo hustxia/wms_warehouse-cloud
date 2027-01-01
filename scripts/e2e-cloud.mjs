@@ -101,16 +101,22 @@ function ok(cond, msg) {
 /** 执行 SQL，返回按列位置切分的行数组（-B -N --raw，无表头） */
 function sql(query) {
   let out;
-  try {
-    out = execFileSync(MYSQL_BIN,
-      [`-u${DB_USER}`, `-p${DB_PASS}`, '-B', '-N', '--raw', '--default-character-set=utf8mb4',
-        '-e', qualifyInv(query), DB_NAME],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 16 * 1024 * 1024 });
-  } catch (e) {
-    // 把 mysql 的报错原文带出来，否则多语句块里哪条失败完全看不见
-    const detail = String(e.stderr || e.message || '').split('\n')
-      .filter((l) => l && !l.includes('Using a password')).slice(0, 6).join(' | ');
-    throw new Error(`SQL 执行失败：${detail}\nSQL 片段：${String(query).trim().slice(0, 240)}`);
+  // Windows 偶发 spawnSync mysql.exe EPERM/EAGAIN（进程创建瞬时失败，非 SQL 错误）：
+  // 仅对这两种启动错误重试，其余错误（含断言/语法）立即抛出，不掩盖真实失败。
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      out = execFileSync(MYSQL_BIN,
+        [`-u${DB_USER}`, `-p${DB_PASS}`, '-B', '-N', '--raw', '--default-character-set=utf8mb4',
+          '-e', qualifyInv(query), DB_NAME],
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 16 * 1024 * 1024 });
+      break;
+    } catch (e) {
+      if ((e.code === 'EPERM' || e.code === 'EAGAIN') && attempt < 2) continue;
+      // 把 mysql 的报错原文带出来，否则多语句块里哪条失败完全看不见
+      const detail = String(e.stderr || e.message || '').split('\n')
+        .filter((l) => l && !l.includes('Using a password')).slice(0, 6).join(' | ');
+      throw new Error(`SQL 执行失败：${detail}\nSQL 片段：${String(query).trim().slice(0, 240)}`);
+    }
   }
   // Windows mysql.exe 的 batch 输出是 CRLF，最后一列会带上 \r，必须剥掉
   return out.split('\n').map((l) => l.replace(/\r$/, '')).filter(Boolean)

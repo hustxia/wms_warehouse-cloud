@@ -22,6 +22,8 @@
         <div class="card-actions">
           <el-button v-hasPermi="['wms_warehouse_wms_wave:add']" type="primary" icon="el-icon-plus" size="small" @click="openDialog()">新增波次表</el-button>
           <el-button icon="el-icon-download" size="small" @click="handleExport">导出</el-button>
+          <biz-a4-print title="波次作业单" :rows="list" :columns="printColumns"
+            :meta="() => ['共 ' + total + ' 条记录']" />
         </div>
       </div>
 
@@ -69,10 +71,10 @@
     <el-dialog :title="form.id ? '编辑波次表' : '新增波次表'" :visible.sync="dialogVisible" width="560px" top="6vh" class="form-dialog">
       <el-form ref="form" :model="form" :rules="rules" label-width="110px">
         <el-form-item label="波次号" prop="waveNo">
-          <el-input v-model="form.waveNo" placeholder="请输入波次号" />
+          <el-input v-model="form.waveNo" disabled :placeholder="form.id ? '' : '保存时后台自动生成'" />
         </el-form-item>
         <el-form-item label="仓库" prop="warehouseId">
-          <el-input-number v-model="form.warehouseId" controls-position="right" style="width: 100%" />
+          <ref-select v-model="form.warehouseId" kind="warehouses" />
         </el-form-item>
         <el-form-item label="类型" prop="waveType">
           <el-select v-model="form.waveType" placeholder="请选择类型" clearable style="width: 100%">
@@ -86,9 +88,6 @@
           <el-select v-model="form.status" placeholder="请选择状态" clearable style="width: 100%">
             <el-option v-for="d in enumMap.status || []" :key="d.value" :label="d.label" :value="d.value" />
           </el-select>
-        </el-form-item>
-        <el-form-item label="创建时间" prop="createdAt">
-          <el-date-picker v-model="form.createdAt" type="datetime" value-format="yyyy-MM-dd HH:mm:ss" placeholder="请选择创建时间" style="width: 100%" />
         </el-form-item>
       </el-form>
 
@@ -155,6 +154,7 @@ import {
   deleteWmsWave
 } from '@/api/wms_wave'
 import BizWavePanel from '@/components/biz/BizWavePanel.vue'
+import BizA4Print from '@/components/biz/BizA4Print.vue'
 
 const defaultForm = () => ({
   id: undefined,
@@ -168,9 +168,17 @@ const defaultForm = () => ({
 
 export default {
   name: 'WmsWave',
-  components: { BizWavePanel },
+  components: { BizWavePanel, BizA4Print },
   data() {
     return {
+      printColumns: [
+        { label: '波次号', prop: 'waveNo' },
+        { label: '仓库', prop: 'warehouseName' },
+        { label: '类型', formatter: r => this.enumText('waveType', r.waveType) },
+        { label: '订单数', prop: 'orderCount', align: 'right' },
+        { label: '状态', formatter: r => this.enumText('status', r.status), align: 'center' },
+        { label: '创建时间', prop: 'createdAt', align: 'center' }
+      ],
       // <gen:begin key="vue-data">
       loading: false,
       list: [],
@@ -182,17 +190,21 @@ export default {
       detail: {},
       // 注释枚举内联在页面里：不依赖后端字典接口，页面秒开即可回显
       enumMap: {
-        waveType: [{value: '0', label: ':按订单'}, {value: '1', label: '按路线'}, {value: '2', label: '按承运商'}],
-        status: [{value: '0', label: ':CREATED'}, {value: '1', label: 'RELEASED'}, {value: '2', label: 'PICKING'}, {value: '3', label: 'DONE'}]
+        waveType: [{value: '0', label: '按订单'}, {value: '1', label: '按路线'}, {value: '2', label: '按承运商'}],
+        status: [
+          {value: 'CREATED', label: '已创建'},
+          {value: 'RELEASED', label: '已下发'},
+          {value: 'PICKING', label: '拣货中'},
+          {value: 'DONE', label: '已完成'},
+          {value: 'CANCELLED', label: '已取消'}
+        ]
       },
       rules: {
-        waveNo: [{ required: true, message: '请输入波次号', trigger: 'blur' }, { max: 64, message: '波次号长度不能超过64个字符', trigger: 'blur' }],
-        warehouseId: [{ required: true, message: '请输入仓库ID', trigger: 'blur' }],
+        waveNo: [{ max: 64, message: '波次号长度不能超过64个字符', trigger: 'blur' }],
+        warehouseId: [{ required: true, message: '请选择', trigger: 'change' }],
         waveType: [{ max: 32, message: '类型长度不能超过32个字符', trigger: 'blur' }],
         orderCount: [{ required: true, message: '请输入订单数量', trigger: 'blur' }],
-        status: [{ required: true, message: '请选择状态', trigger: 'change' }, { max: 32, message: '状态长度不能超过32个字符', trigger: 'blur' }],
-        createdAt: [{ required: true, message: '请选择创建时间', trigger: 'change' }],
-      },
+        status: [{ required: true, message: '请选择状态', trigger: 'change' }, { max: 32, message: '状态长度不能超过32个字符', trigger: 'blur' }],      },
       form: defaultForm()
       // <gen:end key="vue-data">
     }

@@ -76,7 +76,8 @@ public class LogAspect {
         OpeLog entity = new OpeLog();
         entity.setTitle(operLog.title());
         entity.setStatus(errorMsg == null ? 1 : 0);
-        entity.setErrorMsg(truncate(errorMsg));
+        // sys_oper_log.error_msg 是 varchar(512)，必须按列宽截断（含 "...(truncated)" 后缀）
+        entity.setErrorMsg(truncate(errorMsg, 480));
         entity.setCostMs(costMs);
         entity.setOperUserId(UserContext.getUserId());
         entity.setOperName(UserContext.getUsername());
@@ -204,9 +205,13 @@ public class LogAspect {
     }
 
     private String truncate(String text) {
+        return truncate(text, MAX_TEXT);
+    }
+
+    private String truncate(String text, int max) {
         if (text == null) {
             return null;
         }
-        return text.length() > MAX_TEXT ? text.substring(0, MAX_TEXT) + "...(truncated)" : text;
+        return text.length() > max ? text.substring(0, max) + "...(truncated)" : text;
     }
 }

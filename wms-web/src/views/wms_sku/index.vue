@@ -288,9 +288,7 @@ export default {
         unit: [{ max: 16, message: '计量单位长度不能超过16个字符', trigger: 'blur' }],
         isBatch: [{ required: true, message: '请选择是否批次管理', trigger: 'change' }],
         isSerial: [{ required: true, message: '请选择是否序列号管理', trigger: 'change' }],
-        status: [{ required: true, message: '请选择状态', trigger: 'change' }],
-        createdAt: [{ required: true, message: '请选择创建时间', trigger: 'change' }],
-      },
+        status: [{ required: true, message: '请选择状态', trigger: 'change' }],      },
       form: defaultForm()
       // <gen:end key="vue-data">
     }

@@ -46,7 +46,6 @@ public class WmsPutawayTaskSaveDTO implements Serializable {
     @NotBlank(message = "状态不能为空") @Size(max = 32, message = "状态长度不能超过32")
     private String status;
     private Long assigneeId;
-    @NotNull(message = "创建时间不能为空")
     private LocalDateTime createdAt;
     private LocalDateTime finishedAt;
     // <gen:end key="dto-fields">

@@ -27,7 +27,7 @@
         <el-table :data="data.rows || []" size="mini" border v-loading="loading" max-height="460">
           <el-table-column prop="locationCode" label="库位编码" min-width="120" />
           <el-table-column prop="warehouseId" label="仓库" width="80" />
-          <el-table-column prop="locationType" label="类型" width="90" />
+          <el-table-column prop="locationTypeLabel" label="类型" width="90" />
           <el-table-column prop="maxCapacity" label="最大容量" width="100" />
           <el-table-column prop="onHand" label="在库量" width="100" />
           <el-table-column prop="available" label="可用量" width="100" />
@@ -37,7 +37,7 @@
             </template>
           </el-table-column>
           <el-table-column prop="skuCount" label="SKU数" width="80" />
-          <el-table-column prop="status" label="状态" width="90" />
+          <el-table-column prop="statusLabel" label="状态" width="90" />
         </el-table>
       </el-tab-pane>
 
@@ -113,7 +113,7 @@
           <el-tag size="mini">平均关闭 {{ data.summary.avgCloseHours }} 小时</el-tag>
         </div>
         <el-table :data="data.rows || []" size="mini" border v-loading="loading">
-          <el-table-column prop="exceptionType" label="异常类型" min-width="120" />
+          <el-table-column prop="exceptionTypeLabel" label="异常类型" min-width="120" />
           <el-table-column prop="total" label="总数" />
           <el-table-column prop="openCount" label="未处理" />
           <el-table-column prop="handlingCount" label="处理中" />
@@ -141,8 +141,8 @@
         <el-table :data="data.rows || []" size="mini" border v-loading="loading" max-height="460">
           <el-table-column prop="stocktakeNo" label="盘点单号" min-width="140" />
           <el-table-column prop="warehouseId" label="仓库" width="80" />
-          <el-table-column prop="stocktakeType" label="类型" width="100" />
-          <el-table-column prop="status" label="状态" width="110" />
+          <el-table-column prop="stocktakeTypeLabel" label="类型" width="100" />
+          <el-table-column prop="statusLabel" label="状态" width="110" />
           <el-table-column prop="itemCount" label="明细" width="70" />
           <el-table-column prop="countedCount" label="已录数" width="80" />
           <el-table-column prop="systemQty" label="账面" width="90" />

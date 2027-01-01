@@ -224,9 +224,7 @@ export default {
         carrier: [{ max: 64, message: '承运商长度不能超过64个字符', trigger: 'blur' }],
         trackingNo: [{ max: 64, message: '运单号长度不能超过64个字符', trigger: 'blur' }],
         packageCount: [{ required: true, message: '请输入包裹数', trigger: 'blur' }],
-        status: [{ required: true, message: '请输入状态', trigger: 'blur' }, { max: 32, message: '状态长度不能超过32个字符', trigger: 'blur' }],
-        createdAt: [{ required: true, message: '请选择创建时间', trigger: 'change' }],
-      },
+        status: [{ required: true, message: '请输入状态', trigger: 'blur' }, { max: 32, message: '状态长度不能超过32个字符', trigger: 'blur' }],      },
       form: defaultForm()
       // <gen:end key="vue-data">
     }

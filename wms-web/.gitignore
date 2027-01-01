@@ -6,6 +6,7 @@ dist/
 dist-ssr/
 dist-v33/
 dist-v40/
+dist-a4*/
 
 # 日志与缓存
 *.log

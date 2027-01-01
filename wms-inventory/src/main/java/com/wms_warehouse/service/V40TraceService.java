@@ -4,6 +4,7 @@ import com.baomidou.dynamic.datasource.annotation.DS;
 import com.wms_warehouse.common.auth.OwnerScopeGuard;
 import com.wms_warehouse.common.context.UserContext;
 import com.wms_warehouse.common.exception.BusinessException;
+import com.wms_warehouse.common.ref.RefNameResolver;
 import com.wms_warehouse.common.result.BizCode;
 import com.wms_warehouse.common.util.CsvExport;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,9 @@ public class V40TraceService {
 
     @Autowired
     private OwnerScopeGuard ownerScopeGuard;
+
+    @Autowired
+    private RefNameResolver refNameResolver;
 
     public Map<String, Object> forward(Map<String, Object> body) {
         Long ownerId = requireOwner(body.get("ownerId"));
@@ -242,7 +246,20 @@ public class V40TraceService {
             r.put("skuId", String.valueOf(r.get("sku_id")));
             r.put("warehouseId", String.valueOf(r.get("warehouse_id")));
             r.put("locationId", r.get("location_id") == null ? null : String.valueOf(r.get("location_id")));
+            // 前端列名与 registerSn 返回值统一使用驼峰，原蛇形字段保留兼容对账/导出
+            r.put("snCode", r.get("sn_code"));
+            r.put("batchNo", r.get("batch_no"));
+            r.put("docNo", r.get("doc_no"));
+            r.put("statusLabel", switch (String.valueOf(r.get("status"))) {
+                case "IN_STOCK" -> "在库";
+                case "SHIPPED" -> "已出库";
+                case "VOID" -> "已作废";
+                default -> String.valueOf(r.get("status"));
+            });
         }
+        refNameResolver.fillOwners(rows, r -> asLong(r.get("ownerId")), (r, n) -> r.put("ownerName", n));
+        refNameResolver.fillSkus(rows, r -> asLong(r.get("skuId")), (r, n) -> r.put("skuName", n));
+        refNameResolver.fillWarehouses(rows, r -> asLong(r.get("warehouseId")), (r, n) -> r.put("warehouseName", n));
         return Map.of("total", total == null ? 0 : total, "pageNum", pageNum, "pageSize", pageSize, "records", rows);
     }
 
@@ -270,5 +287,10 @@ public class V40TraceService {
 
     private static String str(Object o) {
         return o == null ? null : String.valueOf(o).trim();
+    }
+
+    private static Long asLong(Object v) {
+        if (v == null) return null;
+        try { return Long.valueOf(String.valueOf(v).trim()); } catch (NumberFormatException e) { return null; }
     }
 }

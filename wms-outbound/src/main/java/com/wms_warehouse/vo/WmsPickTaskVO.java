@@ -39,4 +39,11 @@ public class WmsPickTaskVO implements Serializable {
     private String skuName;
     private String locationCode;
     private String assigneeName;
+    /** 关联出库单 / 出库明细摘要（详情多 tab 展示） */
+    private String orderNo;
+    private String orderStatus;
+    private Integer itemLineNo;
+    private String itemSkuName;
+    private String itemBatchNo;
+    private java.math.BigDecimal itemOrderQty;
 }
