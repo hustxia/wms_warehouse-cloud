@@ -4,42 +4,73 @@
 
 [中文](README.md) | [English](README.en.md)
 
-📌 [快速开始](#快速开始) · [核心亮点](#核心亮点) · [界面速览](#界面速览) · [架构速览](#架构速览) · [文档](#文档) · [适合谁](#适合谁与不适合谁) · [贡献](#贡献与反馈) · [作者与捐赠](#作者与联系) · [许可证](#许可证)
+📌 [解决什么问题](#这是什么--解决什么问题) · [核心闭环](#核心闭环与不变量) · [核心能力](#核心能力) · [界面速览](#界面速览) · [快速开始](#快速开始) · [架构速览](#架构速览) · [质量门禁](#质量门禁) · [文档](#文档) · [适合谁](#适合谁与不适合谁) · [贡献](#贡献与反馈) · [作者与捐赠](#作者与联系) · [许可证](#许可证)
 
-![Java](https://img.shields.io/badge/Java-21-orange.svg) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg) ![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg) ![Nacos](https://img.shields.io/badge/Nacos-注册中心%2B配置-1f7fd6.svg) ![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1%20事务消息-d77310.svg) ![MySQL](https://img.shields.io/badge/MySQL-8.0-4479a1.svg) ![e2e](https://img.shields.io/badge/e2e-5342%2F5342%20passing-brightgreen.svg) ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
+![Java](https://img.shields.io/badge/Java-21-orange.svg) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg) ![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg) ![Nacos](https://img.shields.io/badge/Nacos-注册中心%2B配置-1f7fd6.svg) ![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1%20事务消息-d77310.svg) ![MySQL](https://img.shields.io/badge/MySQL-8.0-4479a1.svg) ![e2e](https://img.shields.io/badge/e2e-5979%2F5979%20passing-brightgreen.svg) ![Gate](https://img.shields.io/badge/Gate-23%2F23%20VERIFY%20PASS-brightgreen.svg) ![UI](https://img.shields.io/badge/UI-40%2F40%20pages-brightgreen.svg) ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
 
 ---
 
 > **面向需要生产级库存一致性的 Java 微服务团队。**
 >
-> 不是 CRUD 演示：库存唯一写入口、FEFO 批次分配、RocketMQ 事务消息、HMAC 服务间签名、PDA 扫码防错、多货主强隔离、逆向物流与质检闭环、增值加工与寄售隔离、对外适配与规则引擎，全部由 **5979 条端到端断言 + 23 环节质量门禁**守着——改坏即红，而不是"看起来能跑"。
+> 不是 CRUD 演示：库存唯一写入口、FEFO 批次分配、RocketMQ 事务消息、HMAC 服务间签名、多货主 SQL 级隔离、PDA 扫码防错、逆向物流与质检闭环、增值加工与寄售隔离，以及可配置的策略引擎与对外适配——全部由 **5979 条端到端断言 + 23 环节质量门禁**守着，改坏即红，而不是"看起来能跑"。
 
 ## 这是什么 / 解决什么问题
 
-由单体 `wms_warehouse-server` 按业务域拆分而来：**8 个 Spring Cloud 模块、99 张主库表 + 库存域独立库 `wms_inventory`**，覆盖收货上架、分配拣货发运、盘点调拨、退货逆向、质检主数据、增值加工、越库直通与寄售 VMI。
-
-它重点回答仓储系统里最容易出事的问题：
+由单体 `wms_warehouse-server` 按业务域拆分而来：**8 个 Spring Cloud 微服务（含网关）、131 张主库表 + 16 张库存独立库表、16 个版本化 SQL 迁移、63 个 Vue 业务页面**，按 **16 个业务域**组织侧栏导航，覆盖预约到货、收货上架、分配拣货发运、盘点调拨、退货逆向、质检主数据、增值加工、越库直通与寄售 VMI。
 
 | 你可能踩过的坑 | 这个项目怎么处理 |
 |---|---|
-| 多个服务各写库存，账实不符查不出来 | 库存**只有一个写入口** `InventoryCoreService`，每次变更必落 `wms_inventory_txn`，对账脚本可增量比对并冲销 |
-| Feign 调库存成功、本地事务回滚，多出一笔库存 | 入库上架 / 出库拣货改 **RocketMQ 事务消息**（半消息→本地事务→投递），死信可幂等重放，`reconcile.mjs` 兜底 |
-| 服务间接口裸奔，网关挡住就以为安全 | `/internal/**` 走 **HMAC-SHA256 签名 + nonce 防重放**，`PermissionChecker` 映射缺失读写都拒绝（fail-closed） |
-| 单据状态能跳步、按钮能绕过 | 状态机 + **前后端双层只读** + `wms_request_log` 幂等键，越级流转直接 `40001` |
-| 测试靠手点，回归靠运气 | 一套 e2e + UI 走查 + 对账 + 备份演练 + `verify.sh --ci`：改坏任何关键链路，门禁非零退出 |
+| 多个服务各写库存，账实不符查不出来 | 库存**只有一个写入口** `InventoryCoreService`，每次变更必落 `wms_inventory_txn`；`reconcile.mjs` 可按业务键双向核对并冲销 |
+| Feign 调库存成功、本地事务回滚，多出一笔库存 | 入库上架 / 出库拣货改 **RocketMQ 事务消息**（半消息→本地事务→投递），死信可幂等重放，outbox 兜底 |
+| 服务间接口裸奔，网关挡住就以为安全 | `/internal/**` 走 **HMAC-SHA256 签名 + nonce 防重放**，`PermissionChecker` 与各版本 `ApiPerms` 映射缺失读写都拒绝（fail-closed） |
+| 单据状态能跳步、按钮能绕过、重复提交写两笔 | 状态机 + 前后端双层只读 + `requestId` 幂等先于业务校验，越级流转与重复提交直接 `40001` |
+| 19 位雪花 ID 转 Number 丢精度、下拉回显裸数字 | `LongIdJacksonConfig` 保护 Bean 属性，Map 返回值显式 `String.valueOf(id)`，ID 全程字符串 |
+| 测试靠手点，回归靠运气 | 一套 e2e + UI 实机走查 + 对账 + 备份演练 + 负向验证 + `verify.sh --ci`：改坏任何关键链路，门禁非零退出 |
 
-## 核心亮点
+## 核心闭环与不变量
 
-| 亮点 | 一句话价值 | 细节 |
+一票货从进仓到出仓，数据只沿一条主线流动，每一步都受可验证的硬约束保护：
+
+```mermaid
+flowchart LR
+  A[月台预约] --> B[收货 / 批次登记] --> C[上架入位] --> D[(库存 + 流水)]
+  D --> E[FEFO / FIFO 分配] --> F[波次拣货] --> G[打包发运]
+  D --> H[盘点 / 调拨 / 增值加工] --> D
+  G --> I[退货逆向 / 质检分流] --> D
+```
+
+| 硬不变量 | 落地位置 | 怎么自证 |
 |---|---|---|
-| **库存唯一写入口 + FEFO** | 六个方法独占库存写入，按效期正序切片，先到期先出 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| **库存唯一写入口**：任何数量变动只经 `InventoryCoreService`，每次必落 `wms_inventory_txn` | `wms-inventory` | 每条流水 `qty_after - qty_before = qty_change`；`node scripts/reconcile.mjs` 双向核对业务键与流水合计 |
+| **幂等先于业务校验**：写端点先判 `requestId` 回放，再做状态/剩余量校验 | `WmsIdempotentServiceImpl` 与 V5.5/V6.0 独立封装 | 重复提交、回传重投、离线补传均回放同一结果，不写第二笔库存 |
+| **最终一致可补偿**：不用 XA，半消息→本地事务→投递，死信可幂等重放 | RocketMQ 事务消息 + `V40OutboxService` | `bash scripts/backup-drill.sh` 破坏→检出→恢复 0 差异；100/150 与 500 并发防超卖 |
+| **权限 fail-closed + 货主 SQL 级隔离**：映射缺失读写都拒绝；五维库存键 + `OwnerScopeInterceptor` | `PermissionChecker` / `V51~V60ApiPerms` | 越权读 403、写 `40001`；`/internal/**` HMAC-SHA256 + nonce 防重放 |
+| **雪花 ID 全程字符串**：Bean 与 Map 响应都不下发 JSON number | `LongIdJacksonConfig` + Map 显式 `String.valueOf(id)` | 编辑弹窗名称回显、主从同事务保存、PDA 任务池无精度丢失 |
+
+## 核心能力
+
+### 生产级核心底座（V1.0 ~ V5.4，主线门禁全覆盖）
+
+| 能力 | 一句话价值 | 细节 |
+|---|---|---|
+| **库存唯一写入口 + FEFO** | 六个方法独占库存写入，按效期正序切片，先到期先出；V6.0 起可按策略切 FIFO/FEFO | [ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | **事务消息与可增量对账** | 不用 XA，也能保证单据与库存最终一致，且能查出并冲销差异 | [DESIGN.md](docs/DESIGN.md) |
-| **PDA 扫码四重防错** | SKU / 库位 / 批次 / 数量任一不符零写入，离线补传幂等 | [CHANGELOG.md](docs/CHANGELOG.md) |
+| **PDA 扫码四重防错** | SKU / 库位 / 批次 / 数量任一不符零写入，离线补传幂等；条码校验位 36 进制取模 | [CHANGELOG.md](docs/CHANGELOG.md) |
 | **多货主强隔离与单据级权限** | 五维库存键 + MyBatis `OwnerScopeInterceptor` SQL 级隔离，越权 403/40001 | [DESIGN.md](docs/DESIGN.md) |
 | **逆向物流与质检闭环** | 退货预约→收货→质检分流→报废/换货；质检建单冻结、抽样有依据、让步走审批 | [CHANGELOG.md](docs/CHANGELOG.md) |
-| **审批挂载与库内作业补缺** | 出库可选审核节点、调拨申请审批即挂载 V4.1 调拨单、补货/下架/整理/货主调拨/拣货合并、仓库数据权限、字段级审计与差错率 | [CHANGELOG.md](docs/CHANGELOG.md) |
+| **审批挂载与库内作业补缺** | 出库可选审核节点、调拨申请审批即挂载调拨单、补货/下架/整理/货主调拨/拣货合并、仓库数据权限、字段级审计与差错率 | [CHANGELOG.md](docs/CHANGELOG.md) |
 | **增值加工与寄售隔离** | 增值工单完工门禁、组套拆套一减一增、越库虚拟通道与直通集货位、寄售 `owner_type` SQL 层隔离、生产与 MES 双幂等 | [CHANGELOG.md](docs/CHANGELOG.md) |
-| **一条命令跑完全部门禁** | `verify.sh --ci`：建库→编译→e2e→对账→前端构建→UI 走查→备份演练→负向验证 | [VERIFICATION.md](docs/VERIFICATION.md) |
+| **统一打印与名称回填** | 所有单据 A4 统一打印（离屏 iframe `srcdoc`）；外键在页面与详情页显示业务名称而非裸 ID | [CHANGELOG.md](docs/CHANGELOG.md) |
+
+### 场景扩展与可配置（V5.5 ~ V6.0）
+
+| 版本 | 能力 | 交付口径与实测 |
+|---|---|---|
+| **V5.5 对外集成与通知通道** | ERP/OMS/TMS/SRM/电商/门店/SOAP 七族独立适配层、三层幂等、状态回传 PULL/ACK/重投、邮件短信模拟通道、退供与退客户出库 | 示范口径（无真实对接方/邮件短信网关）；309/309 接口 + 49/49 UI 断言 |
+| **V5.6 行业扩展与硬件** | 设备档案与模拟工时、语音/PTL/RFID/称重/播种模拟作业、冷链温控与超标告警、危化禁忌矩阵、2D 库位图与报表目录 | 模拟口径（未接真实硬件/行业资质）；独立验收 176/176 接口 + 63/63 UI，不进主线门禁 |
+| **V6.0 规则引擎与策略可配置** | 6 张策略表列转行零 DDL、12 条策略可配置、FIFO/FEFO 双策略同脚本切换、决策留痕只追加、阶梯计费累进与满量单价 | 主线门禁覆盖；328/328 接口 + 43/43 UI 断言 |
+
+> 一条命令跑完全部门禁：`bash scripts/verify.sh --ci` → 建库 → 编译 → e2e → 对账 → 前端构建 → UI 走查 → 备份演练 → 负向验证。详见 [VERIFICATION.md](docs/VERIFICATION.md)。
 
 ## 界面速览
 
@@ -47,10 +78,10 @@
 
 <img src="docs/evidence/v3.1/PDA扫码作业.png" width="25%" alt="PDA 扫码作业：SKU/库位/批次/数量四重防错">
 
-> 首页工作台：库存概览 6 指标、30 天周转/流水/在途、作业流程与 13 个业务域导航；PDA：390px 视口扫码作业。
+> 首页工作台：库存概览 6 指标、30 天周转/流水/在途、五步作业流程与 16 个业务域导航；PDA：390px 视口扫码作业。
 
 <details>
-<summary>更多实机截图（运营看板、入库单、质检作业、退货逆向等）</summary>
+<summary>更多实机截图（运营看板、入库单、质检作业、退货逆向、对外集成、规则引擎等）</summary>
 
 | 场景 | 截图 |
 |---|---|
@@ -68,11 +99,13 @@
 | V5.5 对外集成适配（七族适配 / 回传重投） | ![对外集成适配](docs/evidence/v5.5/对外集成适配.png) |
 | V5.5 通知通道（邮件短信模拟 / 三通道下发） | ![通知通道](docs/evidence/v5.5/通知通道.png) |
 | V5.6 设备档案与利用率（模拟采集） | ![设备档案与利用率](docs/evidence/v5.6/设备档案与利用率.png) |
+| V5.6 模拟硬件作业（语音 / PTL / RFID / 称重） | ![模拟硬件作业](docs/evidence/v5.6/模拟硬件作业.png) |
 | V5.6 行业扩展（2D 库位 / 冷链 / 危化 / 归档） | ![行业扩展](docs/evidence/v5.6/行业扩展.png) |
 | V6.0 策略配置（FIFO/FEFO 列转行零 DDL） | ![策略配置](docs/evidence/v6.0/策略配置.png) |
+| V6.0 决策留痕（只追加日志） | ![决策留痕](docs/evidence/v6.0/决策留痕.png) |
 | V6.0 阶梯计费（区间累进 / 金额试算） | ![阶梯计费](docs/evidence/v6.0/阶梯计费.png) |
 
-> 全部实机截图见 `docs/evidence/`（`v1.1` / `v1.2` / `v3.1` / `v3.2` / `v3.3` / `v4.0` / `v4.1` / `v5.1` / `v5.2` / `v5.3` / `v5.4` / `v5.5` / `v5.6` / `v6.0` / `ui`）；交互效果图见 `docs/design/ui/*.html`。
+> 全部实机截图见 `docs/evidence/`（`v1.1` / `v1.2` / `v3.1` / `v3.2` / `v3.3` / `v4.0` / `v4.1` / `v5.1` / `v5.2` / `v5.3` / `v5.4` / `v5.5` / `v5.6` / `v6.0` / `ui`，累计 49 张；其中 40 页 UI 走查产出 45 张）；交互效果图见 `docs/design/ui/*.html`。
 
 </details>
 
@@ -90,7 +123,7 @@ mvn package -DskipTests
 bash scripts/cloud-up.sh --with-web          # http://127.0.0.1:9040
 ```
 
-**预期结果**：网关 `8100`、前端 `9040` 端口监听；浏览器打开 <http://127.0.0.1:9040>，使用 `admin / admin123` 登录，应看到首页工作台与库存概览指标。
+**预期结果**：Nacos `8848`、网关 `8100`、6 个业务服务 `8141~8146`、前端 `9040` 端口监听；浏览器打开 <http://127.0.0.1:9040>，使用 `admin / admin123` 登录，应看到首页工作台与库存概览指标。
 
 ```bash
 bash scripts/cloud-down.sh --with-web                          # 停服务 + 前端
@@ -125,11 +158,24 @@ flowchart TB
   INB & OUT & PDA -- "Feign /internal/**（HMAC 签名）" --> INV
   INB & OUT -. "事务消息" .-> MQ[(RocketMQ 5.3.1)]
   MQ -. "幂等消费" .-> INV
-  SRV --> DB[(MySQL 8 · wms_warehouse<br/>业务主库)]
-  INV --> INVDB[(MySQL 8 · wms_inventory<br/>库存域独立库)]
+  SRV --> DB[(MySQL 8 · wms_warehouse<br/>业务主库 131 表)]
+  INV --> INVDB[(MySQL 8 · wms_inventory<br/>库存域独立库 16 表)]
 ```
 
+## 质量门禁
+
+| 项目 | 当前实测 |
+|---|---|
+| 全量门禁 | `bash scripts/verify.sh --ci --skip-build --with-ui` → **VERIFY PASS**，23 环节全绿（1285s） |
+| 接口 e2e 断言 | **5979/5979**（V5.5 +309、V6.0 +328、V4.1 222、表单主从 84 等） |
+| UI 实机走查 | **40/40 页面、45 张截图、console 零 error**；下拉/主从弹窗 **34/34** |
+| 版本页面交互 | V4.1 33/33 · V5.1 64/64 · V5.2 118/118 · V5.3 129/129 · V5.4 86/86 · V5.5 49/49 · V6.0 43/43 |
+| V5.6 独立验收 | 接口 **176/176** + UI **63/63**（模拟口径，不进主线） |
+| 备份 / 负向验证 | 备份→破坏被发现→恢复 **0 差异**；故意改错断言门禁确实变红 |
+
 ## 文档
+
+**推荐阅读路径**：[README.md](README.md)（核心与上手）→ [ARCHITECTURE.md](docs/ARCHITECTURE.md)（模块与拓扑）→ [DESIGN.md](docs/DESIGN.md)（一致性、幂等、状态机）→ [VERIFICATION.md](docs/VERIFICATION.md)（验证口径）→ [CHANGELOG.md](docs/CHANGELOG.md)（版本取舍与修复）。
 
 | 文档 | 内容 |
 |---|---|
@@ -152,7 +198,7 @@ flowchart TB
 | V3.1 ~ V3.3 | 条码与 PDA、现场节点与运营闭环、开放接口与初始化 |
 | V4.0 ~ V4.1 | 多货主强隔离、全链路追溯与计费、仓间调拨与单据级隔离 |
 | V5.1 ~ V5.2 | 退货逆向物流闭环、质检深化与主数据基座 |
-| V5.3 | 作业补缺与审批挂载：出库审核、调拨申请审批挂载、库内作业、仓库数据权限、字段级审计、差错率、异常升级 |
+| V5.3 | 作业补缺与审批挂载：出库审核、调拨申请挂载、库内作业、仓库数据权限、字段级审计、差错率、异常升级 |
 | V5.4 | 增值服务与组合加工：增值工单完工门禁、组套拆套与计价、越库虚拟通道/直通、寄售 VMI 隔离、生产入出库与 MES 双幂等 |
 | V5.5 | 对外集成与通知通道：ERP/OMS/TMS/SRM/电商/门店/SOAP 七族适配、邮件短信模拟通道、退供与退客户、三层幂等与回传重投（示范口径） |
 | V5.6 | 行业扩展与硬件：设备档案与模拟工时、语音/PTL/RFID/称重/播种模拟作业、冷链温控与危化禁忌、2D 库位图与报表目录（模拟口径，独立验收不进主线） |

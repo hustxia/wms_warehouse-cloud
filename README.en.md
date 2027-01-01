@@ -4,34 +4,55 @@
 
 [中文](README.md) | [English](README.en.md)
 
-📌 [Quick Start](#quick-start) · [Highlights](#highlights) · [Architecture](#architecture) · [Docs](#docs) · [Contributing](#contributing) · [Author & Donation](#author--contact) · [License](#license)
+📌 [What it is](#what-it-is) · [Core loop & invariants](#core-loop--invariants) · [Highlights](#highlights) · [Quick Start](#quick-start) · [Architecture](#architecture) · [Quality gate](#quality-gate) · [Docs](#docs) · [Contributing](#contributing) · [Author & Contact](#author--contact) · [License](#license)
 
-![Java](https://img.shields.io/badge/Java-21-orange.svg) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg) ![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg) ![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1-d77310.svg) ![e2e](https://img.shields.io/badge/e2e-5342%2F5342%20passing-brightgreen.svg) ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
+![Java](https://img.shields.io/badge/Java-21-orange.svg) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg) ![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg) ![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1-d77310.svg) ![e2e](https://img.shields.io/badge/e2e-5979%2F5979%20passing-brightgreen.svg) ![Gate](https://img.shields.io/badge/Gate-23%2F23%20VERIFY%20PASS-brightgreen.svg) ![UI](https://img.shields.io/badge/UI-40%2F40%20pages-brightgreen.svg) ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
 
 ---
 
 > **For Java microservice teams that need production-grade inventory consistency.**
 >
-> Not another CRUD demo: a single inventory write entry, FEFO batch allocation, RocketMQ transactional messages, HMAC-signed internal APIs, PDA scanning checks, multi-owner isolation, reverse logistics and QC closed loops, value-added services and consignment isolation — guarded by **5,342 end-to-end assertions and a 19-stage CI gate**.
+> Not another CRUD demo: a single inventory write entry, FEFO batch allocation, RocketMQ transactional messages, HMAC-signed internal APIs, SQL-level multi-owner isolation, PDA scanning checks, reverse logistics and QC closed loops, value-added services and consignment isolation, plus a configurable strategy engine — guarded by **5,979 end-to-end assertions and a 23-stage CI gate**.
 
 ## What it is
 
-Split from a monolith into **8 Spring Cloud services** with **99 master tables + a separate `wms_inventory` database**. It covers receiving and put-away, allocation/picking/shipping, stocktaking, inter-warehouse transfer, returns, QC sampling and master data, VAS/kitting, cross-docking, consignment VMI and production/MES issues.
+Split from a monolith into **8 Spring Cloud services** with **131 master tables + 16 tables in a separate `wms_inventory` database**, **16 versioned SQL migrations**, and **63 Vue pages** organized into **16 business domains**. It covers receiving and put-away, allocation/picking/shipping, stocktaking, inter-warehouse transfer, returns, QC sampling and master data, VAS/kitting, cross-docking, consignment VMI and production/MES issues.
 
 <img src="docs/evidence/ui/首页工作台.png" width="70%" alt="Dashboard: inventory overview and workflow navigation">
 
 <img src="docs/evidence/v3.1/PDA扫码作业.png" width="25%" alt="PDA scanning: four-way error prevention">
 
+## Core loop & invariants
+
+| Invariant | Where it lives | How it is proven |
+|---|---|---|
+| **Single inventory write entry**: all stock changes go through `InventoryCoreService` and write `wms_inventory_txn` | `wms-inventory` | `qty_after - qty_before = qty_change` on every row; `node scripts/reconcile.mjs` reconciles business keys against ledger sums |
+| **Idempotency before business checks**: replay `requestId` before status/quantity validation | `WmsIdempotentServiceImpl` + V5.5/V6.0 wrappers | Duplicate submits, callback redeliveries and offline sync replay the same result |
+| **Compensable eventual consistency**: half message → local transaction → delivery, idempotent DLQ replay | RocketMQ TX messages + `V40OutboxService` | `bash scripts/backup-drill.sh`: break → detect → restore with 0 diff; 100/150 and 500 concurrency tests |
+| **Fail-closed permissions + SQL-level owner isolation** | `PermissionChecker` / `V51~V60ApiPerms`, `OwnerScopeInterceptor` | Unauthorized reads 403, writes `40001`; `/internal/**` uses HMAC-SHA256 + nonce |
+| **19-digit snowflake IDs stay strings** end-to-end | `LongIdJacksonConfig` + explicit `String.valueOf(id)` in Map responses | No precision loss in edit dialogs, master-detail saves or PDA task pool |
+
 ## Highlights
+
+**Production core (V1.0 ~ V5.4, covered by the mainline gate)**
 
 | Capability | Why it matters |
 |---|---|
-| **Single inventory write entry + FEFO** | All stock changes go through `InventoryCoreService` and write `wms_inventory_txn`; batches are allocated by expiry date |
+| **Single inventory write entry + FEFO** | All stock changes go through `InventoryCoreService` and write `wms_inventory_txn`; batches are allocated by expiry date (FIFO/FEFO switchable in V6.0) |
 | **Transactional messages + incremental reconciliation** | No XA; local transactions and RocketMQ transactional messages keep stock consistent, with reconciliation and adjustment endpoints |
 | **PDA four-way scan check** | SKU / location / batch / quantity must all match, otherwise zero writes; offline sync is idempotent |
 | **Multi-owner SQL-level isolation** | Five-dimensional stock key plus MyBatis `OwnerScopeInterceptor`; unauthorized reads return 403 and writes `40001` |
 | **Reverse logistics & QC closed loop** | Returns, disposal and QC sampling/freeze/concession approval keep stock conserved and traceable |
-| **One-command quality gate** | `scripts/verify.sh --ci` runs DB init, build, e2e, reconciliation, UI checks, backup drill and negative tests |
+| **VAS, cross-docking & consignment** | Work-order completion gate, kitting/de-kitting, cross-dock virtual lane, `owner_type` SQL-level isolation and MES double idempotency |
+| **A4 printing & name resolution** | Unified A4 print for all documents; foreign keys render business names instead of raw IDs |
+
+**Scenario extensions (V5.5 ~ V6.0)**
+
+| Version | Capability | Delivery scope |
+|---|---|---|
+| **V5.5 Integration & notifications** | Seven partner adapter families (ERP/OMS/TMS/SRM/ecommerce/store/SOAP), three-layer idempotency, PULL/ACK callback redelivery, simulated mail/SMS channels, supplier/customer returns | Demonstration scope (no real partners or gateways); 309/309 API + 49/49 UI assertions |
+| **V5.6 Industry & hardware** | Device registry and simulated utilization, voice/PTL/RFID/scale/put-to-light simulation, cold-chain alerts, hazardous-material rules, 2D location map | Simulated scope; standalone verification 176/176 API + 63/63 UI, not in mainline gate |
+| **V6.0 Rules & strategy engine** | 12 configurable rules with zero-DDL column-to-row layout, FIFO/FEFO switching, append-only decision log, tiered billing | Mainline gate; 328/328 API + 43/43 UI assertions |
 
 ## Quick Start
 
@@ -47,9 +68,9 @@ mvn package -DskipTests
 bash scripts/cloud-up.sh --with-web          # http://127.0.0.1:9040
 ```
 
-**Expected result**: gateway on `8100`, frontend on `9040`; open <http://127.0.0.1:9040> and log in with `admin / admin123` to see the dashboard.
+**Expected result**: Nacos `8848`, gateway `8100`, six business services `8141~8146`, frontend `9040`; open <http://127.0.0.1:9040> and log in with `admin / admin123` to see the dashboard.
 
-> ⚠️ Run `cloud-up.sh` in the foreground of your own terminal. On multi-NIC machines add `--spring.cloud.nacos.discovery.ip=127.0.0.1`. Credentials are injected by the script or environment variables — never committed.
+> ⚠️ Run `cloud-up.sh --with-web` in the foreground of your own terminal. On multi-NIC machines add `--spring.cloud.nacos.discovery.ip=127.0.0.1`. Credentials are injected by the script or environment variables — never committed.
 
 ## Architecture
 
@@ -64,15 +85,25 @@ flowchart TB
   INB & OUT & PDA -- "HMAC-signed Feign /internal/**" --> INV
   INB & OUT -. "RocketMQ TX messages" .-> MQ[(RocketMQ 5.3.1)]
   MQ -. "idempotent apply" .-> INV
-  SRV --> DB[(MySQL 8 · wms_warehouse)]
-  INV --> INVDB[(MySQL 8 · wms_inventory)]
+  SRV --> DB[(MySQL 8 · wms_warehouse · 131 tables)]
+  INV --> INVDB[(MySQL 8 · wms_inventory · 16 tables)]
 ```
+
+## Quality gate
+
+| Check | Current result |
+|---|---|
+| `bash scripts/verify.sh --ci --skip-build --with-ui` | **VERIFY PASS**, 23 stages (1285s) |
+| API e2e assertions | **5979/5979** |
+| UI walkthrough | **40/40 pages, 45 screenshots, zero console errors**; dropdown/master-detail 34/34 |
+| V5.6 standalone | **176/176 API + 63/63 UI** (simulated scope) |
+| Backup drill / negative test | Break → detect → restore with **0 diff**; mutated assertion fails the gate |
 
 ## Docs
 
 | Doc | Content |
 |---|---|
-| [CHANGELOG.md](docs/CHANGELOG.md) | Version history V1.0 → V5.4, implementation details and fixes |
+| [CHANGELOG.md](docs/CHANGELOG.md) | Version history V1.0 → V6.0, implementation details and fixes |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, topology, authentication and tech stack |
 | [DESIGN.md](docs/DESIGN.md) | Consistency boundaries, idempotency and state machines |
 | [VERIFICATION.md](docs/VERIFICATION.md) | e2e commands, assertion counts and verification evidence |
