@@ -26,6 +26,9 @@
 | V6.2 | 2027-01-02 | 可观测性与运维韧性 | 4 张主库表（链路跨度/慢 SQL/死信重放/告警静默）；链路树还原、慢 SQL 阈值与 TopN、死信幂等重放、告警状态机与静默窗口、健康分与只追加处置工单；`V62ApiPerms` fail-closed；前端「可观测性与运维」三页（442/442 接口 + 74/74 UI 断言，全程零库存数量写入） |
 | V7.0 | 2027-01-02 | 经营分析与开放平台治理 | 5 张主库表（指标快照/报表订阅/密钥轮换历史/限流策略/SLA 统计）；7 项统一指标字典（单一库存口径）、幂等快照重算与多维看板、订阅模拟异步生成、密钥轮换与宽限期、限流策略热更新零 DDL、`*`/前缀策略优先级评分与 SLA；`V70ApiPerms` fail-closed；前端「经营分析与开放平台」三页（400/400 接口 + 69/69 UI 断言） |
 | V7.1 | 2027-01-02 | 入库补强 · 出库履约 · 库存健康度 | 11 张主库表（容差规则/决策日志/收货差异/上架覆盖、承诺时效/时效口径/超时日志/短拣补拣/缺货关闭、健康度日快照/补货建议）；容差 SKU 与供应商同时命中取更严格者、只追加决策日志、差异 `OPEN→HANDLED→CLOSED`；承诺时效最小口径命中与 `NORMAL→AT_RISK→BREACHED`、补拣 `CREATED→ASSIGNED→DONE` 与缺货关闭不改订单状态；健康度评分/日快照与补货建议闭环（只生成 `CREATED` 补货任务）；三族权限 fail-closed；前端入库四页/出库三页/库存三页（424/424 接口 + 53/53 UI 断言，全程零库存数量写入） |
+| V8.0 | 2027-01-02 | 维度收口：多组织 / 包装换算 / SN 规则 | `wms_org` 补列、`sys_user_org`、`wms_sku_pack_conv`、`wms_sn_rule`；单层组织与按 org fail-closed、`/internal/org/scope` HMAC 签名、包装换算三档兜底（SKU 专属→SKU 0 通用→包装单位）且主数据与入库侧同口径、MOD10/MOD0 SN 规则与生成/分配/校验（少扫多扫重复未登记串 SKU 全拦截）；前端三页（201/201 接口断言，零库存数量写入） |
+| V8.1 | 2027-01-02 | 单据级追溯 | 零 DDL；入库 5 节点 / 出库 6 节点只读聚合、时间窗默认 90 天硬上限 180 天、空集语义避免越权探测、流水分页新增 `refOrderNo`/`txnType` 精确过滤；补齐 `wms:v8.1:inbound`/`wms:v8.1:outbound` 按钮权限种子；前端一页（103/103 接口断言，`readOnly=true`、零库存写入） |
+| V8.2 | 2027-01-02 | 盘点差异审核闭环 | `wms_stocktake_diff_reason`/`wms_stocktake_diff`/`wms_stocktake_adjust` + 审批流 `wms_stocktake_diff`；原因码字典、差异行快照、提交/通过/驳回状态机与审批轨迹、`40821` 未审拦截、旧 `confirm` 守门、解冻后经 `InventoryCoreService` 生成调整单并写 `ADJUST` 流水、报表 `dimension=REASON` 与 `summary.diffRate`；前端两页（127/127 接口 + 64/64 V8 UI 断言；审核只改状态、调账才动库存） |
 
 ## 实现细节（按版本）
 
@@ -371,7 +374,22 @@ bash scripts/verify.sh --ci --skip-build --with-ui   # 13 环节门禁（含 UI 
 - 前端 `views/v71_{inbound,outbound,inventory}/` 共 10 页与 2 份 `api.js`，挂接 `/v71` 路由并按 10 大业务域归组；验证：`e2e-v71-inbound.mjs` **162/162**、`e2e-v71-outbound.mjs` **144/144**、`e2e-v71-inventory.mjs` **118/118**、`e2e-v71-ui.mjs` **53/53**，页面巡检 **59/59 页 64 张截图 console 零 error**。
 - 实测修复：菜单 path 冲突（出库 `/v71/fulfillment-board`、库存 `/v71/health-board`）与组件大小写；容差 `resolveRule` 从 SKU 直接优先改最严格优先；幂等回放 `stringifyIds` 防 19 位雪花 ID 精度丢失；看板 `statsSummary` 补 `diffArgs`；补拣 `allowedActions`/`allowedTargets` 动作名与目标状态分离；缺货关闭放行 `repickNo` 且 `update_by` 写 `UserContext.getUserId()`；e2e 幂等回放复用同一 `requestId`、DECIMAL 数值比较与 `source=SCORE/SHORTAGE` 口径对齐。
 
+## V8.0 / V8.1 / V8.2 维度收口 · 单据级追溯 · 盘点差异审核（2027-01-02）
+
+需求/设计/计划见 `docs/requirements|docs/design|docs/plans` 对应 V8 文档，迁移 `docs/sql/V8.0__org_pack_sn.sql` / `V8.1__doc_trace.sql` / `V8.2__stocktake_diff_approval.sql`。
+
+- **V8.0 维度收口**：`wms_org` 补列、`sys_user_org`、`wms_sku_pack_conv`、`wms_sn_rule`；单层组织 `parent_id=0` 与按 org fail-closed 过滤、`/internal/org/scope` HMAC 服务间签名；包装换算 SKU 专属 → SKU 0 通用 → `wms_pack_unit` 三档兜底且主数据 `pack-conv/resolve` 与入库侧 `pack/preview` 同口径；SN 规则 MOD10/MOD0 与生成/分配/校验（少扫、多扫、重复、未登记、串 SKU、VOID、已绑他单全部拦截）。接口 e2e **201/201**，零库存数量写入。
+- **V8.1 单据级追溯**：零 DDL 只读聚合既有表，入库 5 节点 / 出库 6 节点；时间窗默认 90 天硬上限 180 天、节点上限默认 500 硬上限 2000、单节点 SN 上限 100；单据不存在或越权统一返回 `code=200` + `nodeCount=0` + `emptyReason` 中文说明避免越权探测；既有流水分页新增可选 `refOrderNo`/`txnType` 精确过滤。接口 e2e **103/103**，`readOnly=true`、零库存写入。
+- **V8.2 盘点差异审核闭环**：`wms_stocktake_diff_reason`/`wms_stocktake_diff`/`wms_stocktake_adjust` 三表 + 审批流 `flow_code=wms_stocktake_diff`（`status_col=approval_status`）；业务状态 `NEW/REASONED/SUBMITTED/APPROVED/REJECTED/ADJUSTED/VOID`；提交/通过/驳回只改状态与原因码（`inventoryWrites=0`），仅 `diff/adjust` 解冻后经 `InventoryCoreService` 调库存并写 `ADJUST` 流水；旧 `WmsStocktakeBizServiceImpl#confirm` 加守门 `assertLegacyConfirmAllowed` 防绕过；报表新增 `dimension=REASON` 与 `summary.diffRate`。接口 e2e **127/127**。
+- 前端 `views/v80_master/` 3 页、`v81_trace/` 1 页、`v82_stocktake/` 2 页挂接 `/v80`~`/v82` 路由并按 10 大业务域归组，**菜单不带版本前缀**；V8 UI 交互 e2e **64/64**，全量页面巡检 **65/65 页 70 张截图、console 零 error**，`reconcile.mjs` 0 差异。
+- 实测修复：`V80MasterService#doc/bind` 与 `V82StocktakeDiffService` 把 `bigint` 审计列 `create_by/update_by` 误写用户名字符串 → 统一写 `UserContext.getUserId()`（`submit_by`/`audit_by` 保持 `varchar` 用户名）；`idempotent()` 首次调用补 `replayed=false`；`diffAdjust` 的未审计数从 `pendingDiffCount`（含 APPROVED）拆出 `unreviewedDiffCount`，避免「审核通过永远无法生成调整单」；`V82InvBridge.adjustTxnExists` 从不存在的 `ref_no`/`inventory_id` 改为 `ref_order_no` + 库存维度键；V8.1 补齐 `wms:v8.1:inbound`/`wms:v8.1:outbound` 按钮权限种子。
+
 ## 更新记录
+
+- 2027-01-02 V8.0 / V8.1 / V8.2 验证闭环：
+  - 三份幂等迁移应用后主库 156 → **162 表**、库存库 16 表、`schema_version` 27 条，6 条菜单与角色授权同步；
+  - 主线门禁接口 e2e 7602 → **8033**（+201/+103/+127），页面交互 59 → **65 页 70 张截图**（V8 UI 64/64），门禁 26 → **29 环节**；
+  - 关键不变量保持：库存唯一写入口 `InventoryCoreService`、幂等先于业务校验、权限 fail-closed、雪花 ID 字符串、只追加表无 `deleted`、迁移幂等；`reconcile.mjs` 0 差异。
 
 - 2027-01-02 V7.1 入库补强 · 出库履约 · 库存健康度：
   - 三份幂等迁移应用后主库 145 → **156 表**、库存库 16 表、`schema_version` 24 条；

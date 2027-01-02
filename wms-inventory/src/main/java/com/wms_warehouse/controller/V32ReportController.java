@@ -103,8 +103,10 @@ public class V32ReportController {
     public Result<Map<String, Object>> stocktakeReport(
             @RequestParam(value = "warehouseId", required = false) Long warehouseId,
             @RequestParam(value = "from", required = false) String from,
-            @RequestParam(value = "to", required = false) String to) {
-        return Result.ok(reportService.stocktakeReport(warehouseId, from, to));
+            @RequestParam(value = "to", required = false) String to,
+            @RequestParam(value = "dimension", required = false) String dimension) {
+        // V8.2：dimension 可选（REASON=附带原因分布），不传时返回结构与既有完全一致
+        return Result.ok(reportService.stocktakeReport(warehouseId, from, to, dimension));
     }
 
     @GetMapping("/wms_inventory/reports/stocktake/export")

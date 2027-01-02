@@ -212,6 +212,36 @@ const routes = [
       { path: 'health-board', name: 'V71HealthBoard', component: () => import('@/views/v71_inventory/board.vue'), meta: { title: '健康看板' } }
     ]
   },
+  {
+    // V8.0 维度收口：多组织 / 包装换算 / 序列号规则与分配
+    path: '/v80',
+    component: Layout,
+    meta: { title: '维度收口' },
+    children: [
+      { path: 'org', name: 'V80MasterOrg', component: () => import('@/views/v80_master/org.vue'), meta: { title: '组织主数据' } },
+      { path: 'pack-conv', name: 'V80MasterPackConv', component: () => import('@/views/v80_master/pack-conv.vue'), meta: { title: '包装换算' } },
+      { path: 'sn-rule', name: 'V80MasterSnRule', component: () => import('@/views/v80_master/sn-rule.vue'), meta: { title: '序列号规则' } }
+    ]
+  },
+  {
+    // V8.1 单据级追溯：入库 5 节点 / 出库 6 节点只读聚合
+    path: '/v81',
+    component: Layout,
+    meta: { title: '单据级追溯' },
+    children: [
+      { path: 'trace', name: 'V81TraceIndex', component: () => import('@/views/v81_trace/index.vue'), meta: { title: '单据级追溯' } }
+    ]
+  },
+  {
+    // V8.2 盘点差异审核闭环：原因码 / 差异审核 / 调整单
+    path: '/v82',
+    component: Layout,
+    meta: { title: '盘点差异审核' },
+    children: [
+      { path: 'stocktake-diff', name: 'V82StocktakeDiff', component: () => import('@/views/v82_stocktake/diff.vue'), meta: { title: '盘点差异审核' } },
+      { path: 'stocktake-reason', name: 'V82StocktakeReason', component: () => import('@/views/v82_stocktake/reason.vue'), meta: { title: '差异原因码配置' } }
+    ]
+  },
   ...genRoutes
 ]
 

@@ -16,6 +16,7 @@ import com.wms_warehouse.entity.WmsInventoryLock;
 import com.wms_warehouse.entity.WmsStocktakeItem;
 import com.wms_warehouse.entity.WmsStocktakeOrder;
 import com.wms_warehouse.service.InventoryCoreService;
+import com.wms_warehouse.service.V82StocktakeDiffService;
 import com.wms_warehouse.common.idempotent.WmsIdempotentService;
 import com.wms_warehouse.service.WmsInventoryLockService;
 import com.wms_warehouse.service.WmsInventoryService;
@@ -73,6 +74,10 @@ public class WmsStocktakeBizServiceImpl implements WmsStocktakeBizService {
 
     @Autowired
     private WmsIdempotentService idempotentService;
+
+    /** V8.2：盘点差异审核闭环的守门（只读校验，不改任何状态） */
+    @Autowired
+    private V82StocktakeDiffService v82StocktakeDiffService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -229,6 +234,10 @@ public class WmsStocktakeBizServiceImpl implements WmsStocktakeBizService {
             return replay;
         }
         DocStateMachine.require(DocStateMachine.STOCKTAKE, order.getStatus(), "确认调整", "FROZEN");
+
+        // V8.2 接入点：该盘点单一旦有差异行（走「差异→原因码→审批→调整」闭环），旧端点不得再解冻+直接调账，
+        // 否则未审差异会动库存、已审差异会被重复调账。没有差异行的盘点单直接放行，旧行为不变。
+        v82StocktakeDiffService.assertLegacyConfirmAllowed(stocktakeId);
 
         // 第一步：先解冻。顺序反了盘亏永远扣不动（扣库存的条件里带着 locked 判定）
         List<WmsInventoryLock> locks = inventoryLockService.list(new LambdaQueryWrapper<WmsInventoryLock>()

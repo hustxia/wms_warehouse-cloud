@@ -27,7 +27,8 @@ export const BUSINESS_GROUPS = [
       { path: '/v70/metrics', title: '经营指标' },
       { path: '/v32/reports', title: '运营报表' },
       { path: '/v70/subscription', title: '报表订阅' },
-      { path: '/v40/billing-trace', title: '账单与追溯' }
+      { path: '/v40/billing-trace', title: '账单与追溯' },
+      { path: '/v81/trace', title: '单据级追溯' }
     ]
   },
   {
@@ -43,7 +44,10 @@ export const BUSINESS_GROUPS = [
       { path: '/wms_warehouse/other/wms_owner/list', title: '货主管理' },
       { path: '/wms_warehouse/product/wms_sku/list', title: '商品 SKU' },
       { path: '/v52/master', title: '主数据基座' },
-      { path: '/v33/import', title: '主数据导入' }
+      { path: '/v33/import', title: '主数据导入' },
+      { path: '/v80/org', title: '组织主数据' },
+      { path: '/v80/pack-conv', title: '包装换算' },
+      { path: '/v80/sn-rule', title: '序列号规则' }
     ]
   },
   {
@@ -112,7 +116,9 @@ export const BUSINESS_GROUPS = [
       { path: '/wms_warehouse/stock/wms_stocktake_item/list', title: '盘点明细' },
       { path: '/v41/transfer', title: '仓间调拨单' },
       { path: '/v41/transit', title: '在途库存' },
-      { path: '/v41/diff', title: '调拨差异' }
+      { path: '/v41/diff', title: '调拨差异' },
+      { path: '/v82/stocktake-diff', title: '盘点差异审核' },
+      { path: '/v82/stocktake-reason', title: '差异原因码配置' }
     ]
   },
   {
