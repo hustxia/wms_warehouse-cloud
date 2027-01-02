@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>WMS V6.2 效果图 · 可观测性与运维韧性（链路与慢SQL / 死信与处置 / 告警与看板）</title>
+<style>
+:root{--app-primary:#e1251b;--app-primary-soft:rgba(225,37,27,.09);--bg:#f5f7fb;--line:#edf0f6;--text:#1f2937;--sub:#8a94a6;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;}
+body{background:var(--bg);color:var(--text);font-size:13px;}
+.sheet{max-width:1280px;margin:0 auto;padding:18px 20px 40px;}
+.sheet-title{display:flex;align-items:center;gap:10px;margin:22px 0 10px;color:#4b5563;font-weight:700;font-size:14px;}
+.sheet-title:first-child{margin-top:0;}
+.sheet-title i{width:6px;height:16px;border-radius:3px;background:var(--app-primary);display:inline-block;}
+.sheet-title small{color:var(--sub);font-weight:400;margin-left:auto;}
+.layout{display:flex;min-height:420px;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:14px;}
+.sider{width:212px;background:#fff;border-right:1px solid var(--line);padding:0 10px;flex:0 0 212px;}
+.brand{display:flex;align-items:center;gap:10px;height:56px;border-bottom:1px solid #f0f3f9;}
+.brand-mark{width:32px;height:32px;line-height:32px;text-align:center;border-radius:9px;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--app-primary),#ff6a3d);}
+.brand-name{font-size:14px;font-weight:700;}.brand-sub{font-size:10px;color:#a5aec4;letter-spacing:2px;}
+.menu-group{margin:14px 8px 6px;font-size:12px;color:var(--sub);}
+.menu-item{padding:9px 12px;border-radius:8px;color:#4b5563;margin-bottom:2px;}
+.menu-item.active{background:var(--app-primary-soft);color:var(--app-primary);font-weight:600;}
+.main{flex:1;padding:14px 18px;min-width:0;}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.crumb{font-size:16px;font-weight:700;}.crumb span{font-size:12px;color:var(--sub);font-weight:400;margin-left:10px;}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px;}
+.card h3{font-size:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
+.card h3 small{font-size:11px;color:var(--sub);font-weight:400;}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center;}
+.filters input,.filters select{height:30px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#4b5563;background:#fff;min-width:118px;}
+.filters input::placeholder{color:#b6bfd0;}
+.filters .note{font-size:11px;color:var(--sub);}
+.btn{border:none;border-radius:8px;padding:7px 14px;background:var(--app-primary);color:#fff;cursor:pointer;font-size:12px;}
+.btn.ghost{background:#fff;color:#4b5563;border:1px solid #e2e7f0;}
+.btn.soft{background:var(--app-primary-soft);color:var(--app-primary);}
+table{width:100%;border-collapse:collapse;}
+th{background:#fafbfe;color:var(--sub);font-weight:500;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:12px;}
+td{padding:10px;border-bottom:1px solid #f4f6fb;font-size:12px;white-space:nowrap;vertical-align:top;}
+.num{font-variant-numeric:tabular-nums;}
+.sub{color:var(--sub);font-size:11px;}
+.r{text-align:right;}
+.tag{display:inline-block;padding:2px 9px;border-radius:6px;font-size:11px;}
+.t-blue{background:#eef4ff;color:#3b6fd4;}.t-green{background:#e9f9ef;color:#1a9e54;}.t-red{background:var(--app-primary-soft);color:var(--app-primary);}
+.t-orange{background:#fff4e6;color:#d97b12;}.t-gray{background:#f1f3f8;color:#8a94a6;}.t-purple{background:#f0edff;color:#6b4fd8;}
+.link{color:var(--app-primary);margin-right:10px;cursor:pointer;white-space:nowrap;}
+.link.danger{color:#d9534f;}.link.muted{color:#a5aec4;}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin-bottom:12px;font-size:13px;color:#64748b;}
+.tabs span{padding:6px 0;cursor:pointer;}
+.tabs span.on{color:var(--app-primary);font-weight:600;border-bottom:2px solid var(--app-primary);}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px;}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;}
+.kpi label{font-size:12px;color:var(--sub);}.kpi b{display:block;font-size:22px;margin-top:6px;font-variant-numeric:tabular-nums;}
+.kpi small{color:var(--sub);font-size:11px;margin-left:4px;font-weight:400;}
+.kpi.hl b{color:var(--app-primary);}
+.dialog{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;}
+.dialog h3{font-size:14px;margin-bottom:12px;display:flex;justify-content:space-between;}
+.form{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 14px;}
+.field label{display:block;font-size:12px;color:var(--sub);margin-bottom:4px;}
+.field label i{color:var(--app-primary);font-style:normal;margin-right:2px;}
+.field input,.field select{width:100%;height:32px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#374151;background:#fff;}
+.field.wide{grid-column:span 2;}
+.dialog-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
+.hint{font-size:12px;color:var(--sub);line-height:1.8;}
+.tip{background:#f1f5f9;border-radius:8px;padding:8px 10px;font-size:12px;color:#475569;margin-bottom:10px;}
+.alert{display:flex;gap:8px;align-items:flex-start;border-radius:8px;padding:9px 12px;font-size:12px;margin-top:6px;}
+.alert.ok{background:#e9f9ef;color:#1a9e54;}
+.alert.err{background:var(--app-primary-soft);color:var(--app-primary);}
+.dialog-prev{margin-top:12px;}
+.dialog-prev .sheet-title{margin-top:0;}
+@media print{
+  body{background:#fff;}
+  .sider,.filters,.tabs,.btn,.dialog-foot{display:none !important;}
+  .layout{border:none;}.card{border:1px solid #ddd;}
+  @page{size:A4;margin:12mm;}
+}
+</style>
+<body>
+<div class="sheet">
+
+<!-- ============ 页面一：链路与慢SQL ============ -->
+<div class="sheet-title"><i></i>页面一：链路与慢SQL <small>traceId 检索 · 链路树还原 · 阈值与 TopN · 只读 CSV 导出</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">OBSERVABILITY</div></div></div>
+    <div class="menu-group">可观测性 V6.2</div>
+    <div class="menu-item active">V6.2 链路与慢SQL</div>
+    <div class="menu-item">V6.2 死信与处置</div>
+    <div class="menu-item">V6.2 告警与看板</div>
+    <div class="menu-group">策略引擎 V6.0</div><div class="menu-item">V6.0 策略配置</div>
+  </aside>
+  <div class="main">
+    <div class="topbar"><div class="crumb">可观测性 / 链路与慢SQL<span>不写库存数量</span></div><span class="sub">admin · 权限 wms:v6:trace</span></div>
+    <div class="kpis">
+      <div class="kpi hl"><label>跨度总数</label><b>3</b><small>按范围只读聚合</small></div>
+      <div class="kpi"><label>P95 耗时</label><b>120<small>ms</small></b><small>链路跨度统计</small></div>
+      <div class="kpi"><label>错误率</label><b>0.00<small>%</small></b><small>含 errorMsg 的跨度</small></div>
+      <div class="kpi"><label>慢 SQL 分组</label><b>3</b><small>按 sql_hash 聚合</small></div>
+    </div>
+    <div class="card">
+      <div class="tabs"><span class="on">链路跨度</span><span>慢 SQL 登记</span><span>阈值与健康快照</span></div>
+      <div class="filters">
+        <input placeholder="traceId" value="V62-SEED-TRACE">
+        <select><option>wms-gateway</option><option>wms-inventory</option></select>
+        <input placeholder="路径关键字">
+        <button class="btn">查询</button><button class="btn ghost">重置</button>
+        <button class="btn soft">还原链路树</button><button class="btn ghost">登记跨度</button><button class="btn ghost">导出CSV</button>
+      </div>
+      <table>
+        <tr><th>跨度ID</th><th>traceId</th><th>spanId</th><th>父spanId</th><th>服务</th><th>方法</th><th>路径</th><th>状态</th><th>耗时ms</th><th>结果</th></tr>
+        <tr><td class="num">620001</td><td>V62-SEED-TRACE</td><td>V62-SEED-SPAN-GW</td><td>—</td><td>wms-gateway</td><td><span class="tag t-blue">GET 查询</span></td><td>/wms_inventory/v62/meta</td><td>200</td><td class="num r">120</td><td><span class="tag t-green">正常</span></td></tr>
+        <tr><td class="num">620002</td><td>V62-SEED-TRACE</td><td>V62-SEED-SPAN-INV</td><td>V62-SEED-SPAN-GW</td><td>wms-inventory</td><td><span class="tag t-blue">GET 查询</span></td><td>/wms_inventory/v62/meta</td><td>200</td><td class="num r">86</td><td><span class="tag t-green">正常</span></td></tr>
+        <tr><td class="num">620003</td><td>V62-SEED-TRACE</td><td>V62-SEED-SPAN-DB</td><td>V62-SEED-SPAN-INV</td><td>wms-inventory</td><td><span class="tag t-orange">SQL 执行</span></td><td>SELECT wms_trace_span</td><td>200</td><td class="num r">54</td><td><span class="tag t-green">正常</span></td></tr>
+      </table>
+      <div class="hint" style="margin-top:8px;">链路树：wms-gateway(120ms) └ wms-inventory(86ms) └ SQL(54ms)，孤儿跨度与环安全处理。</div>
+    </div>
+    <div class="card">
+      <h3>慢 SQL TopN <small>阈值配置在 sys_dict_data（默认 500ms），低于阈值登记拒绝</small></h3>
+      <table>
+        <tr><th>sqlHash</th><th>次数</th><th>平均ms</th><th>P95ms</th><th>累计扫描行</th><th>阈值ms</th></tr>
+        <tr><td>V62-HASH-DLQ-SCAN</td><td class="num">1</td><td class="num r">1250.00</td><td class="num r">1250</td><td class="num r">5100</td><td class="num r">500</td></tr>
+        <tr><td>V62-HASH-ALERT-JOIN</td><td class="num">1</td><td class="num r">920.00</td><td class="num r">920</td><td class="num r">3680</td><td class="num r">500</td></tr>
+        <tr><td>V62-HASH-TRACE-QUERY</td><td class="num">1</td><td class="num r">680.00</td><td class="num r">680</td><td class="num r">1240</td><td class="num r">500</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 页面二：死信与处置 ============ -->
+<div class="sheet-title"><i></i>页面二：死信与运维处置 <small>幂等重放申请 · 只追加审计 · 工单处置留痕</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">OBSERVABILITY</div></div></div>
+    <div class="menu-group">可观测性 V6.2</div>
+    <div class="menu-item">V6.2 链路与慢SQL</div>
+    <div class="menu-item active">V6.2 死信与处置</div>
+    <div class="menu-item">V6.2 告警与看板</div>
+  </aside>
+  <div class="main">
+    <div class="topbar"><div class="crumb">可观测性 / 死信与处置<span>重放只登记台账与结果</span></div><span class="sub">admin · 权限 wms:v6:dlq</span></div>
+    <div class="card">
+      <div class="tabs"><span class="on">死信台账</span><span>重放审计（只追加）</span><span>运维处置工单</span></div>
+      <div class="filters">
+        <select><option>待重放 OPEN</option><option>已重放 REPLAYED</option></select>
+        <input placeholder="消息号 / 业务键">
+        <button class="btn">查询</button><button class="btn ghost">重置</button>
+        <button class="btn soft">申请人工重放</button><button class="btn ghost">导出CSV</button>
+        <span class="note">条件 UPDATE wms_dead_letter OPEN→REPLAYED 影响行数=1，不动库存数量</span>
+      </div>
+      <table>
+        <tr><th>ID</th><th>来源</th><th>消息号</th><th>业务键</th><th>货主</th><th>状态</th><th>失败原因</th><th>重放人</th></tr>
+        <tr><td class="num">1</td><td>OUTBOX</td><td>V62-E2E-EVENT</td><td>OUT-SEED-V62</td><td class="num">1001</td><td><span class="tag t-red">待重放</span></td><td>下游业务键冲突，等待人工核验</td><td>—</td></tr>
+        <tr><td class="num">2</td><td>OPEN_CALLBACK</td><td>V62-SEED-EVENT</td><td>OUT-SEED-V62</td><td class="num">1001</td><td><span class="tag t-green">已重放</span></td><td>回调超时</td><td>admin</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>重放审计（只追加） <small>无 deleted 列 · 无改删端点 · 查询不拼 deleted = 0</small></h3>
+      <table>
+        <tr><th>审计ID</th><th>消息ID</th><th>状态</th><th>重放理由</th><th>申请人</th><th>幂等键</th></tr>
+        <tr><td class="num">620201</td><td>V62-SEED-EVENT</td><td><span class="tag t-green">已交补偿链路</span></td><td>示范：已由既有 MQ 补偿链路受理</td><td>admin</td><td>seed-v62-replay-1</td></tr>
+      </table>
+      <div class="alert ok">库存数量零变更：实际补偿由既有 InventoryCoreService / MQ 补偿链路执行。</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 页面三：告警与看板 ============ -->
+<div class="sheet-title"><i></i>页面三：告警状态机与运维看板 <small>确认 / 升级 / 关闭 · 静默窗口 · P95 与告警分类</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">OBSERVABILITY</div></div></div>
+    <div class="menu-group">可观测性 V6.2</div>
+    <div class="menu-item">V6.2 链路与慢SQL</div>
+    <div class="menu-item">V6.2 死信与处置</div>
+    <div class="menu-item active">V6.2 告警与看板</div>
+  </aside>
+  <div class="main">
+    <div class="topbar"><div class="crumb">可观测性 / 告警与看板<span>集中状态机 + 只读聚合</span></div><span class="sub">admin · 权限 wms:v6:alert</span></div>
+    <div class="kpis">
+      <div class="kpi hl"><label>健康分</label><b>100</b><small>健康</small></div>
+      <div class="kpi"><label>P95 耗时</label><b>120<small>ms</small></b><small>链路跨度</small></div>
+      <div class="kpi"><label>错误率</label><b>0.00<small>%</small></b><small>只读取样</small></div>
+      <div class="kpi"><label>死信积压</label><b>1</b><small>含 MQ 死信</small></div>
+    </div>
+    <div class="card">
+      <div class="tabs"><span class="on">告警事件</span><span>静默窗口</span><span>运维看板</span></div>
+      <div class="filters">
+        <select><option>待确认 OPEN</option><option>已确认 ACK</option><option>已升级 ESCALATED</option><option>已关闭 CLOSED</option></select>
+        <select><option>提示 INFO</option><option>预警 WARN</option><option>严重 CRITICAL</option></select>
+        <button class="btn">查询</button><button class="btn ghost">导出CSV</button>
+        <span class="note">OPEN→ACK→ESCALATED→CLOSED；非法跃迁 40000，条件 UPDATE 影响行数=1</span>
+      </div>
+      <table>
+        <tr><th>ID</th><th>事件编号</th><th>规则类型</th><th>级别</th><th>状态</th><th>静默</th><th>允许动作</th><th>操作</th></tr>
+        <tr><td class="num">1</td><td>AE-20270102-0001</td><td>OUT_OF_STOCK</td><td><span class="tag t-red">严重</span></td><td><span class="tag t-red">待确认</span></td><td><span class="tag t-green">未静默</span></td><td>确认</td><td><span class="link">处置</span><span class="link">详情</span></td></tr>
+        <tr><td class="num">2</td><td>AE-20270102-0002</td><td>TASK_TIMEOUT</td><td><span class="tag t-orange">预警</span></td><td><span class="tag t-orange">已确认</span></td><td><span class="tag t-orange">已静默</span></td><td>升级 / 关闭</td><td><span class="link">处置</span><span class="link">详情</span></td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>静默窗口创建与生效判定 <small>ACTIVE / CANCELLED · NOW() 落在窗口内且 alertCode/仓库/货主匹配</small></h3>
+      <div class="form">
+        <div class="field"><label><i>*</i>告警码(*全部)</label><input value="*"></div>
+        <div class="field"><label>仓库ID(0=全部)</label><input value="1001"></div>
+        <div class="field"><label>货主ID(0=全部)</label><input value="0"></div>
+        <div class="field"><label><i>*</i>开始时间</label><input value="2027-01-02 09:00:00"></div>
+        <div class="field wide"><label><i>*</i>结束时间</label><input value="2027-01-02 10:00:00"></div>
+        <div class="field wide"><label><i>*</i>静默理由</label><input value="计划内维护窗口"></div>
+      </div>
+      <div class="dialog-foot"><button class="btn ghost">生效判定</button><button class="btn">创建静默</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="dialog-prev">
+  <div class="sheet-title"><i></i>关键交互弹窗与口径对照 <small>状态中文穷举 · A4 打印兼容</small></div>
+  <div class="dialog">
+    <h3>弹窗一：告警状态机处置 <small>非法跃迁拒绝</small></h3>
+    <div class="form">
+      <div class="field"><label>动作</label><select><option>确认 ACK</option><option>升级 ESCALATE</option><option>关闭 CLOSE</option></select></div>
+      <div class="field"><label>仓库ID（可选）</label><input value="1001"></div>
+      <div class="field wide"><label>处置理由</label><input value="已核实并交运维处置工单跟进"></div>
+    </div>
+    <div class="alert err">拒绝示例：CLOSED → ACK、OPEN → ESCALATE 均返回 HTTP 200 + body.code=40000，wms_request_log 占位手工清除可重试。</div>
+    <div class="dialog-foot"><button class="btn ghost">取消</button><button class="btn">执行处置</button></div>
+  </div>
+</div>
+
+</div>
+</body>
+</html>
