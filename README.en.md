@@ -1,8 +1,10 @@
-# wms_warehouse-cloud
+# wms_warehouse-cloud · Open-Source WMS Microservices
 
-**Open-source WMS microservices · inventory you can prove is correct**
+**Spring Boot 3 + Spring Cloud + Nacos + RocketMQ + Vue · inventory you can prove is correct**
 
 [中文](README.md) | [English](README.en.md)
+
+> Keywords: WMS, warehouse management system, inventory management, multi-owner isolation, FEFO, batch & serial traceability, receiving & put-away, wave picking, stocktake difference approval, Java 21, Spring Boot 3, Spring Cloud Alibaba, Nacos, RocketMQ transactional messages, MyBatis-Plus, Vue, microservices
 
 📌 [What it is](#what-it-is) · [Core loop & invariants](#core-loop--invariants) · [Functional Modules](#functional-modules) · [Highlights](#highlights) · [Quick Start](#quick-start) · [Architecture](#architecture) · [Quality gate](#quality-gate) · [Docs](#docs) · [Contributing](#contributing) · [Author & Contact](#author--contact) · [License](#license)
 
@@ -14,13 +16,13 @@
 >
 > Not another CRUD demo: a single inventory write entry, FEFO batch allocation, RocketMQ transactional messages, HMAC-signed internal APIs, SQL-level multi-owner isolation, PDA scanning checks, reverse logistics and QC closed loops, value-added services and consignment isolation, plus a configurable strategy engine — guarded by **8,033 end-to-end assertions and a 29-stage CI gate**.
 
+**Why star it**: ① a single inventory write entry whose ledger identity is provable by `reconcile.mjs`; ② one-command startup for 8 services, dual databases and 83 Vue function pages with full documentation; ③ every release ships reproducible e2e assertions and real browser screenshots.
+
 ## What it is
 
 Split from a monolith into **8 Spring Cloud services** with **162 master tables + 16 tables in a separate `wms_inventory` database**, versioned SQL migrations, and **83 Vue function pages** organized into **10 business domains**. It covers receiving and put-away, allocation/picking/shipping, stocktaking, inter-warehouse transfer, returns, QC sampling and master data, VAS/kitting, cross-docking, consignment VMI and production/MES issues.
 
-<img src="docs/evidence/ui/首页工作台.png" width="70%" alt="Dashboard: inventory overview and workflow navigation">
-
-<img src="docs/evidence/v3.1/PDA扫码作业.png" width="25%" alt="PDA scanning: four-way error prevention">
+<img src="docs/evidence/ui/首页工作台.png" width="85%" alt="Dashboard: inventory overview and workflow navigation">
 
 ## Core loop & invariants
 
@@ -34,7 +36,7 @@ Split from a monolith into **8 Spring Cloud services** with **162 master tables 
 
 ## Functional Modules
 
-Sidebar navigation follows the warehouse business flow in **10 business domains / 77 function pages** (source of truth: `wms-web/src/router/menu-groups.js`, route paths unchanged; full per-page list in [WMS-功能清单-业务域版.md](docs/requirements/WMS-功能清单-业务域版.md)):
+Sidebar navigation follows the warehouse business flow in **10 business domains / 83 function pages** (source of truth: `wms-web/src/router/menu-groups.js`, route paths unchanged; full per-page list in [WMS-功能清单-业务域版.md](docs/requirements/WMS-功能清单-业务域版.md)):
 
 | Business domain | Main functions |
 | --- | --- |

@@ -76,9 +76,6 @@
           <button class="h-act" @click="go('/wms_warehouse/outbound/wms_outbound_order/list')">
             <i class="el-icon-upload2"></i> 出库单
           </button>
-          <button class="h-act" @click="go('/pda')">
-            <i class="el-icon-mobile-phone"></i> PDA 作业台
-          </button>
         </div>
       </div>
     </section>
