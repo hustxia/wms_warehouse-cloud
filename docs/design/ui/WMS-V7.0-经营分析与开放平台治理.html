@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>WMS V7.0 效果图 · 经营分析与开放平台治理（经营指标 / 报表订阅 / 开放治理）</title>
+<style>
+:root{--app-primary:#e1251b;--app-primary-soft:rgba(225,37,27,.09);--bg:#f5f7fb;--line:#edf0f6;--text:#1f2937;--sub:#8a94a6;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;}
+body{background:var(--bg);color:var(--text);font-size:13px;}
+.sheet{max-width:1280px;margin:0 auto;padding:18px 20px 40px;}
+.sheet-title{display:flex;align-items:center;gap:10px;margin:22px 0 10px;color:#4b5563;font-weight:700;font-size:14px;}
+.sheet-title:first-child{margin-top:0;}
+.sheet-title i{width:6px;height:16px;border-radius:3px;background:var(--app-primary);display:inline-block;}
+.sheet-title small{color:var(--sub);font-weight:400;margin-left:auto;}
+.layout{display:flex;min-height:430px;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:14px;}
+.sider{width:212px;background:#fff;border-right:1px solid var(--line);padding:0 10px;flex:0 0 212px;}
+.brand{display:flex;align-items:center;gap:10px;height:56px;border-bottom:1px solid #f0f3f9;}
+.brand-mark{width:32px;height:32px;line-height:32px;text-align:center;border-radius:9px;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--app-primary),#ff6a3d);}
+.brand-name{font-size:14px;font-weight:700;}.brand-sub{font-size:10px;color:#a5aec4;letter-spacing:2px;}
+.menu-group{margin:14px 8px 6px;font-size:12px;color:var(--sub);}
+.menu-item{padding:9px 12px;border-radius:8px;color:#4b5563;margin-bottom:2px;}
+.menu-item.active{background:var(--app-primary-soft);color:var(--app-primary);font-weight:600;}
+.main{flex:1;padding:14px 18px;min-width:0;}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.crumb{font-size:16px;font-weight:700;}.crumb span{font-size:12px;color:var(--sub);font-weight:400;margin-left:10px;}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px;}
+.card h3{font-size:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
+.card h3 small{font-size:11px;color:var(--sub);font-weight:400;}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center;}
+.filters input,.filters select{height:30px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#4b5563;background:#fff;min-width:118px;}
+.filters input::placeholder{color:#b6bfd0;}
+.filters .note{font-size:11px;color:var(--sub);}
+.btn{border:none;border-radius:8px;padding:7px 14px;background:var(--app-primary);color:#fff;cursor:pointer;font-size:12px;}
+.btn.ghost{background:#fff;color:#4b5563;border:1px solid #e2e7f0;}
+.btn.soft{background:var(--app-primary-soft);color:var(--app-primary);}
+table{width:100%;border-collapse:collapse;}
+th{background:#fafbfe;color:var(--sub);font-weight:500;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:12px;}
+td{padding:10px;border-bottom:1px solid #f4f6fb;font-size:12px;white-space:nowrap;vertical-align:top;}
+.num{font-variant-numeric:tabular-nums;}
+.sub{color:var(--sub);font-size:11px;}
+.r{text-align:right;}
+.tag{display:inline-block;padding:2px 9px;border-radius:6px;font-size:11px;}
+.t-blue{background:#eef4ff;color:#3b6fd4;}.t-green{background:#e9f9ef;color:#1a9e54;}.t-red{background:var(--app-primary-soft);color:var(--app-primary);}
+.t-orange{background:#fff4e6;color:#d97b12;}.t-gray{background:#f1f3f8;color:#8a94a6;}.t-purple{background:#f0edff;color:#6b4fd8;}
+.link{color:var(--app-primary);margin-right:10px;cursor:pointer;white-space:nowrap;}
+.link.danger{color:#d9534f;}.link.muted{color:#a5aec4;}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin-bottom:12px;font-size:13px;color:#64748b;}
+.tabs span{padding:6px 0;cursor:pointer;}
+.tabs span.on{color:var(--app-primary);font-weight:600;border-bottom:2px solid var(--app-primary);}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px;}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;}
+.kpi label{font-size:12px;color:var(--sub);}.kpi b{display:block;font-size:22px;margin-top:6px;font-variant-numeric:tabular-nums;}
+.kpi small{color:var(--sub);font-size:11px;margin-left:4px;font-weight:400;}
+.kpi.hl b{color:var(--app-primary);}
+.dialog{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;}
+.dialog h3{font-size:14px;margin-bottom:12px;display:flex;justify-content:space-between;}
+.form{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 14px;}
+.field label{display:block;font-size:12px;color:var(--sub);margin-bottom:4px;}
+.field label i{color:var(--app-primary);font-style:normal;margin-right:2px;}
+.field input,.field select{width:100%;height:32px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#374151;background:#fff;}
+.note-box{background:#fff8f7;border:1px solid #fde8e5;color:#b94b42;border-radius:8px;padding:9px 12px;font-size:11px;margin-bottom:12px;}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.wrap{white-space:normal;}
+@media print{@page{size:A4;margin:12mm;}body{background:#fff;}.btn,.filters,.tabs,.sider{display:none!important;}.layout{border:none;}.main{padding:0;}}
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <!-- ============ 页面一：经营指标与多维看板 ============ -->
+  <div class="sheet-title"><i></i>页面一 · 经营指标与多维看板 <small>/v70/metrics　权限点 wms:v7:analytics　菜单 701101</small></div>
+  <div class="layout">
+    <div class="sider">
+      <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">WMS 7.0</div><div class="brand-sub">ANALYTICS</div></div></div>
+      <div class="menu-group">经营分析</div>
+      <div class="menu-item active">经营指标</div>
+      <div class="menu-item">报表订阅</div>
+      <div class="menu-group">开放平台</div>
+      <div class="menu-item">开放治理</div>
+      <div class="menu-group">历史版本</div>
+      <div class="menu-item">策略配置 · V6.0</div>
+      <div class="menu-item">对外集成 · V3.3</div>
+    </div>
+    <div class="main">
+      <div class="topbar"><div class="crumb">V7.0 经营指标与多维看板 <span>统一口径 · 与快照同口径汇总 · A4 打印兼容</span></div><div class="sub">admin / 仓库范围 ALL</div></div>
+      <div class="note-box">口径硬约束：7 项指标统一只读 wms_inventory.wms_inventory_txn 与 wms_inventory.wms_inventory 在库快照，不与单据表分裂；本版不写库存数量。</div>
+      <div class="card">
+        <h3>查询与快照生成 <small>同键幂等重算 · requestId 先判回放</small></h3>
+        <div class="filters">
+          <input placeholder="统计日期(yyyy-MM-dd)" value="2027-01-02">
+          <select><option>全部仓库（1001 华东主仓）</option></select>
+          <select><option>全部货主（1001 货主A）</option></select>
+          <select><option>全部指标（7 项）</option></select>
+          <button class="btn">生成指标快照</button>
+          <button class="btn ghost">查询快照</button>
+          <button class="btn ghost">刷新看板</button>
+          <button class="btn ghost">口径字典</button>
+          <button class="btn soft">导出 CSV</button>
+          <button class="btn ghost">守卫核验</button>
+        </div>
+        <div class="kpis">
+          <div class="kpi hl"><label>吞吐件数 <span class="sub">THROUGHPUT</span></label><b>25<small>件</small></b><div class="sub">SUM · 只读库存流水</div></div>
+          <div class="kpi"><label>平均库龄 <span class="sub">INVENTORY_AGE</span></label><b>58.33<small>天</small></b><div class="sub">AVG · 在库快照</div></div>
+          <div class="kpi"><label>库存周转率 <span class="sub">TURNOVER_RATE</span></label><b>0.1429<small>次</small></b><div class="sub">AVG · 出库/在库</div></div>
+          <div class="kpi"><label>呆滞料数量 <span class="sub">SLOW_MOVING</span></label><b>10<small>件</small></b><div class="sub">SUM · 库龄 ≥ 90 天</div></div>
+          <div class="kpi"><label>人效 <span class="sub">LABOR_EFFICIENCY</span></label><b>25<small>件/人·日</small></b><div class="sub">AVG · 吞吐/操作人数</div></div>
+          <div class="kpi"><label>拣货效率 <span class="sub">PICK_EFFICIENCY</span></label><b>5<small>件/单</small></b><div class="sub">AVG · 拣货件数/笔数</div></div>
+          <div class="kpi"><label>货主账单汇总 <span class="sub">OWNER_BILLING_SUMMARY</span></label><b>3.5<small>元</small></b><div class="sub">SUM · 在库 × 0.10 元/件·天</div></div>
+          <div class="kpi"><label>库存写入 <span class="sub">INVENTORY_WRITES</span></label><b>0<small>次</small></b><div class="sub">只读统计 + 幂等配置</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>指标快照明细 <small>wms_metric_snapshot · 按日/仓库/货主/指标码查询</small></h3>
+        <table>
+          <tr><th>统计日期</th><th>仓库</th><th>货主</th><th>指标编码</th><th class="r">指标值</th><th>单位</th><th>口径公式</th><th>生成时间</th></tr>
+          <tr><td>2027-01-02</td><td>1001</td><td>1001</td><td>THROUGHPUT</td><td class="num r">25</td><td>件</td><td class="wrap">入库正向流水 + 出库负向流水，仅 wms_inventory_txn</td><td>2027-01-02 10:12:03</td></tr>
+          <tr><td>2027-01-02</td><td>1001</td><td>1001</td><td>INVENTORY_AGE</td><td class="num r">58.33</td><td>天</td><td class="wrap">AVG(DATEDIFF(stat_date, production_date))，仅在库快照</td><td>2027-01-02 10:12:03</td></tr>
+          <tr><td>2027-01-02</td><td>1001</td><td>1001</td><td>SLOW_MOVING</td><td class="num r">10</td><td>件</td><td class="wrap">库龄 ≥90 天的在库 SUM(qty_on_hand)</td><td>2027-01-02 10:12:03</td></tr>
+          <tr><td>2027-01-02</td><td>1001</td><td>1001</td><td>OWNER_BILLING_SUMMARY</td><td class="num r">3.5</td><td>元</td><td class="wrap">在库 SUM(qty_on_hand) × 0.10 元/件·天</td><td>2027-01-02 10:12:03</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 页面二：报表订阅与导出任务 ============ -->
+  <div class="sheet-title"><i></i>页面二 · 报表订阅与导出任务 <small>/v70/subscription　权限点 wms:v7:subscription　菜单 701102</small></div>
+  <div class="layout">
+    <div class="sider">
+      <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">WMS 7.0</div><div class="brand-sub">ANALYTICS</div></div></div>
+      <div class="menu-group">经营分析</div>
+      <div class="menu-item">经营指标</div>
+      <div class="menu-item active">报表订阅</div>
+      <div class="menu-group">开放平台</div>
+      <div class="menu-item">开放治理</div>
+    </div>
+    <div class="main">
+      <div class="topbar"><div class="crumb">V7.0 报表订阅与导出任务 <span>模拟异步生成 · 不写库存数量</span></div><div class="sub">状态机条件 UPDATE 影响行数=1</div></div>
+      <div class="card">
+        <h3>订阅任务表单 <small>报表目录统一 8 个 reportCode</small></h3>
+        <div class="filters">
+          <select><option>库龄分析报表 (INVENTORY_AGE)</option><option>周转率报表 (TURNOVER_RATE)</option><option>多维经营看板 (DASHBOARD)</option></select>
+          <select><option>按仓库</option><option>按货主</option><option>全量</option></select>
+          <select><option>每日</option><option>每周</option><option>每月</option></select>
+          <input placeholder="接收人邮箱" value="ops@wms.local">
+          <select><option>CSV</option></select>
+          <button class="btn">保存订阅</button><button class="btn ghost">重置表单</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>任务列表 <small>ENABLED → RUNNING → DONE · ENABLED ⇄ PAUSED</small></h3>
+        <div class="filters">
+          <select><option>全部状态</option><option>已启用</option><option>生成中</option><option>已生成</option><option>已暂停</option></select>
+          <select><option>全部报表</option></select>
+          <input placeholder="接收人">
+          <button class="btn">查询任务</button><button class="btn soft">导出 CSV</button>
+        </div>
+        <table>
+          <tr><th>任务编号</th><th>报表编码</th><th>范围</th><th>粒度</th><th>接收人</th><th>格式</th><th>状态</th><th>最近运行</th><th>生成摘要</th><th>操作</th></tr>
+          <tr><td>V70-SEED-SUB-001</td><td>INVENTORY_AGE</td><td>按仓库</td><td>每日</td><td>ops@wms.local</td><td>CSV</td><td><span class="tag t-green">已启用</span></td><td>2027-01-02 08:00</td><td>模拟生成 7 行 CSV</td><td><span class="link">模拟异步生成</span><span class="link danger">暂停</span></td></tr>
+          <tr><td>V70-SEED-SUB-002</td><td>TURNOVER_RATE</td><td>按货主</td><td>每周</td><td>owner-a@wms.local</td><td>CSV</td><td><span class="tag t-gray">已暂停</span></td><td>—</td><td>—</td><td><span class="link">启用</span></td></tr>
+          <tr><td>V70-SUB-20270102-001</td><td>SLOW_MOVING</td><td>按货主</td><td>每周</td><td>v70@wms.local</td><td>CSV</td><td><span class="tag t-blue">已生成</span></td><td>2027-01-02 10:20</td><td>模拟生成 12 行 CSV</td><td><span class="link muted">状态终态</span></td></tr>
+        </table>
+        <div class="sub" style="margin-top:9px">仅记录任务状态与只读 CSV 摘要，不写 wms_inventory.qty_*；失败占位由 requestId 幂等清理。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 页面三：开放平台治理 ============ -->
+  <div class="sheet-title"><i></i>页面三 · 开放平台治理 <small>/v70/openapi　权限点 wms:v7:openapi　菜单 701103</small></div>
+  <div class="layout">
+    <div class="sider">
+      <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">WMS 7.0</div><div class="brand-sub">OPEN API</div></div></div>
+      <div class="menu-group">经营分析</div>
+      <div class="menu-item">经营指标</div>
+      <div class="menu-item">报表订阅</div>
+      <div class="menu-group">开放平台</div>
+      <div class="menu-item active">开放治理</div>
+    </div>
+    <div class="main">
+      <div class="topbar"><div class="crumb">V7.0 开放平台治理 <span>密钥轮换 / 限流策略 / SLA 与应用健康</span></div><div class="sub">只追加历史 · 零 DDL 热更新</div></div>
+      <div class="tabs"><span class="on">密钥轮换</span><span>限流策略</span><span>SLA 与应用健康</span></div>
+      <div class="card">
+        <h3>执行密钥轮换 <small>旧密钥宽限期 · 历史只追加 · 掩码不回显明文</small></h3>
+        <div class="filters">
+          <select><option>演示 ERP 系统 (APP-DEMO)</option><option>演示 OMS 系统 (APP-OMS)</option></select>
+          <input placeholder="轮换原因" value="季度密钥轮换">
+          <input placeholder="宽限期小时(1~720)" value="48">
+          <button class="btn">执行密钥轮换</button><button class="btn ghost">查询轮换历史</button><button class="btn soft">导出轮换历史 CSV</button>
+        </div>
+        <table>
+          <tr><th>历史ID</th><th>应用编码</th><th>旧密钥掩码</th><th>新密钥掩码</th><th>生效时间</th><th>宽限截止</th><th>轮换原因</th><th>操作人</th></tr>
+          <tr><td>703001</td><td>APP-DEMO</td><td>ak-****-m1</td><td>ak-****-d3</td><td>2026-12-01 00:00</td><td>2026-12-02 00:00</td><td>季度密钥轮换</td><td>admin</td></tr>
+          <tr><td>703002</td><td>APP-OMS</td><td>ak-****-o2</td><td>ak-****-p7</td><td>2027-01-02 10:05</td><td>2027-01-03 10:05</td><td>安全合规轮换</td><td>admin</td></tr>
+        </table>
+        <div class="sub" style="margin-top:9px">wms_open_key_history 无 deleted 列、无改删端点；明文密钥永不进入响应与历史表。</div>
+      </div>
+      <div class="two-col">
+        <div class="card">
+          <h3>限流策略 <small>列转行热更新 · 零 DDL</small></h3>
+          <div class="filters">
+            <select><option>APP-DEMO</option></select>
+            <input placeholder="端点模式" value="/wms/open/inbound*">
+            <input placeholder="最大QPS" value="35">
+            <input placeholder="窗口秒" value="60">
+            <input placeholder="突发" value="6">
+            <button class="btn">保存策略</button><button class="btn ghost">解析生效策略</button>
+          </div>
+          <table>
+            <tr><th>应用</th><th>端点模式</th><th class="r">QPS</th><th class="r">窗口秒</th><th>状态</th><th>操作</th></tr>
+            <tr><td>APP-DEMO</td><td>/wms/open/inbound*</td><td class="num r">35</td><td class="num r">60</td><td><span class="tag t-green">启用</span></td><td><span class="link danger">停用策略</span></td></tr>
+            <tr><td>APP-DEMO</td><td>*</td><td class="num r">60</td><td class="num r">60</td><td><span class="tag t-green">启用</span></td><td><span class="link danger">停用策略</span></td></tr>
+          </table>
+        </div>
+        <div class="card">
+          <h3>SLA 与应用健康 <small>健康分 = SLA×50% + 成功率×20 + 限流15 + 轮换15</small></h3>
+          <div class="filters"><button class="btn">刷新健康分</button><button class="btn ghost">计算 SLA 达成率</button><button class="btn soft">导出 SLA CSV</button></div>
+          <table>
+            <tr><th>应用</th><th>状态</th><th class="r">健康分</th><th>等级</th><th class="r">SLA率%</th><th>操作</th></tr>
+            <tr><td>APP-DEMO</td><td><span class="tag t-green">启用</span></td><td class="num r">99.6</td><td><span class="tag t-green">优秀</span></td><td class="num r">99.20</td><td><span class="link danger">停用应用</span></td></tr>
+            <tr><td>APP-OMS</td><td><span class="tag t-green">启用</span></td><td class="num r">98.2</td><td><span class="tag t-blue">良好</span></td><td class="num r">98.00</td><td><span class="link danger">停用应用</span></td></tr>
+          </table>
+          <div class="sub" style="margin-top:9px">命中明细：total=1000 / success=992 / fail=8 / avg=42.50ms / p95=186.00ms；达成判定按目标 99%。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
