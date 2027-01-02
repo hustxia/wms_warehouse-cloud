@@ -264,7 +264,8 @@ export default {
         taskQty: [{ required: true, message: '请输入任务数量', trigger: 'blur' }],
         pickedQty: [{ required: true, message: '请输入已拣数量', trigger: 'blur' }],
         waveNo: [{ max: 64, message: '波次号长度不能超过64个字符', trigger: 'blur' }],
-        status: [{ required: true, message: '请输入状态', trigger: 'blur' }, { max: 32, message: '状态长度不能超过32个字符', trigger: 'blur' }],      },
+        status: [{ required: true, message: '请输入状态', trigger: 'blur' }, { max: 32, message: '状态长度不能超过32个字符', trigger: 'blur' }],
+      },
       form: defaultForm()
       // <gen:end key="vue-data">
     }

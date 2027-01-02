@@ -264,7 +264,8 @@ export default {
         locationCode: [{ required: true, message: '请输入库位编码', trigger: 'blur' }, { max: 64, message: '库位编码长度不能超过64个字符', trigger: 'blur' }],
         locationType: [{ max: 32, message: '类型长度不能超过32个字符', trigger: 'blur' }],
         isMixed: [{ required: true, message: '请选择是否允许混放', trigger: 'change' }],
-        status: [{ required: true, message: '请选择状态', trigger: 'change' }],      },
+        status: [{ required: true, message: '请选择状态', trigger: 'change' }],
+      },
       form: defaultForm()
       // <gen:end key="vue-data">
     }

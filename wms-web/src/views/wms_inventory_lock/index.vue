@@ -251,7 +251,8 @@ export default {
         lockedQty: [{ required: true, message: '请输入锁定数量', trigger: 'blur' }],
         refOrderNo: [{ max: 64, message: '关联订单号长度不能超过64个字符', trigger: 'blur' }],
         lockType: [{ max: 32, message: '锁定类型长度不能超过32个字符', trigger: 'blur' }],
-        status: [{ required: true, message: '请选择状态', trigger: 'change' }],      },
+        status: [{ required: true, message: '请选择状态', trigger: 'change' }],
+      },
       form: defaultForm()
       // <gen:end key="vue-data">
     }

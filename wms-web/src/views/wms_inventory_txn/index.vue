@@ -282,7 +282,8 @@ export default {
         batchNo: [{ required: true, message: '请输入批次号', trigger: 'blur' }, { max: 64, message: '批次号长度不能超过64个字符', trigger: 'blur' }],
         qtyChange: [{ required: true, message: '请输入变动数量', trigger: 'blur' }],
         refOrderNo: [{ max: 64, message: '关联单据号长度不能超过64个字符', trigger: 'blur' }],
-        remark: [{ max: 255, message: '备注长度不能超过255个字符', trigger: 'blur' }],      },
+        remark: [{ max: 255, message: '备注长度不能超过255个字符', trigger: 'blur' }],
+      },
       form: defaultForm()
       // <gen:end key="vue-data">
     }

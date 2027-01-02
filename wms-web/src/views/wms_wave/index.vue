@@ -204,7 +204,8 @@ export default {
         warehouseId: [{ required: true, message: '请选择', trigger: 'change' }],
         waveType: [{ max: 32, message: '类型长度不能超过32个字符', trigger: 'blur' }],
         orderCount: [{ required: true, message: '请输入订单数量', trigger: 'blur' }],
-        status: [{ required: true, message: '请选择状态', trigger: 'change' }, { max: 32, message: '状态长度不能超过32个字符', trigger: 'blur' }],      },
+        status: [{ required: true, message: '请选择状态', trigger: 'change' }, { max: 32, message: '状态长度不能超过32个字符', trigger: 'blur' }],
+      },
       form: defaultForm()
       // <gen:end key="vue-data">
     }

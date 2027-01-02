@@ -190,7 +190,8 @@ export default {
         zoneCode: [{ required: true, message: '请输入库区编码', trigger: 'blur' }, { max: 32, message: '库区编码长度不能超过32个字符', trigger: 'blur' }],
         zoneName: [{ required: true, message: '请输入库区名称', trigger: 'blur' }, { max: 128, message: '库区名称长度不能超过128个字符', trigger: 'blur' }],
         zoneType: [{ max: 32, message: '类型长度不能超过32个字符', trigger: 'blur' }],
-        status: [{ required: true, message: '请选择状态', trigger: 'change' }],      },
+        status: [{ required: true, message: '请选择状态', trigger: 'change' }],
+      },
       form: defaultForm()
       // <gen:end key="vue-data">
     }

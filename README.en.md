@@ -6,17 +6,17 @@
 
 📌 [What it is](#what-it-is) · [Core loop & invariants](#core-loop--invariants) · [Functional Modules](#functional-modules) · [Highlights](#highlights) · [Quick Start](#quick-start) · [Architecture](#architecture) · [Quality gate](#quality-gate) · [Docs](#docs) · [Contributing](#contributing) · [Author & Contact](#author--contact) · [License](#license)
 
-![Java](https://img.shields.io/badge/Java-21-orange.svg) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg) ![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg) ![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1-d77310.svg) ![e2e](https://img.shields.io/badge/e2e-7178%2F7178%20passing-brightgreen.svg) ![Gate](https://img.shields.io/badge/Gate-23%2F23%20VERIFY%20PASS-brightgreen.svg) ![UI](https://img.shields.io/badge/UI-49%2F49%20pages-brightgreen.svg) ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
+![Java](https://img.shields.io/badge/Java-21-orange.svg) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg) ![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg) ![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1-d77310.svg) ![e2e](https://img.shields.io/badge/e2e-7602%2F7602%20passing-brightgreen.svg) ![Gate](https://img.shields.io/badge/Gate-26%2F26%20VERIFY%20PASS-brightgreen.svg) ![UI](https://img.shields.io/badge/UI-59%2F59%20pages-brightgreen.svg) ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
 
 ---
 
 > **For Java microservice teams that need production-grade inventory consistency.**
 >
-> Not another CRUD demo: a single inventory write entry, FEFO batch allocation, RocketMQ transactional messages, HMAC-signed internal APIs, SQL-level multi-owner isolation, PDA scanning checks, reverse logistics and QC closed loops, value-added services and consignment isolation, plus a configurable strategy engine — guarded by **7,178 end-to-end assertions and a 23-stage CI gate**.
+> Not another CRUD demo: a single inventory write entry, FEFO batch allocation, RocketMQ transactional messages, HMAC-signed internal APIs, SQL-level multi-owner isolation, PDA scanning checks, reverse logistics and QC closed loops, value-added services and consignment isolation, plus a configurable strategy engine — guarded by **7,602 end-to-end assertions and a 26-stage CI gate**.
 
 ## What it is
 
-Split from a monolith into **8 Spring Cloud services** with **145 master tables + 16 tables in a separate `wms_inventory` database**, versioned SQL migrations, and **67 Vue function pages** organized into **10 business domains**. It covers receiving and put-away, allocation/picking/shipping, stocktaking, inter-warehouse transfer, returns, QC sampling and master data, VAS/kitting, cross-docking, consignment VMI and production/MES issues.
+Split from a monolith into **8 Spring Cloud services** with **156 master tables + 16 tables in a separate `wms_inventory` database**, versioned SQL migrations, and **77 Vue function pages** organized into **10 business domains**. It covers receiving and put-away, allocation/picking/shipping, stocktaking, inter-warehouse transfer, returns, QC sampling and master data, VAS/kitting, cross-docking, consignment VMI and production/MES issues.
 
 <img src="docs/evidence/ui/首页工作台.png" width="70%" alt="Dashboard: inventory overview and workflow navigation">
 
@@ -63,7 +63,7 @@ Sidebar navigation follows the warehouse business flow in **10 business domains 
 | **VAS, cross-docking & consignment** | Work-order completion gate, kitting/de-kitting, cross-dock virtual lane, `owner_type` SQL-level isolation and MES double idempotency |
 | **A4 printing & name resolution** | Unified A4 print for all documents; foreign keys render business names instead of raw IDs |
 
-**Scenario extensions (V5.5 ~ V7.0)**
+**Scenario extensions (V5.5 ~ V7.1)**
 
 | Version | Capability | Delivery scope |
 |---|---|---|
@@ -73,6 +73,7 @@ Sidebar navigation follows the warehouse business flow in **10 business domains 
 | **V6.1 Reconciliation & difference closure** | Four-dimension invariant scan, clean baseline snapshots, five-state difference tickets, dual-person review and single-entry inventory core adjustment, append-only audit | Mainline gate; 357/357 API + 84/84 UI assertions; no new inventory write entry |
 | **V6.2 Observability & operational resilience** | Trace tree and slow SQL TopN, idempotent dead-letter replay, alert state machine and silence windows, health score, append-only incident tickets | Mainline gate; 442/442 API + 74/74 UI assertions; zero inventory quantity writes |
 | **V7.0 Analytics & open API governance** | 7 unified metrics from a single inventory caliber, idempotent snapshot recomputation and multidimensional dashboard, subscriptions, key rotation with grace period, zero-DDL rate policies, SLA | Mainline gate; 400/400 API + 69/69 UI assertions; read-only inventory caliber |
+| **V7.1 Receiving tolerance · Outbound fulfillment · Inventory health** | Strictest-wins receiving tolerance rules and append-only decision logs, receipt diff closure and put-away override audit; promise SLA and breach logs, short-pick/repick state machine and stockout closure; health scoring, daily snapshots, replenishment advice and read-only CSV | Mainline gate; 424/424 API (162+144+118) + 53/53 UI assertions; 11 new tables, 10 pages, zero inventory quantity writes |
 
 ## Quick Start
 
@@ -105,7 +106,7 @@ flowchart TB
   INB & OUT & PDA -- "HMAC-signed Feign /internal/**" --> INV
   INB & OUT -. "RocketMQ TX messages" .-> MQ[(RocketMQ 5.3.1)]
   MQ -. "idempotent apply" .-> INV
-  SRV --> DB[(MySQL 8 · wms_warehouse · 145 tables, V7.0)]
+  SRV --> DB[(MySQL 8 · wms_warehouse · 156 tables, V7.1)]
   INV --> INVDB[(MySQL 8 · wms_inventory · 16 tables)]
 ```
 
@@ -113,9 +114,9 @@ flowchart TB
 
 | Check | Current result |
 |---|---|
-| `bash scripts/verify.sh --ci --skip-build --with-ui` | **VERIFY PASS**, 23 stages |
-| API e2e assertions | **7178/7178** (V6.1 +357, V6.2 +442, V7.0 +400) |
-| UI walkthrough | **49/49 pages, 54 screenshots, zero console errors**; dropdown/master-detail 34/34 |
+| `bash scripts/verify.sh --ci --skip-build --with-ui` | **VERIFY PASS**, 26 stages |
+| API e2e assertions | **7602/7602** (V6.1 +357, V6.2 +442, V7.0 +400, V7.1 +424) |
+| UI walkthrough | **59/59 pages, 64 screenshots, zero console errors**; dropdown/master-detail 34/34; V7.1 UI 53/53 |
 | V5.6 standalone | **176/176 API + 63/63 UI** (simulated scope) |
 | Backup drill / negative test | Break → detect → restore with **0 diff**; mutated assertion fails the gate |
 
@@ -123,7 +124,7 @@ flowchart TB
 
 | Doc | Content |
 |---|---|
-| [CHANGELOG.md](docs/CHANGELOG.md) | Version history V1.0 → V7.0, implementation details and fixes |
+| [CHANGELOG.md](docs/CHANGELOG.md) | Version history V1.0 → V7.1, implementation details and fixes |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, topology, authentication and tech stack |
 | [DESIGN.md](docs/DESIGN.md) | Consistency boundaries, idempotency and state machines |
 | [VERIFICATION.md](docs/VERIFICATION.md) | e2e commands, assertion counts and verification evidence |
