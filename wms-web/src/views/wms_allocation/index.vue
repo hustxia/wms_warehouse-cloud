@@ -236,7 +236,8 @@ export default {
         locationId: [{ required: true, message: '请选择', trigger: 'change' }],
         batchNo: [{ required: true, message: '请输入批次号', trigger: 'blur' }, { max: 64, message: '批次号长度不能超过64个字符', trigger: 'blur' }],
         allocatedQty: [{ required: true, message: '请输入分配数量', trigger: 'blur' }],
-        status: [{ required: true, message: '请选择状态', trigger: 'change' }],      },
+        status: [{ required: true, message: '请选择状态', trigger: 'change' }],
+      },
       form: defaultForm()
       // <gen:end key="vue-data">
     }

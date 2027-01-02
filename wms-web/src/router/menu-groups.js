@@ -56,7 +56,11 @@ export const BUSINESS_GROUPS = [
       { path: '/v32/dock', title: '月台与预约' },
       { path: '/wms_warehouse/inbound/wms_inbound_order/list', title: '入库单' },
       { path: '/wms_warehouse/inbound/wms_receipt_record/list', title: '收货记录' },
-      { path: '/wms_warehouse/inbound/wms_putaway_task/list', title: '上架任务' }
+      { path: '/wms_warehouse/inbound/wms_putaway_task/list', title: '上架任务' },
+      { path: '/v71/tolerance', title: 'V7.1 收货容差' },
+      { path: '/v71/receive-diff', title: 'V7.1 收货差异' },
+      { path: '/v71/putaway-override', title: 'V7.1 上架覆盖' },
+      { path: '/v71/inbound-dashboard', title: 'V7.1 收货上架看板' }
     ]
   },
   {
@@ -72,7 +76,10 @@ export const BUSINESS_GROUPS = [
       { path: '/wms_warehouse/stock/wms_allocation/list', title: '分配明细' },
       { path: '/wms_warehouse/stock/wms_transfer_order/list', title: '移库单' },
       { path: '/v53/ops', title: '库内作业' },
-      { path: '/v32/exception', title: '异常与调整单' }
+      { path: '/v32/exception', title: '异常与调整单' },
+      { path: '/v71/health', title: 'V7.1 库存健康度' },
+      { path: '/v71/advice', title: 'V7.1 补货建议' },
+      { path: '/v71/health-board', title: 'V7.1 健康看板' }
     ]
   },
   {
@@ -87,7 +94,10 @@ export const BUSINESS_GROUPS = [
       { path: '/wms_warehouse/other/wms_wave/list', title: '波次管理' },
       { path: '/wms_warehouse/outbound/wms_pick_task/list', title: '拣货任务' },
       { path: '/v32/pack-load', title: '打包与装车' },
-      { path: '/wms_warehouse/outbound/wms_shipment/list', title: '发货单' }
+      { path: '/wms_warehouse/outbound/wms_shipment/list', title: '发货单' },
+      { path: '/v71/sla', title: 'V7.1 承诺时效' },
+      { path: '/v71/repick', title: 'V7.1 短拣补拣' },
+      { path: '/v71/fulfillment-board', title: 'V7.1 履约看板' }
     ]
   },
   {

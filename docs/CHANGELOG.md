@@ -25,6 +25,7 @@
 | V6.1 | 2027-01-02 | 一致性对账与差异工单闭环 | 5 张主库表（对账任务/差异工单/冲销单/只追加复核/在库快照）；四维恒等式扫描、干净基线快照、五态工单与双人复核、冲销必经 `InventoryCoreService`、占用漂移零库存写入核验；`V61ApiPerms` fail-closed；前端「一致性对账」三页（357/357 接口 + 84/84 UI 断言） |
 | V6.2 | 2027-01-02 | 可观测性与运维韧性 | 4 张主库表（链路跨度/慢 SQL/死信重放/告警静默）；链路树还原、慢 SQL 阈值与 TopN、死信幂等重放、告警状态机与静默窗口、健康分与只追加处置工单；`V62ApiPerms` fail-closed；前端「可观测性与运维」三页（442/442 接口 + 74/74 UI 断言，全程零库存数量写入） |
 | V7.0 | 2027-01-02 | 经营分析与开放平台治理 | 5 张主库表（指标快照/报表订阅/密钥轮换历史/限流策略/SLA 统计）；7 项统一指标字典（单一库存口径）、幂等快照重算与多维看板、订阅模拟异步生成、密钥轮换与宽限期、限流策略热更新零 DDL、`*`/前缀策略优先级评分与 SLA；`V70ApiPerms` fail-closed；前端「经营分析与开放平台」三页（400/400 接口 + 69/69 UI 断言） |
+| V7.1 | 2027-01-02 | 入库补强 · 出库履约 · 库存健康度 | 11 张主库表（容差规则/决策日志/收货差异/上架覆盖、承诺时效/时效口径/超时日志/短拣补拣/缺货关闭、健康度日快照/补货建议）；容差 SKU 与供应商同时命中取更严格者、只追加决策日志、差异 `OPEN→HANDLED→CLOSED`；承诺时效最小口径命中与 `NORMAL→AT_RISK→BREACHED`、补拣 `CREATED→ASSIGNED→DONE` 与缺货关闭不改订单状态；健康度评分/日快照与补货建议闭环（只生成 `CREATED` 补货任务）；三族权限 fail-closed；前端入库四页/出库三页/库存三页（424/424 接口 + 53/53 UI 断言，全程零库存数量写入） |
 
 ## 实现细节（按版本）
 
@@ -359,7 +360,23 @@ bash scripts/verify.sh --ci --skip-build --with-ui   # 13 环节门禁（含 UI 
 - 前端 `views/v70/{metrics,subscription,openapi}.vue` + `api/wms_v70.js` 三页；验证：`e2e-v70-analytics.mjs` **400/400**、`e2e-v70-analytics-ui.mjs` **69/69**。
 - 实测修复：指标公式补齐 schema 表名；查询端点补范围守卫；限流生效策略评分初值 `best=-1` 导致通配 `*` 得分 `0-priority < -1` 永不命中（改 `Integer.MIN_VALUE` + `(exact?100000:0)+(999-priority)`）；e2e 改用专用夹具仓库货主 `791001` 避免与 seed 存量库存混算，固定快照移至前一日避免撞唯一键，回放复用同一 `requestId`。
 
+## V7.1 入库补强 · 出库履约 · 库存健康度（2027-01-02）
+
+需求/设计/计划见 `docs/requirements|docs/design|docs/plans` 对应 V7.1 文档，迁移 `docs/sql/V7.1__{inbound_receipt_tolerance,outbound_sla_repick,inventory_health_replenish}.sql`。
+
+- 主库新增 11 表与 10 条菜单（710501~710504 / 721101~721103 / 730021~730023），43 个端点分三域落 `wms-inbound` / `wms-outbound` / `wms-inventory`，权限 `V71InboundApiPerms` / `V71OutboundApiPerms` / `V71ApiPerms` fail-closed。
+- 入库域：容差规则按 `block=1` 优先、容差和更小者优先取严；预期量/累计实收/建议库位一律后端按入库单明细回显；决策日志只追加；差异 `OPEN→HANDLED→CLOSED`（含 `OPEN→CLOSED` 直接闭环）；上架覆盖必填原因且不改既有库存核心写入链路。
+- 出库域：承诺时效 `baseTime + MIN(命中规则 promise_minutes)`，剩余分钟 `≤ at_risk_minutes` 判 `AT_RISK`、`≤ 0` 判 `BREACHED` 并只追加超时日志；短拣补拣 `CREATED→ASSIGNED→DONE`、`CREATED/ASSIGNED→CANCELLED`；缺货关闭只追加 `wms_stockout_close`、补拣置 `CANCELLED`、订单行可选置 `PARTIAL`，出库单状态一行不改。
+- 库存域：健康度 `score = 100 - 呆滞扣分 - 临期扣分 - 周转扣分 - 账实扣分`，口径写入 `caliber` 保证历史快照不漂移；只读 `wms_inventory.wms_inventory` / `wms_inventory.wms_inventory_txn` 与 `wms_reconcile_diff`；补货建议 `safetyStock = ceil(近N天出库量/N) × safetyDays`，确认只调用 `V53OpsService.insertReplenishTask` 生成 `CREATED` 补货任务，不执行补货、不改库存数量。
+- 前端 `views/v71_{inbound,outbound,inventory}/` 共 10 页与 2 份 `api.js`，挂接 `/v71` 路由并按 10 大业务域归组；验证：`e2e-v71-inbound.mjs` **162/162**、`e2e-v71-outbound.mjs` **144/144**、`e2e-v71-inventory.mjs` **118/118**、`e2e-v71-ui.mjs` **53/53**，页面巡检 **59/59 页 64 张截图 console 零 error**。
+- 实测修复：菜单 path 冲突（出库 `/v71/fulfillment-board`、库存 `/v71/health-board`）与组件大小写；容差 `resolveRule` 从 SKU 直接优先改最严格优先；幂等回放 `stringifyIds` 防 19 位雪花 ID 精度丢失；看板 `statsSummary` 补 `diffArgs`；补拣 `allowedActions`/`allowedTargets` 动作名与目标状态分离；缺货关闭放行 `repickNo` 且 `update_by` 写 `UserContext.getUserId()`；e2e 幂等回放复用同一 `requestId`、DECIMAL 数值比较与 `source=SCORE/SHORTAGE` 口径对齐。
+
 ## 更新记录
+
+- 2027-01-02 V7.1 入库补强 · 出库履约 · 库存健康度：
+  - 三份幂等迁移应用后主库 145 → **156 表**、库存库 16 表、`schema_version` 24 条；
+  - 主线门禁接口 e2e 7178 → **7602**（+162/+144/+118），页面交互 49 → **59 页 64 张截图**（V7.1 UI 53/53），门禁 23 → **26 环节**；
+  - 关键不变量保持：库存唯一写入口 `InventoryCoreService`、幂等先于业务校验、权限 fail-closed、雪花 ID 字符串、只追加表无 `deleted`、迁移幂等；`reconcile.mjs` 0 差异。
 
 - 2027-01-02 V6.1/V6.2/V7.0 三版本并行开发与主线整合：
   - 按版本分 3 个 agent 在独立 worktree/branch 并行交付，主线串行合并 `e4e8534` / `ee0168d` / `8a7b5e6`，并串行挂接路由、菜单、页面巡检与 `verify.sh`；
