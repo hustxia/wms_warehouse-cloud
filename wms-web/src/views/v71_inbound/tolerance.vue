@@ -2,7 +2,7 @@
   <div class="v71-page">
     <div class="v71-head">
       <div>
-        <h2>V7.1 收货容差配置与校验</h2>
+        <h2>收货容差配置与校验</h2>
         <p>F-01 容差规则（SKU / 供应商两档作用域，生效/失效，新增规则零 DDL） · F-02 收货容差校验（allow / warn / block + 差值 + 容差上下限 + 命中规则） · 决策日志只追加（无改删）</p>
       </div>
       <div>

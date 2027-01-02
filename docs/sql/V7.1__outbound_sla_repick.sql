@@ -247,9 +247,9 @@ VALUES
 
 -- ---------- 11. 权限点与菜单（sys_menu 721101~721103，授 role 2/3/4） ----------
 INSERT IGNORE INTO sys_menu (id, parent_id, name, path, component, perms, type, sort, status, deleted) VALUES
-  (721101, 0, 'V7.1 承诺时效', '/v71/sla', 'v71_outbound/sla', 'wms:v7.1:sla', 1, 1301, 1, 0),
-  (721102, 0, 'V7.1 短拣补拣', '/v71/repick', 'v71_outbound/repick', 'wms:v7.1:repick', 1, 1302, 1, 0),
-  (721103, 0, 'V7.1 履约看板', '/v71/fulfillment-board', 'v71_outbound/board', 'wms:v7.1:board', 1, 1303, 1, 0);
+  (721101, 0, '承诺时效', '/v71/sla', 'v71_outbound/sla', 'wms:v7.1:sla', 1, 1301, 1, 0),
+  (721102, 0, '短拣补拣', '/v71/repick', 'v71_outbound/repick', 'wms:v7.1:repick', 1, 1302, 1, 0),
+  (721103, 0, '履约看板', '/v71/fulfillment-board', 'v71_outbound/board', 'wms:v7.1:board', 1, 1303, 1, 0);
 
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES
   (2, 721101), (2, 721102), (2, 721103),

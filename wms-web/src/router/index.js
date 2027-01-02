@@ -198,18 +198,18 @@ const routes = [
     // V7.1：入库补强 · 出库履约 · 库存健康度（10 页，按业务域归入侧栏分组）
     path: '/v71',
     component: Layout,
-    meta: { title: 'V7.1 入库补强 · 出库履约 · 库存健康度' },
+    meta: { title: '入库补强 · 出库履约 · 库存健康度' },
     children: [
-      { path: 'tolerance', name: 'V71Tolerance', component: () => import('@/views/v71_inbound/tolerance.vue'), meta: { title: 'V7.1 收货容差' } },
-      { path: 'receive-diff', name: 'V71ReceiveDiff', component: () => import('@/views/v71_inbound/diff.vue'), meta: { title: 'V7.1 收货差异' } },
-      { path: 'putaway-override', name: 'V71PutawayOverride', component: () => import('@/views/v71_inbound/putaway.vue'), meta: { title: 'V7.1 上架覆盖' } },
-      { path: 'inbound-dashboard', name: 'V71InboundDashboard', component: () => import('@/views/v71_inbound/dashboard.vue'), meta: { title: 'V7.1 收货上架看板' } },
-      { path: 'sla', name: 'V71Sla', component: () => import('@/views/v71_outbound/sla.vue'), meta: { title: 'V7.1 承诺时效' } },
-      { path: 'repick', name: 'V71Repick', component: () => import('@/views/v71_outbound/repick.vue'), meta: { title: 'V7.1 短拣补拣' } },
-      { path: 'fulfillment-board', name: 'V71FulfillmentBoard', component: () => import('@/views/v71_outbound/board.vue'), meta: { title: 'V7.1 履约看板' } },
-      { path: 'health', name: 'V71Health', component: () => import('@/views/v71_inventory/health.vue'), meta: { title: 'V7.1 库存健康度' } },
-      { path: 'advice', name: 'V71Advice', component: () => import('@/views/v71_inventory/advice.vue'), meta: { title: 'V7.1 补货建议' } },
-      { path: 'health-board', name: 'V71HealthBoard', component: () => import('@/views/v71_inventory/board.vue'), meta: { title: 'V7.1 健康看板' } }
+      { path: 'tolerance', name: 'V71Tolerance', component: () => import('@/views/v71_inbound/tolerance.vue'), meta: { title: '收货容差' } },
+      { path: 'receive-diff', name: 'V71ReceiveDiff', component: () => import('@/views/v71_inbound/diff.vue'), meta: { title: '收货差异' } },
+      { path: 'putaway-override', name: 'V71PutawayOverride', component: () => import('@/views/v71_inbound/putaway.vue'), meta: { title: '上架覆盖' } },
+      { path: 'inbound-dashboard', name: 'V71InboundDashboard', component: () => import('@/views/v71_inbound/dashboard.vue'), meta: { title: '收货上架看板' } },
+      { path: 'sla', name: 'V71Sla', component: () => import('@/views/v71_outbound/sla.vue'), meta: { title: '承诺时效' } },
+      { path: 'repick', name: 'V71Repick', component: () => import('@/views/v71_outbound/repick.vue'), meta: { title: '短拣补拣' } },
+      { path: 'fulfillment-board', name: 'V71FulfillmentBoard', component: () => import('@/views/v71_outbound/board.vue'), meta: { title: '履约看板' } },
+      { path: 'health', name: 'V71Health', component: () => import('@/views/v71_inventory/health.vue'), meta: { title: '库存健康度' } },
+      { path: 'advice', name: 'V71Advice', component: () => import('@/views/v71_inventory/advice.vue'), meta: { title: '补货建议' } },
+      { path: 'health-board', name: 'V71HealthBoard', component: () => import('@/views/v71_inventory/board.vue'), meta: { title: '健康看板' } }
     ]
   },
   ...genRoutes

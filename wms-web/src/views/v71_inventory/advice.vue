@@ -2,7 +2,7 @@
   <div class="v71-page">
     <div class="v71-head">
       <div>
-        <h2>V7.1 补货建议与确认闭环</h2>
+        <h2>补货建议与确认闭环</h2>
         <p>安全库存缺口生成建议（同 仓库×SKU×日 只一条）· NEW → CONFIRMED / REJECTED 状态机 · 确认后只用既有 V5.3 逻辑生成 wms_replenish_task（不自动执行补货、不改库存数量）· 业务字段前后端双层只读</p>
       </div>
       <div class="no-print">

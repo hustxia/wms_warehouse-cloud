@@ -2,7 +2,7 @@
   <div class="v71-page">
     <div class="v71-head">
       <div>
-        <h2>V7.1 健康度看板与只读导出</h2>
+        <h2>健康度看板与只读导出</h2>
         <p>健康度分布（各级占比）· 补货缺口 TopN · 只读 CSV 导出（UTF-8 BOM）· 看板与导出均不改库存数量</p>
       </div>
       <div class="no-print">

@@ -2,7 +2,7 @@
   <div class="v71-page">
     <div class="v71-head">
       <div>
-        <h2>V7.1 出库承诺时效与超时预警</h2>
+        <h2>出库承诺时效与超时预警</h2>
         <p>F-01 时效口径规则（默认 / 按承运商 / 按客户，同一单命中多条取最小时效）+ 承诺时效建单 · F-02 判定扫描（剩余分钟 ≤ 预警阈值判临近超时，剩余分钟 ≤ 0 判已超时并只追加超时日志）· promiseTime / baseTime / policyCode / status 均由后端计算，前端只读展示</p>
       </div>
       <div>

@@ -2,7 +2,7 @@
   <div class="v71-page">
     <div class="v71-head">
       <div>
-        <h2>V7.1 库存健康度</h2>
+        <h2>库存健康度</h2>
         <p>按 仓库×SKU 计算 呆滞天数 / 临期占比 / 周转天数 / 账实差异 → 0-100 分与 HEALTHY·WATCH·RISK 等级 · 按日幂等重算快照 · 趋势对比 · 本页只读库存口径，不改库存数量</p>
       </div>
       <div class="no-print">

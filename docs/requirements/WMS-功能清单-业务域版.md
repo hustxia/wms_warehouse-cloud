@@ -65,10 +65,10 @@
 | 入库单 | 收货登记（主从同事务）、requestId 幂等、批次效期登记 | `/wms_warehouse/inbound/wms_inbound_order/list` |
 | 收货记录 | 收货明细追溯与单据关联 | `/wms_warehouse/inbound/wms_receipt_record/list` |
 | 上架任务 | 上架建议与确认、经库存唯一入口入位 | `/wms_warehouse/inbound/wms_putaway_task/list` |
-| V7.1 收货容差 | SKU/供应商规则最严格优先、allow/warn/block 试算与只追加决策日志 | `/v71/tolerance` |
-| V7.1 收货差异 | 差异登记与 `OPEN→HANDLED→CLOSED` 闭环 | `/v71/receive-diff` |
-| V7.1 上架覆盖 | 上架执行与覆盖原因必填留痕 | `/v71/putaway-override` |
-| V7.1 收货上架看板 | 容差/差异/上架同口径统计 | `/v71/inbound-dashboard` |
+| 收货容差 | SKU/供应商规则最严格优先、allow/warn/block 试算与只追加决策日志 | `/v71/tolerance` |
+| 收货差异 | 差异登记与 `OPEN→HANDLED→CLOSED` 闭环 | `/v71/receive-diff` |
+| 上架覆盖 | 上架执行与覆盖原因必填留痕 | `/v71/putaway-override` |
+| 收货上架看板 | 容差/差异/上架同口径统计 | `/v71/inbound-dashboard` |
 
 ### 3.4 库存与库内作业（10 页）
 
@@ -81,9 +81,9 @@
 | 移库单 | 同仓移库一出一入两条流水 | `/wms_warehouse/stock/wms_transfer_order/list` |
 | 库内作业 | 补货任务、下架任务、库位整理、货主调拨、拣货合并、PDA 盲收 | `/v53/ops` |
 | 异常与调整单 | 异常登记/定责/审批、库存调整单执行与幂等 | `/v32/exception` |
-| V7.1 库存健康度 | 评分/扣分明细、按日幂等快照与趋势对比（只读库存口径） | `/v71/health` |
-| V7.1 补货建议 | 安全库存缺口生成、确认（只建补货任务）与驳回 | `/v71/advice` |
-| V7.1 健康看板 | 等级分布、缺口 TOP 与 UTF-8 BOM 只读 CSV / A4 打印 | `/v71/health-board` |
+| 库存健康度 | 评分/扣分明细、按日幂等快照与趋势对比（只读库存口径） | `/v71/health` |
+| 补货建议 | 安全库存缺口生成、确认（只建补货任务）与驳回 | `/v71/advice` |
+| 健康看板 | 等级分布、缺口 TOP 与 UTF-8 BOM 只读 CSV / A4 打印 | `/v71/health-board` |
 
 ### 3.5 出库与发运（9 页）
 
@@ -95,9 +95,9 @@
 | 拣货任务 | 按分配切片扣在库量并销占用、幂等回放 | `/wms_warehouse/outbound/wms_pick_task/list` |
 | 打包与装车 | 理论重量与偏差拦截、复核贴标、集货封签装车 | `/v32/pack-load` |
 | 发货单 | 发运后自动生成发货单与承运追踪号 | `/wms_warehouse/outbound/wms_shipment/list` |
-| V7.1 承诺时效 | 承诺口径列转行、NORMAL/AT_RISK/BREACHED 与只追加超时日志 | `/v71/sla` |
-| V7.1 短拣补拣 | 短拣确认、`CREATED→ASSIGNED→DONE` 与缺货关闭 | `/v71/repick` |
-| V7.1 履约看板 | 时效分布与履约达成同口径统计 | `/v71/fulfillment-board` |
+| 承诺时效 | 承诺口径列转行、NORMAL/AT_RISK/BREACHED 与只追加超时日志 | `/v71/sla` |
+| 短拣补拣 | 短拣确认、`CREATED→ASSIGNED→DONE` 与缺货关闭 | `/v71/repick` |
+| 履约看板 | 时效分布与履约达成同口径统计 | `/v71/fulfillment-board` |
 
 ### 3.6 盘点与调拨（6 页）
 

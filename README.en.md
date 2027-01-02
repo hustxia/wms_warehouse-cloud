@@ -40,9 +40,9 @@ Sidebar navigation follows the warehouse business flow in **10 business domains 
 | --- | --- |
 | Operations Overview | Dashboards, multi-owner view, KPI dictionary, reports, subscriptions, owner billing & traceability |
 | Master Data | Warehouses, zones, locations, owners, SKUs, supplier/customer/carrier/team base, Excel import |
-| Inbound | Dock appointments, inbound orders, receipt records, put-away tasks, V7.1 tolerance / receipt diff / put-away override / receiving dashboard |
-| Inventory & In-warehouse Operations | Stock query, ledger, locks, allocations, internal transfer, replenishment/de-shelving/cleaning, exceptions & adjustments, V7.1 health scoring / replenishment advice / health dashboard |
-| Outbound & Shipping | Outbound orders, order pool, waves, picking tasks, packing & loading, shipments, V7.1 promise SLA / short-pick repick / fulfillment dashboard |
+| Inbound | Dock appointments, inbound orders, receipt records, put-away tasks, tolerance / receipt diff / put-away override / receiving dashboard |
+| Inventory & In-warehouse Operations | Stock query, ledger, locks, allocations, internal transfer, replenishment/de-shelving/cleaning, exceptions & adjustments, health scoring / replenishment advice / health dashboard |
+| Outbound & Shipping | Outbound orders, order pool, waves, picking tasks, packing & loading, shipments, promise SLA / short-pick repick / fulfillment dashboard |
 | Stocktaking & Transfer | Stocktake plans/orders/items, inter-warehouse transfers, in-transit stock, transfer discrepancies |
 | QC & Value-added Services | QC orders/config, approvals, suggestions & compensation, VAS/kitting, cross-docking, consignment VMI |
 | Reverse Logistics | RMA requests, return receiving & QC, disposal & traceability, return outbound |

@@ -2,7 +2,7 @@
   <div class="v71-page">
     <div class="v71-head">
       <div>
-        <h2>V7.1 收货差异登记与闭环</h2>
+        <h2>收货差异登记与闭环</h2>
         <p>F-03 实收≠预期即登记（OVER 超收 / SHORT 短收） · OPEN → HANDLED → CLOSED 处理闭环 · requestId 幂等重复登记不落双份 · 预期/实收/差异由后台按入库单明细回显，前端只读</p>
       </div>
       <div>

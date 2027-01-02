@@ -329,7 +329,7 @@ async function mainRun() {
   await startBrowser();
 
   // ---- 页面一：收货容差配置与校验 ----
-  await navigate('/v71/tolerance', 'V7.1 收货容差配置与校验');
+  await navigate('/v71/tolerance', '收货容差配置与校验');
   ok((await evaluate('document.body.innerText')).includes('F-02 收货容差校验'), '容差页展示 F-02 试算区');
   await clickButton('新增容差规则');
   await waitFor(`document.body.innerText.includes('新增容差规则（零 DDL）')`, '新增容差规则弹窗');
@@ -356,7 +356,7 @@ async function mainRun() {
   eqDb('ENABLED', `SELECT status FROM wms_receive_tolerance WHERE rule_name='${P}-超收10%提示'`, '规则状态生效落库');
 
   // ---- 页面二：短拣确认与补拣闭环 ----
-  await navigate('/v71/repick', 'V7.1 短拣确认与补拣闭环');
+  await navigate('/v71/repick', '短拣确认与补拣闭环');
   await clickButton('登记短拣');
   await waitFor(`document.body.innerText.includes('确认短拣（登记短拣量并生成补拣任务）')`, '短拣弹窗');
   await setCompData('V71OutboundRepick', {
@@ -383,7 +383,7 @@ async function mainRun() {
   eqDb('PICKING', `SELECT status FROM wms_outbound_order WHERE id=${OUT_ORDER_ID}`, '缺货/补拣全程不改出库单状态');
 
   // ---- 页面三：健康度评分、快照、补货建议与只读 CSV ----
-  await navigate('/v71/health', 'V7.1 库存健康度');
+  await navigate('/v71/health', '库存健康度');
   await setCompData('V71InventoryHealth', { q: { warehouseId: INV_WH } });
   await clickButton('计算评分(F-01)');
   await clickButton('按日重算快照(F-02)');
@@ -391,7 +391,7 @@ async function mainRun() {
   eqDb('2', `SELECT COUNT(*) FROM wms_inventory_health_snapshot WHERE warehouse_id=${INV_WH} AND snapshot_date='${statDate()}'`, '当日健康快照 2 行');
   eqDb('RISK', `SELECT grade FROM wms_inventory_health_snapshot WHERE warehouse_id=${INV_WH} AND sku_id=${INV_SKU_1} AND snapshot_date='${statDate()}'`, 'SKU1 评分 50 判 RISK');
 
-  await navigate('/v71/advice', 'V7.1 补货建议与确认闭环');
+  await navigate('/v71/advice', '补货建议与确认闭环');
   await setCompData('V71ReplenishAdvice', { gen: { warehouseId: INV_WH, safetyDays: 7, windowDays: 30 } });
   await clickButton('生成建议(F-03)');
   await waitToast('生成建议 2 条', '页面生成 2 条补货建议');
@@ -404,7 +404,7 @@ async function mainRun() {
   eqDb('CREATED', `SELECT status FROM wms_replenish_task WHERE warehouse_id=${INV_WH} AND sku_id=${INV_SKU_1}`, '仅生成 CREATED 补货任务');
   eqDb('10', `SELECT qty_on_hand FROM wms_inventory WHERE id=${INV_ID_1}`, '确认后源库存数量不变');
 
-  await navigate('/v71/health-board', 'V7.1 健康度看板与只读导出');
+  await navigate('/v71/health-board', '健康度看板与只读导出');
   await clickButton('导出健康度 CSV');
   await waitToast('只读导出', '页面只读健康度 CSV 导出');
   await clickButton('打印(A4)');

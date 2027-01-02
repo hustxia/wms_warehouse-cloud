@@ -57,10 +57,10 @@ export const BUSINESS_GROUPS = [
       { path: '/wms_warehouse/inbound/wms_inbound_order/list', title: '入库单' },
       { path: '/wms_warehouse/inbound/wms_receipt_record/list', title: '收货记录' },
       { path: '/wms_warehouse/inbound/wms_putaway_task/list', title: '上架任务' },
-      { path: '/v71/tolerance', title: 'V7.1 收货容差' },
-      { path: '/v71/receive-diff', title: 'V7.1 收货差异' },
-      { path: '/v71/putaway-override', title: 'V7.1 上架覆盖' },
-      { path: '/v71/inbound-dashboard', title: 'V7.1 收货上架看板' }
+      { path: '/v71/tolerance', title: '收货容差' },
+      { path: '/v71/receive-diff', title: '收货差异' },
+      { path: '/v71/putaway-override', title: '上架覆盖' },
+      { path: '/v71/inbound-dashboard', title: '收货上架看板' }
     ]
   },
   {
@@ -77,9 +77,9 @@ export const BUSINESS_GROUPS = [
       { path: '/wms_warehouse/stock/wms_transfer_order/list', title: '移库单' },
       { path: '/v53/ops', title: '库内作业' },
       { path: '/v32/exception', title: '异常与调整单' },
-      { path: '/v71/health', title: 'V7.1 库存健康度' },
-      { path: '/v71/advice', title: 'V7.1 补货建议' },
-      { path: '/v71/health-board', title: 'V7.1 健康看板' }
+      { path: '/v71/health', title: '库存健康度' },
+      { path: '/v71/advice', title: '补货建议' },
+      { path: '/v71/health-board', title: '健康看板' }
     ]
   },
   {
@@ -95,9 +95,9 @@ export const BUSINESS_GROUPS = [
       { path: '/wms_warehouse/outbound/wms_pick_task/list', title: '拣货任务' },
       { path: '/v32/pack-load', title: '打包与装车' },
       { path: '/wms_warehouse/outbound/wms_shipment/list', title: '发货单' },
-      { path: '/v71/sla', title: 'V7.1 承诺时效' },
-      { path: '/v71/repick', title: 'V7.1 短拣补拣' },
-      { path: '/v71/fulfillment-board', title: 'V7.1 履约看板' }
+      { path: '/v71/sla', title: '承诺时效' },
+      { path: '/v71/repick', title: '短拣补拣' },
+      { path: '/v71/fulfillment-board', title: '履约看板' }
     ]
   },
   {

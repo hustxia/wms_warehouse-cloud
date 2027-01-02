@@ -99,9 +99,9 @@ VALUES
 
 -- ---------- 4. 权限点与菜单（sys_menu 730021~730023，授 role 2/3/4） ----------
 INSERT IGNORE INTO sys_menu (id, parent_id, name, path, component, perms, type, sort, status, deleted) VALUES
-  (730021, 0, 'V7.1 库存健康度', '/v71/health', 'v71_inventory/health', 'wms:v7.1:health', 1, 7101, 1, 0),
-  (730022, 0, 'V7.1 补货建议', '/v71/advice', 'v71_inventory/advice', 'wms:v7.1:replenish', 1, 7102, 1, 0),
-  (730023, 0, 'V7.1 健康看板', '/v71/health-board', 'v71_inventory/board', 'wms:v7.1:board', 1, 7103, 1, 0);
+  (730021, 0, '库存健康度', '/v71/health', 'v71_inventory/health', 'wms:v7.1:health', 1, 7101, 1, 0),
+  (730022, 0, '补货建议', '/v71/advice', 'v71_inventory/advice', 'wms:v7.1:replenish', 1, 7102, 1, 0),
+  (730023, 0, '健康看板', '/v71/health-board', 'v71_inventory/board', 'wms:v7.1:board', 1, 7103, 1, 0);
 
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES
   (2, 730021), (2, 730022), (2, 730023),

@@ -181,10 +181,10 @@ VALUES
 
 -- ---------- 6. 权限点与菜单（sys_menu 710501~710504，授 role 2/3/4） ----------
 INSERT IGNORE INTO sys_menu (id, parent_id, name, path, component, perms, type, sort, status, deleted) VALUES
-  (710501, 0, 'V7.1 收货容差', '/v71/tolerance', 'v71_inbound/tolerance', 'wms:v7.1:tolerance', 1, 11201, 1, 0),
-  (710502, 0, 'V7.1 收货差异', '/v71/receive-diff', 'v71_inbound/diff', 'wms:v7.1:diff', 1, 11202, 1, 0),
-  (710503, 0, 'V7.1 上架覆盖', '/v71/putaway-override', 'v71_inbound/putaway', 'wms:v7.1:putaway', 1, 11203, 1, 0),
-  (710504, 0, 'V7.1 收货上架看板', '/v71/inbound-dashboard', 'v71_inbound/dashboard', 'wms:v7.1:stats', 1, 11204, 1, 0);
+  (710501, 0, '收货容差', '/v71/tolerance', 'v71_inbound/tolerance', 'wms:v7.1:tolerance', 1, 11201, 1, 0),
+  (710502, 0, '收货差异', '/v71/receive-diff', 'v71_inbound/diff', 'wms:v7.1:diff', 1, 11202, 1, 0),
+  (710503, 0, '上架覆盖', '/v71/putaway-override', 'v71_inbound/putaway', 'wms:v7.1:putaway', 1, 11203, 1, 0),
+  (710504, 0, '收货上架看板', '/v71/inbound-dashboard', 'v71_inbound/dashboard', 'wms:v7.1:stats', 1, 11204, 1, 0);
 
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES
   (2, 710501), (2, 710502), (2, 710503), (2, 710504),
