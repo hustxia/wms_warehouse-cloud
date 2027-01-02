@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>WMS V6.1 效果图 · 一致性对账与差异工单闭环（对账任务 / 差异工单 / 冲销复核）</title>
+<style>
+:root{--app-primary:#e1251b;--app-primary-soft:rgba(225,37,27,.09);--bg:#f5f7fb;--line:#edf0f6;--text:#1f2937;--sub:#8a94a6;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;}
+body{background:var(--bg);color:var(--text);font-size:13px;}
+.sheet{max-width:1280px;margin:0 auto;padding:18px 20px 40px;}
+.sheet-title{display:flex;align-items:center;gap:10px;margin:22px 0 10px;color:#4b5563;font-weight:700;font-size:14px;}
+.sheet-title:first-child{margin-top:0;}
+.sheet-title i{width:6px;height:16px;border-radius:3px;background:var(--app-primary);display:inline-block;}
+.sheet-title small{color:var(--sub);font-weight:400;margin-left:auto;}
+.layout{display:flex;min-height:420px;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:14px;}
+.sider{width:212px;background:#fff;border-right:1px solid var(--line);padding:0 10px;flex:0 0 212px;}
+.brand{display:flex;align-items:center;gap:10px;height:56px;border-bottom:1px solid #f0f3f9;}
+.brand-mark{width:32px;height:32px;line-height:32px;text-align:center;border-radius:9px;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--app-primary),#ff6a3d);}
+.brand-name{font-size:14px;font-weight:700;}.brand-sub{font-size:10px;color:#a5aec4;letter-spacing:2px;}
+.menu-group{margin:14px 8px 6px;font-size:12px;color:var(--sub);}
+.menu-item{padding:9px 12px;border-radius:8px;color:#4b5563;margin-bottom:2px;}
+.menu-item.active{background:var(--app-primary-soft);color:var(--app-primary);font-weight:600;}
+.main{flex:1;padding:14px 18px;min-width:0;}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.crumb{font-size:16px;font-weight:700;}.crumb span{font-size:12px;color:var(--sub);font-weight:400;margin-left:10px;}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px;}
+.card h3{font-size:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;}
+.card h3 small{font-size:11px;color:var(--sub);font-weight:400;}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center;}
+.filters input,.filters select{height:30px;border:1px solid #e2e7f0;border-radius:8px;padding:0 10px;font-size:12px;color:#4b5563;background:#fff;min-width:118px;}
+.filters input::placeholder{color:#b6bfd0;}
+.filters .note{font-size:11px;color:var(--sub);}
+.btn{border:none;border-radius:8px;padding:7px 14px;background:var(--app-primary);color:#fff;cursor:pointer;font-size:12px;}
+.btn.ghost{background:#fff;color:#4b5563;border:1px solid #e2e7f0;}
+.btn.soft{background:var(--app-primary-soft);color:var(--app-primary);}
+table{width:100%;border-collapse:collapse;}
+th{background:#fafbfe;color:var(--sub);font-weight:500;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:12px;}
+td{padding:10px;border-bottom:1px solid #f4f6fb;font-size:12px;white-space:nowrap;vertical-align:top;}
+.num{font-variant-numeric:tabular-nums;}
+.sub{color:var(--sub);font-size:11px;}
+.tag{display:inline-block;padding:2px 9px;border-radius:6px;font-size:11px;}
+.t-blue{background:#eef4ff;color:#3b6fd4;}.t-green{background:#e9f9ef;color:#1a9e54;}.t-red{background:var(--app-primary-soft);color:var(--app-primary);}
+.t-orange{background:#fff4e6;color:#d97b12;}.t-gray{background:#f1f3f8;color:#8a94a6;}.t-purple{background:#f0edff;color:#6b4fd8;}
+.link{color:var(--app-primary);margin-right:10px;cursor:pointer;white-space:nowrap;}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px;}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;}
+.kpi label{font-size:12px;color:var(--sub);}.kpi b{display:block;font-size:22px;margin-top:6px;font-variant-numeric:tabular-nums;}
+.kpi small{color:var(--sub);font-size:11px;margin-left:4px;font-weight:400;}
+.kpi.hl b{color:var(--app-primary);}
+.tip{background:#f1f5f9;border-radius:8px;padding:8px 10px;font-size:12px;color:#475569;margin-bottom:10px;}
+.flow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0 12px;font-size:12px;}
+.flow .step{padding:5px 10px;border-radius:7px;border:1px solid #e2e7f0;background:#fff;color:#475569;}
+.flow .step.on{background:var(--app-primary-soft);border-color:#f7c9c5;color:var(--app-primary);font-weight:600;}
+.flow .arrow{color:#b6bfd0;}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;}
+.alert{display:flex;gap:8px;align-items:flex-start;border-radius:8px;padding:9px 12px;font-size:12px;margin-top:6px;}
+.alert.ok{background:#e9f9ef;color:#1a9e54;}
+.alert.err{background:var(--app-primary-soft);color:var(--app-primary);}
+@media print{
+  body{background:#fff;}
+  .sheet{padding:0;max-width:none;}
+  .sider,.btn,.filters,.link{display:none !important;}
+  .layout{border:none;display:block;min-height:0;}
+  .card{border:1px solid #d1d5db;break-inside:avoid;margin-bottom:8px;}
+  .sheet-title{margin:10px 0 6px;}
+  table{font-size:10px;} th,td{padding:4px 5px;} thead{display:table-header-group;} tr{break-inside:avoid;}
+  @page{size:A4 landscape;margin:10mm;}
+}
+</style>
+</head>
+<body>
+<div class="sheet">
+
+<!-- ============ 页面一：对账任务 ============ -->
+<div class="sheet-title"><i></i>页面一：对账任务与在库快照 <small>四维恒等式 · 快照基线 · 范围扫描</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">RECONCILE V6.1</div></div></div>
+    <div class="menu-group">一致性对账 V6.1</div>
+    <div class="menu-item active">V6.1 对账任务</div>
+    <div class="menu-item">V6.1 差异工单</div>
+    <div class="menu-item">V6.1 冲销复核</div>
+    <div class="menu-group">规则引擎 V6.0</div><div class="menu-item">V6.0 策略配置</div><div class="menu-item">V6.0 决策留痕</div>
+  </aside>
+  <div class="main">
+    <div class="topbar"><div class="crumb">一致性对账 / 对账任务<span>on_hand = baseline + Σ qty_change</span></div><span class="sub">admin · 权限 wms:v6.1:run</span></div>
+    <div class="kpis">
+      <div class="kpi hl"><label>对账任务数</label><b>18</b><small>按仓库/货主/批次范围</small></div>
+      <div class="kpi"><label>累计差异工单</label><b>7</b><small>四维归集发现</small></div>
+      <div class="kpi"><label>待闭环差异</label><b>2</b><small>ANALYZED / ADJUSTING</small></div>
+      <div class="kpi"><label>在库快照行</label><b>1,284</b><small>采集时间可回溯</small></div>
+    </div>
+    <div class="card">
+      <h3>发起差异扫描与快照采集 <small>读库存显式限定 wms_inventory.wms_inventory</small></h3>
+      <div class="tip">核心恒等式：on_hand = baseline + Σ qty_change（首条流水 qty_before 为期初，期初 0 时即 Σ qty_change）；qty_available = on_hand - allocated - locked；无流水的期初库存不报假差异。</div>
+      <div class="filters">
+        <select><option>范围仓库：全部</option><option>1001 上海示范仓</option></select>
+        <select><option>范围货主：全部</option><option>1001 货主A</option></select>
+        <input placeholder="范围批次号"><input placeholder="任务说明">
+        <button class="btn">发起差异扫描</button><button class="btn soft">采集在库快照</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>对账任务台账 <small>wms_reconcile_run · 幂等 request_id</small></h3>
+      <div class="filters"><input placeholder="任务编号"><select><option>任务状态</option><option>扫描完成</option><option>扫描中</option><option>扫描失败</option></select><button class="btn">查询</button><button class="btn ghost">重置</button></div>
+      <table>
+        <thead><tr><th>任务编号</th><th>范围仓库/货主</th><th>批次范围</th><th>扫描时间</th><th>核查分组</th><th>差异数</th><th>快照行</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>V61-RUN-202701021430001</td><td>1001 / 1001</td><td>—</td><td>2027-01-02 14:30:01</td><td class="num">428</td><td class="num">2</td><td class="num">428</td><td><span class="tag t-green">扫描完成</span></td><td><span class="link">详情</span></td></tr>
+          <tr><td>V61-RUN-202701021000012</td><td>全部 / 全部</td><td>V61-%</td><td>2027-01-02 10:00:12</td><td class="num">856</td><td class="num">0</td><td class="num">856</td><td><span class="tag t-green">扫描完成</span></td><td><span class="link">详情</span></td></tr>
+          <tr><td>V61-SEED-RUN-001</td><td>1001 / 1001</td><td>—</td><td>2027-01-01 09:00:00</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td><span class="tag t-green">扫描完成</span></td><td><span class="link">详情</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 页面二：差异工单 ============ -->
+<div class="sheet-title"><i></i>页面二：差异工单闭环 <small>集中状态机 · 原因证据只追加 · 趋势汇总与只读 CSV</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">RECONCILE V6.1</div></div></div>
+    <div class="menu-group">一致性对账 V6.1</div>
+    <div class="menu-item">V6.1 对账任务</div>
+    <div class="menu-item active">V6.1 差异工单</div>
+    <div class="menu-item">V6.1 冲销复核</div>
+  </aside>
+  <div class="main">
+    <div class="topbar"><div class="crumb">一致性对账 / 差异工单<span>F-04 集中状态机 · 非法跃迁拒绝</span></div><span class="sub">admin · 权限 wms:v6.1:diff</span></div>
+    <div class="flow">
+      <span class="step">已发现差异 DETECTED</span><span class="arrow">→</span>
+      <span class="step">已分析定因 ANALYZED</span><span class="arrow">→</span>
+      <span class="step on">冲销执行中 ADJUSTING</span><span class="arrow">→</span>
+      <span class="step">冲销已复核 REVIEWED</span><span class="arrow">→</span>
+      <span class="step">差异已闭环 CLOSED</span>
+      <span class="sub">ANALYZED → ADJUSTING 必经双人复核；ADJUSTING → REVIEWED 仅由冲销端点完成</span>
+    </div>
+    <div class="card">
+      <h3>差异工单台账 <small>仓库 × 货主 × SKU × 库位 四维</small></h3>
+      <div class="filters">
+        <input placeholder="工单号"><input placeholder="对账任务号">
+        <select><option>工单状态</option><option>已发现差异</option><option>已分析定因</option><option>冲销执行中</option><option>冲销已复核</option><option>差异已闭环</option></select>
+        <select><option>差异类型</option><option>账面在库多于流水合计(盈库)</option><option>账面在库少于流水合计(亏库)</option><option>可用量恒等式偏离</option><option>在库与可用量双重偏离</option></select>
+        <button class="btn">查询</button><button class="btn ghost">重置</button><button class="btn soft">导出 CSV(只读)</button><button class="btn ghost">打印(A4)</button>
+      </div>
+      <table>
+        <thead><tr><th>差异工单号</th><th>四维(仓/货主/SKU/库位)</th><th>on_hand</th><th>txn_sum</th><th>avail_diff</th><th>差异类型</th><th>原因分类</th><th>状态</th><th>冲销单号</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>V61-RUN-...-D001</td><td>1001/1001/1001/1003</td><td class="num">57.000</td><td class="num">50.000</td><td class="num">0</td><td><span class="tag t-red">盈库</span></td><td>绕过库存核心直接改账面</td><td><span class="tag t-blue">冲销执行中</span></td><td>—</td><td><span class="link">原因证据</span><span class="link">详情</span></td></tr>
+          <tr><td>V61-RUN-...-D002</td><td>1001/1001/1002/1005</td><td class="num">12.000</td><td class="num">12.000</td><td class="num">-2</td><td><span class="tag t-blue">可用量恒等式偏离</span></td><td>占用/冻结量漂移</td><td><span class="tag t-orange">已分析定因</span></td><td>—</td><td><span class="link">进入冲销</span><span class="link">详情</span></td></tr>
+          <tr><td>V61-SEED-DIFF-001</td><td>1001/1001/1001/1003</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td><span class="tag t-red">盈库</span></td><td>盘点盈库</td><td><span class="tag t-gray">差异已闭环</span></td><td>V61-SEED-ADJUST-001</td><td><span class="link">详情</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h3>差异趋势 <small>按日期 × 类型 × 状态</small></h3>
+        <div class="filters"><select><option>近 7 天</option><option>近 30 天</option><option>全部</option></select><button class="btn">刷新趋势</button></div>
+        <div class="sub">2027-01-02：盈库 1 / 可用量偏离 1 / 已闭环 1；累计核查 1,284 行快照</div>
+      </div>
+      <div class="card">
+        <h3>仓库 / 货主汇总 <small>差异数与闭环数</small></h3>
+        <div class="sub">仓库 1001：差异 7 / 已闭环 5 / 待闭环 2；货主 1001：差异 7 / 已闭环 5 / 待闭环 2</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 页面三：冲销复核 ============ -->
+<div class="sheet-title"><i></i>页面三：冲销复核与只追加审计 <small>InventoryCoreService 唯一写入口 · 双人制 · 无 deleted 列</small></div>
+<div class="layout">
+  <aside class="sider">
+    <div class="brand"><div class="brand-mark">W</div><div><div class="brand-name">云仓 WMS</div><div class="brand-sub">RECONCILE V6.1</div></div></div>
+    <div class="menu-group">一致性对账 V6.1</div>
+    <div class="menu-item">V6.1 对账任务</div>
+    <div class="menu-item">V6.1 差异工单</div>
+    <div class="menu-item active">V6.1 冲销复核</div>
+  </aside>
+  <div class="main">
+    <div class="topbar"><div class="crumb">一致性对账 / 冲销复核<span>提交人与复核人不得相同</span></div><span class="sub">admin · 权限 wms:v6.1:adjust</span></div>
+    <div class="kpis">
+      <div class="kpi hl"><label>冲销调整单</label><b>5</b><small>每单一条 ADJUST 流水</small></div>
+      <div class="kpi"><label>双人复核确认</label><b>5</b><small>dual_check = 1</small></div>
+      <div class="kpi"><label>原因与证据登记</label><b>7</b><small>只追加留痕</small></div>
+      <div class="kpi"><label>清理复核</label><b>5</b><small>恒等式归零后闭环</small></div>
+    </div>
+    <div class="card">
+      <h3>双人制复核与冲销执行 <small>禁止直接 UPDATE 库存数量</small></h3>
+      <div class="tip">提交复核：operator1 → manager1；复核确认：manager1（提交人与复核人不同）。冲销经 InventoryCoreService.reconcileAdjust 产生反向流水，qty_after - qty_before = qty_change，条件 UPDATE 影响行数=1，重放带 replayed: true。</div>
+      <div class="filters">
+        <input placeholder="差异工单ID" style="min-width:170px"><input placeholder="复核人用户名" style="min-width:170px"><input placeholder="复核意见" style="min-width:170px">
+        <button class="btn">提交复核</button><button class="btn soft">复核确认</button><button class="btn ghost">执行冲销</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>冲销调整单与库存流水核对 <small>wms_reconcile_adjust.txn_id → wms_inventory.wms_inventory_txn.id</small></h3>
+      <table>
+        <thead><tr><th>冲销单号</th><th>差异工单号</th><th>方向</th><th>数量</th><th>冲销前</th><th>目标在库</th><th>库存流水号</th><th>结果</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td>V61-ADJ-202701021455003</td><td>V61-RUN-...-D001</td><td><span class="tag t-orange">盘亏冲减(反向减少)</span></td><td class="num">7</td><td class="num">57</td><td class="num">50</td><td>TX-202701021455003</td><td><span class="tag t-green">SUCCESS</span></td><td><span class="link">流水详情</span></td></tr>
+          <tr><td>V61-SEED-ADJUST-001</td><td>V61-SEED-DIFF-001</td><td><span class="tag t-orange">盘亏冲减(反向减少)</span></td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td>V61-SEED-TXN-001</td><td><span class="tag t-green">SUCCESS</span></td><td><span class="link">流水详情</span></td></tr>
+        </tbody>
+      </table>
+      <div class="alert ok">流水恒等式校验：qty_after(50) - qty_before(57) = qty_change(-7) 成立；清理复核通过。</div>
+    </div>
+    <div class="card">
+      <h3>只追加复核与证据日志 <small>wms_reconcile_review · 无 deleted 列 · 无改删端点</small></h3>
+      <table>
+        <thead><tr><th>记录号</th><th>差异工单</th><th>动作</th><th>提交人</th><th>复核人</th><th>双人制</th><th>说明 / 证据</th><th>记录时间</th></tr></thead>
+        <tbody>
+          <tr><td>V61-RV-...006</td><td>V61-RUN-...-D001</td><td><span class="tag t-green">清理复核</span></td><td>operator1</td><td>manager1</td><td><span class="tag t-green">通过</span></td><td>清理复核通过：恒等式归零、冲销流水合法</td><td>2027-01-02 14:56:10</td></tr>
+          <tr><td>V61-RV-...005</td><td>V61-RUN-...-D001</td><td><span class="tag t-blue">冲销流水校验</span></td><td>operator1</td><td>manager1</td><td><span class="tag t-green">通过</span></td><td>冲销流水 TX-202701021455003 校验通过</td><td>2027-01-02 14:55:04</td></tr>
+          <tr><td>V61-RV-...004</td><td>V61-RUN-...-D001</td><td><span class="tag t-purple">双人复核确认</span></td><td>operator1</td><td>manager1</td><td><span class="tag t-green">通过</span></td><td>核对盘点照片与账面修改记录，同意冲销</td><td>2027-01-02 14:50:22</td></tr>
+          <tr><td>V61-RV-...003</td><td>V61-RUN-...-D001</td><td><span class="tag t-gray">复核提交</span></td><td>operator1</td><td>manager1</td><td><span class="tag t-gray">未校验</span></td><td>提交冲销复核申请</td><td>2027-01-02 14:48:09</td></tr>
+          <tr><td>V61-RV-...002</td><td>V61-RUN-...-D001</td><td><span class="tag t-orange">原因与证据登记</span></td><td>operator1</td><td>operator1</td><td><span class="tag t-gray">未校验</span></td><td>{"photo":"V61-E2E-01","reason":"绕过库存核心直接改账面"}</td><td>2027-01-02 14:45:51</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+</div>
+</body>
+</html>
