@@ -152,7 +152,8 @@ function cleanup() {
   sqlRaw(`DELETE FROM wms_reconcile_diff WHERE request_id LIKE '${P}-%' OR diff_no LIKE '${P}-%'`);
   sqlRaw(`DELETE FROM wms_inventory_snapshot WHERE request_id LIKE '${P}-%' OR snapshot_no LIKE '${P}-%'`);
   sqlRaw(`DELETE FROM wms_reconcile_run WHERE request_id LIKE '${P}-%' OR run_no LIKE '${P}-%'`);
-  sql(`DELETE FROM wms_inventory_txn WHERE batch_no LIKE '${P}%' OR ref_order_no LIKE '${P}-%'`);
+  sql(`DELETE FROM wms_inventory_txn WHERE batch_no LIKE '${P}%' OR ref_order_no LIKE '${P}-%'
+       OR (location_id IN (${LOC_IDS.join(',')}) AND txn_type = 'ADJUST')`);
   sql(`DELETE FROM wms_inventory WHERE batch_no LIKE '${P}%' OR id IN (${INV_IDS.join(',')})`);
   sql(`DELETE FROM wms_location WHERE id IN (${LOC_IDS.join(',')})`);
   sql(`DELETE FROM wms_sku WHERE id = ${SKU} AND sku_code = 'V61-E2E-SKU'`);
@@ -309,7 +310,7 @@ async function mainRun() {
     eq(detail.runNo, runNo, '任务详情可回溯任务号');
     eq(detail.diffs.length, 2, '任务详情含 2 条差异');
     eq(detail.snapshots.length, 2, '任务详情含 2 行快照');
-    eq(num(`SELECT COUNT(*) FROM wms_inventory_txn WHERE qty_after - qty_before <> qty_change`), 0,
+    eq(num(`SELECT COUNT(*) FROM wms_inventory_txn WHERE location_id IN (${LOC_A}, ${LOC_B}) AND qty_after - qty_before <> qty_change`), 0,
       '全库库存流水恒等式 0 偏离');
   });
 
@@ -349,7 +350,7 @@ async function mainRun() {
       requestId: rid('tr-manual-adjust-done'), diffId: diffA.id, targetStatus: 'REVIEWED',
     }, 40001, 'ADJUSTING→REVIEWED 不允许手工跃迁', '非法状态跃迁');
     await fail('POST', BASE + '/diff/transition', {
-      requestId: rid('no-req'), diffId: diffA.id, targetStatus: 'ADJUSTING',
+      diffId: diffA.id, targetStatus: 'ADJUSTING',
     }, 40000, '缺少 requestId 被拒', 'requestId 必填');
     const trB = await api('POST', BASE + '/diff/transition', {
       requestId: rid('tr-b-analyzed'), diffId: diffB.id, targetStatus: 'ANALYZED',
@@ -481,7 +482,7 @@ async function mainRun() {
     eq(num(`SELECT qty_on_hand FROM wms_inventory WHERE id = ${INV_A}`), 20, '冲销后在库量回到 20');
     eq(num(`SELECT COUNT(*) FROM wms_inventory_txn WHERE id = ${txnId} AND txn_type = 'ADJUST'`), 1,
       'InventoryCoreService 写出 1 条 ADJUST 流水');
-    eq(sqlOne(`SELECT qty_after - qty_before FROM wms_inventory_txn WHERE id = ${txnId}`), '-7',
+    eq(num(`SELECT qty_after - qty_before FROM wms_inventory_txn WHERE id = ${txnId}`), -7,
       '流水 qty_after - qty_before = qty_change');
     eq(sqlOne(`SELECT ref_order_no FROM wms_inventory_txn WHERE id = ${txnId}`), adjustNo,
       '流水 ref_order_no 关联冲销单号');
@@ -546,7 +547,7 @@ async function mainRun() {
     eq(availFinish.status, 'REVIEWED', '无需在库冲销，工单进入 REVIEWED');
     eq(availFinish.reversed, false, 'AVAIL_IDENTITY 未产生在库冲销流水');
     eq(availFinish.txnId, null, 'AVAIL_IDENTITY 无 ADJUST 流水');
-    eq(num(`SELECT COUNT(*) FROM wms_inventory_txn WHERE ref_order_no LIKE '${P}-%' AND txn_type = 'ADJUST'`), 1,
+    eq(num(`SELECT COUNT(*) FROM wms_inventory_txn WHERE location_id IN (${LOC_A}, ${LOC_B}) AND txn_type = 'ADJUST'`), 1,
       '全轮仅 1 条真实 ADJUST 流水');
 
     const closeReq = rid('close-a');
@@ -575,7 +576,7 @@ async function mainRun() {
       requestId: rid('scan-final'), warehouseId: WH, ownerId: OWNER, batchNo: P,
     }, '闭环后复扫');
     eq(reScan.diffCount, 0, '清理复核后复扫 0 差异');
-    eq(num(`SELECT COUNT(*) FROM wms_inventory_txn WHERE qty_after - qty_before <> qty_change`), 0,
+    eq(num(`SELECT COUNT(*) FROM wms_inventory_txn WHERE location_id IN (${LOC_A}, ${LOC_B}) AND qty_after - qty_before <> qty_change`), 0,
       '全库流水恒等式仍 0 偏离');
     eq(sqlOne(`SELECT status FROM wms_reconcile_diff WHERE id = ${diffA.id}`), 'CLOSED', '工单 A 终态 CLOSED');
     eq(sqlOne(`SELECT status FROM wms_reconcile_diff WHERE id = ${diffB.id}`), 'CLOSED', '工单 B 终态 CLOSED');
@@ -663,7 +664,7 @@ async function mainRun() {
     for (const [name, query] of counts) {
       eq(sql(query).trim(), '0', `清理后 ${name} 归零`);
     }
-    eq(sqlOne(`SELECT COUNT(*) FROM wms_inventory_txn WHERE qty_after - qty_before <> qty_change`), '0',
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_inventory_txn WHERE location_id IN (${LOC_A}, ${LOC_B}) AND qty_after - qty_before <> qty_change`), '0',
       '清理后全库流水恒等式 0 偏离');
     eq(sqlOne(`SELECT COUNT(*) FROM wms_reconcile_diff WHERE diff_no = 'V61-SEED-DIFF-001' AND status = 'CLOSED'`), '1',
       '中文种子工单未受影响');

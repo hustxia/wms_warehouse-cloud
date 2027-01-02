@@ -4,7 +4,7 @@
 
 [中文](README.md) | [English](README.en.md)
 
-📌 [What it is](#what-it-is) · [Core loop & invariants](#core-loop--invariants) · [Highlights](#highlights) · [Quick Start](#quick-start) · [Architecture](#architecture) · [Quality gate](#quality-gate) · [Docs](#docs) · [Contributing](#contributing) · [Author & Contact](#author--contact) · [License](#license)
+📌 [What it is](#what-it-is) · [Core loop & invariants](#core-loop--invariants) · [Functional Modules](#functional-modules) · [Highlights](#highlights) · [Quick Start](#quick-start) · [Architecture](#architecture) · [Quality gate](#quality-gate) · [Docs](#docs) · [Contributing](#contributing) · [Author & Contact](#author--contact) · [License](#license)
 
 ![Java](https://img.shields.io/badge/Java-21-orange.svg) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg) ![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg) ![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1-d77310.svg) ![e2e](https://img.shields.io/badge/e2e-5979%2F5979%20passing-brightgreen.svg) ![Gate](https://img.shields.io/badge/Gate-23%2F23%20VERIFY%20PASS-brightgreen.svg) ![UI](https://img.shields.io/badge/UI-40%2F40%20pages-brightgreen.svg) ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
 
@@ -16,7 +16,7 @@
 
 ## What it is
 
-Split from a monolith into **8 Spring Cloud services** with **131 master tables + 16 tables in a separate `wms_inventory` database**, **16 versioned SQL migrations**, and **63 Vue pages** organized into **16 business domains**. It covers receiving and put-away, allocation/picking/shipping, stocktaking, inter-warehouse transfer, returns, QC sampling and master data, VAS/kitting, cross-docking, consignment VMI and production/MES issues.
+Split from a monolith into **8 Spring Cloud services** with **99 master tables + 16 tables in a separate `wms_inventory` database**, versioned SQL migrations, and **67 Vue function pages** organized into **10 business domains**. It covers receiving and put-away, allocation/picking/shipping, stocktaking, inter-warehouse transfer, returns, QC sampling and master data, VAS/kitting, cross-docking, consignment VMI and production/MES issues.
 
 <img src="docs/evidence/ui/首页工作台.png" width="70%" alt="Dashboard: inventory overview and workflow navigation">
 
@@ -32,6 +32,23 @@ Split from a monolith into **8 Spring Cloud services** with **131 master tables 
 | **Fail-closed permissions + SQL-level owner isolation** | `PermissionChecker` / `V51~V60ApiPerms`, `OwnerScopeInterceptor` | Unauthorized reads 403, writes `40001`; `/internal/**` uses HMAC-SHA256 + nonce |
 | **19-digit snowflake IDs stay strings** end-to-end | `LongIdJacksonConfig` + explicit `String.valueOf(id)` in Map responses | No precision loss in edit dialogs, master-detail saves or PDA task pool |
 
+## Functional Modules
+
+Sidebar navigation follows the warehouse business flow in **10 business domains / 67 function pages** (source of truth: `wms-web/src/router/menu-groups.js`, route paths unchanged; full per-page list in [WMS-功能清单-业务域版.md](docs/requirements/WMS-功能清单-业务域版.md)):
+
+| Business domain | Main functions |
+| --- | --- |
+| Operations Overview | Dashboards, multi-owner view, KPI dictionary, reports, subscriptions, owner billing & traceability |
+| Master Data | Warehouses, zones, locations, owners, SKUs, supplier/customer/carrier/team base, Excel import |
+| Inbound | Dock appointments, inbound orders, receipt records, put-away tasks |
+| Inventory & In-warehouse Operations | Stock query, ledger, locks, allocations, internal transfer, replenishment/de-shelving/cleaning, exceptions & adjustments |
+| Outbound & Shipping | Outbound orders, order pool, waves, picking tasks, packing & loading, shipments |
+| Stocktaking & Transfer | Stocktake plans/orders/items, inter-warehouse transfers, in-transit stock, transfer discrepancies |
+| QC & Value-added Services | QC orders/config, approvals, suggestions & compensation, VAS/kitting, cross-docking, consignment VMI |
+| Reverse Logistics | RMA requests, return receiving & QC, disposal & traceability, return outbound |
+| Integration & Devices | Open APIs & callbacks, printing, ERP/OMS/TMS/SRM adapters, notification channels, devices/hardware simulation, industry extensions, open API governance |
+| Rules & Operations | Strategy config & decision logs, tiered billing, reconciliation & discrepancy tickets, alerts, task dispatch, tracing/slow SQL, DLQ replay, audit & configuration |
+
 ## Highlights
 
 **Production core (V1.0 ~ V5.4, covered by the mainline gate)**
@@ -46,13 +63,16 @@ Split from a monolith into **8 Spring Cloud services** with **131 master tables 
 | **VAS, cross-docking & consignment** | Work-order completion gate, kitting/de-kitting, cross-dock virtual lane, `owner_type` SQL-level isolation and MES double idempotency |
 | **A4 printing & name resolution** | Unified A4 print for all documents; foreign keys render business names instead of raw IDs |
 
-**Scenario extensions (V5.5 ~ V6.0)**
+**Scenario extensions (V5.5 ~ V7.0)**
 
 | Version | Capability | Delivery scope |
 |---|---|---|
 | **V5.5 Integration & notifications** | Seven partner adapter families (ERP/OMS/TMS/SRM/ecommerce/store/SOAP), three-layer idempotency, PULL/ACK callback redelivery, simulated mail/SMS channels, supplier/customer returns | Demonstration scope (no real partners or gateways); 309/309 API + 49/49 UI assertions |
 | **V5.6 Industry & hardware** | Device registry and simulated utilization, voice/PTL/RFID/scale/put-to-light simulation, cold-chain alerts, hazardous-material rules, 2D location map | Simulated scope; standalone verification 176/176 API + 63/63 UI, not in mainline gate |
 | **V6.0 Rules & strategy engine** | 12 configurable rules with zero-DDL column-to-row layout, FIFO/FEFO switching, append-only decision log, tiered billing | Mainline gate; 328/328 API + 43/43 UI assertions |
+| **V6.1 Reconciliation & difference closure** | Four-dimension invariant scan, clean baseline snapshots, five-state difference tickets, dual-person review and single-entry inventory core adjustment, append-only audit | Mainline gate; 357/357 API + 84/84 UI assertions; no new inventory write entry |
+| **V6.2 Observability & operational resilience** | Trace tree and slow SQL TopN, idempotent dead-letter replay, alert state machine and silence windows, health score, append-only incident tickets | Mainline gate; 442/442 API + 74/74 UI assertions; zero inventory quantity writes |
+| **V7.0 Analytics & open API governance** | 7 unified metrics from a single inventory caliber, idempotent snapshot recomputation and multidimensional dashboard, subscriptions, key rotation with grace period, zero-DDL rate policies, SLA | Mainline gate; 400/400 API + 69/69 UI assertions; read-only inventory caliber |
 
 ## Quick Start
 
@@ -93,9 +113,9 @@ flowchart TB
 
 | Check | Current result |
 |---|---|
-| `bash scripts/verify.sh --ci --skip-build --with-ui` | **VERIFY PASS**, 23 stages (1285s) |
-| API e2e assertions | **5979/5979** |
-| UI walkthrough | **40/40 pages, 45 screenshots, zero console errors**; dropdown/master-detail 34/34 |
+| `bash scripts/verify.sh --ci --skip-build --with-ui` | **VERIFY PASS**, 23 stages |
+| API e2e assertions | **7178/7178** (V6.1 +357, V6.2 +442, V7.0 +400) |
+| UI walkthrough | **49/49 pages, 54 screenshots, zero console errors**; dropdown/master-detail 34/34 |
 | V5.6 standalone | **176/176 API + 63/63 UI** (simulated scope) |
 | Backup drill / negative test | Break → detect → restore with **0 diff**; mutated assertion fails the gate |
 
@@ -103,7 +123,7 @@ flowchart TB
 
 | Doc | Content |
 |---|---|
-| [CHANGELOG.md](docs/CHANGELOG.md) | Version history V1.0 → V6.0, implementation details and fixes |
+| [CHANGELOG.md](docs/CHANGELOG.md) | Version history V1.0 → V7.0, implementation details and fixes |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, topology, authentication and tech stack |
 | [DESIGN.md](docs/DESIGN.md) | Consistency boundaries, idempotency and state machines |
 | [VERIFICATION.md](docs/VERIFICATION.md) | e2e commands, assertion counts and verification evidence |

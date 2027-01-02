@@ -418,25 +418,35 @@ public class V53OpsService {
         String batchNo = str(body, "batchNo");
         String batch = batchNo == null ? "" : batchNo;
         String reqId = str(body, "requestId");
-        return idempotent(reqId, "REPLENISH_CREATE", () -> {
-            requireAvailable(wh, ownerId, skuId, fromLoc, batch, qty, "补货源库位");
-            long id = IdWorker.getId();
-            String taskNo = "RP" + LocalDateTime.now().format(NO_FMT) + String.format("%03d", ThreadLocalRandom.current().nextInt(1000));
-            jdbcTemplate.update("""
-                    INSERT INTO wms_replenish_task
-                        (id, task_no, owner_id, warehouse_id, sku_id, batch_no, from_location_id, to_location_id,
-                         plan_qty, moved_qty, status, source, request_id, remark, create_by, create_time, update_by, update_time, deleted)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'CREATED', ?, ?, ?, ?, NOW(), ?, NOW(), 0)
-                    """, id, taskNo, ownerId, wh, skuId, batch, fromLoc, toLoc, qty,
-                    StringUtils.hasText(str(body, "source")) ? str(body, "source") : "MANUAL",
-                    trimToNull(reqId), str(body, "remark"), operator(), operator());
-            Map<String, Object> r = new LinkedHashMap<>();
-            r.put("id", String.valueOf(id));
-            r.put("taskNo", taskNo);
-            r.put("status", "CREATED");
-            r.put("planQty", plain(qty));
-            return r;
-        });
+        return idempotent(reqId, "REPLENISH_CREATE", () -> insertReplenishTask(ownerId, wh, skuId, batch, fromLoc, toLoc,
+                qty, StringUtils.hasText(str(body, "source")) ? str(body, "source") : "MANUAL",
+                str(body, "remark"), trimToNull(reqId)));
+    }
+
+    /**
+     * 补货任务落库（口径唯一真源）：V5.3 {@code /v53/replenish/create} 与 V7.1 补货建议确认共用，
+     * 只生成 CREATED 任务单，不执行补货、不改库存数量。调用方负责幂等包裹与范围守卫。
+     */
+    public Map<String, Object> insertReplenishTask(Long ownerId, Long warehouseId, Long skuId, String batchNo,
+                                                   Long fromLocationId, Long toLocationId, BigDecimal qty,
+                                                   String source, String remark, String requestId) {
+        requireAvailable(warehouseId, ownerId, skuId, fromLocationId, batchNo == null ? "" : batchNo, qty, "补货源库位");
+        long id = IdWorker.getId();
+        String taskNo = "RP" + LocalDateTime.now().format(NO_FMT) + String.format("%03d", ThreadLocalRandom.current().nextInt(1000));
+        jdbcTemplate.update("""
+                INSERT INTO wms_replenish_task
+                    (id, task_no, owner_id, warehouse_id, sku_id, batch_no, from_location_id, to_location_id,
+                     plan_qty, moved_qty, status, source, request_id, remark, create_by, create_time, update_by, update_time, deleted)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'CREATED', ?, ?, ?, ?, NOW(), ?, NOW(), 0)
+                """, id, taskNo, ownerId, warehouseId, skuId, batchNo == null ? "" : batchNo,
+                fromLocationId, toLocationId, qty, StringUtils.hasText(source) ? source : "MANUAL",
+                trimToNull(requestId), remark, operator(), operator());
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("id", String.valueOf(id));
+        r.put("taskNo", taskNo);
+        r.put("status", "CREATED");
+        r.put("planQty", plain(qty));
+        return r;
     }
 
     public Map<String, Object> replenishExecute(Map<String, Object> body) {

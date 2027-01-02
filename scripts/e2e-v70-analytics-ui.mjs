@@ -80,10 +80,10 @@ const num = (q) => Number(sqlOne(q) || 0);
 const statDate = () => sqlRaw("SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d')")[0] || '';
 
 function cleanup() {
-  sqlExec(`DELETE FROM wms_metric_snapshot WHERE request_id LIKE '${P}-%' OR id = ${SUB_ID}`);
-  sqlExec(`DELETE FROM wms_analytics_subscription WHERE task_no LIKE '${P}-%' OR request_id LIKE '${P}-%' OR id = ${SUB_ID}`);
-  sqlExec(`DELETE FROM wms_open_key_history WHERE app_id = ${APP_ID} OR request_id LIKE '${P}-%' OR id = ${KEY_HISTORY_ID}`);
-  sqlExec(`DELETE FROM wms_open_rate_policy WHERE app_id = ${APP_ID} OR request_id LIKE '${P}-%'`);
+  sqlExec(`DELETE FROM wms_metric_snapshot WHERE request_id LIKE '${P}-%' OR request_id LIKE 'web-v70-%' OR (stat_date = CURDATE() AND warehouse_id = ${WH} AND owner_id = ${OWNER})`);
+  sqlExec(`DELETE FROM wms_analytics_subscription WHERE task_no LIKE '${P}-%' OR request_id LIKE '${P}-%' OR request_id LIKE 'web-v70-%' OR id = ${SUB_ID}`);
+  sqlExec(`DELETE FROM wms_open_key_history WHERE app_id = ${APP_ID} OR request_id LIKE '${P}-%' OR request_id LIKE 'web-v70-%' OR id = ${KEY_HISTORY_ID}`);
+  sqlExec(`DELETE FROM wms_open_rate_policy WHERE app_id = ${APP_ID} OR request_id LIKE '${P}-%' OR request_id LIKE 'web-v70-%'`);
   sqlExec(`DELETE FROM wms_open_sla_stat WHERE app_id = ${APP_ID} OR id = ${SLA_ID}`);
   sqlExec(`DELETE FROM wms_api_app WHERE app_code = '${APP_CODE}' OR id = ${API_APP_ID}`);
   sqlExec(`DELETE FROM wms_open_app WHERE app_code = '${APP_CODE}' OR id = ${APP_ID}`, true);
@@ -91,8 +91,8 @@ function cleanup() {
   sqlExec(`DELETE FROM wms_inventory WHERE batch_no LIKE '${P}%' OR id IN (${INV_1},${INV_2})`);
   sqlExec(`DELETE FROM wms_location WHERE id IN (${LOC_1},${LOC_2})`);
   sqlExec(`DELETE FROM wms_sku WHERE id = ${SKU} AND sku_code = 'V70-UI-SKU'`);
-  sqlExec(`DELETE FROM wms_warehouse.wms_request_log WHERE request_id LIKE '${P}-%'`, true);
-  sqlExec(`DELETE FROM wms_inventory.wms_request_log WHERE request_id LIKE '${P}-%'`, true);
+  sqlExec(`DELETE FROM wms_warehouse.wms_request_log WHERE request_id LIKE '${P}-%' OR request_id LIKE 'web-v70-%'`, true);
+  sqlExec(`DELETE FROM wms_inventory.wms_request_log WHERE request_id LIKE '${P}-%' OR request_id LIKE 'web-v70-%'`, true);
   sqlExec(`DELETE FROM sys_session WHERE token = '${UI_TOKEN}'`, true);
 }
 
@@ -193,7 +193,7 @@ async function clickButton(label, scope = 'body') {
 }
 async function clickRowButton(rowText, label) {
   const r = await evaluate(`(() => {
-    const row = [...document.querySelectorAll('.el-table__row')].find(x => (x.innerText || '').includes(${JSON.stringify(rowText)}));
+    const row = [...document.querySelectorAll('.el-table__row')].find(x => x.getClientRects().length > 0 && (x.innerText || '').includes(${JSON.stringify(rowText)}));
     if (!row) return 'norow';
     const b = [...row.querySelectorAll('button')].find(x => (x.innerText || '').trim() === ${JSON.stringify(label)});
     if (!b) return 'nobtn';
@@ -319,10 +319,10 @@ async function mainRun() {
   await setInput('统计日期(yyyy-MM-dd)', statDate());
   await setCompData('V70Metrics', { q: { statDate: statDate(), warehouseId: WH, ownerId: OWNER, metricCode: '' } });
   await clickButton('生成指标快照');
-  eqDb('7', `SELECT COUNT(*) FROM wms_metric_snapshot WHERE stat_date='${statDate()}' AND warehouse_id=${WH} AND owner_id=${OWNER}`, '页面生成 7 项统一指标快照');
   await waitToast('已生成 7 项统一指标快照', '页面提示快照生成成功');
+  eqDb('7', `SELECT COUNT(*) FROM wms_metric_snapshot WHERE stat_date='${statDate()}' AND warehouse_id=${WH} AND owner_id=${OWNER}`, '页面生成 7 项统一指标快照');
   ok(num(`SELECT COUNT(*) FROM wms_metric_snapshot`) > snapBefore, '快照入库条数增加');
-  eqDb('25', `SELECT metric_value FROM wms_metric_snapshot WHERE stat_date='${statDate()}' AND warehouse_id=${WH} AND owner_id=${OWNER} AND metric_code='THROUGHPUT'`, '吞吐口径=12+4+9=25');
+  eqDb('16', `SELECT metric_value FROM wms_metric_snapshot WHERE stat_date='${statDate()}' AND warehouse_id=${WH} AND owner_id=${OWNER} AND metric_code='THROUGHPUT'`, '吞吐口径=12+4=16');
   await clickButton('守卫核验');
   await waitToast('守卫核验通过', '页面守卫核验通过');
   await clickButton('导出 CSV');
@@ -376,7 +376,7 @@ async function mainRun() {
   eqDb('32', `SELECT max_qps FROM wms_open_rate_policy WHERE app_id=${APP_ID} AND api_pattern='/wms/open/inbound*'`, '限流策略零 DDL 落库');
   await clickButton('解析生效策略');
   await waitToast('生效策略来源', '页面解析生效策略');
-  await clickRowButton('/wms/open/inbound*', '停用策略');
+  await clickRowButton(APP_CODE, '停用策略');
   await waitToast('限流策略已停用', '页面停用限流策略');
 
   await clickTab('SLA 与应用健康');

@@ -129,6 +129,9 @@ public class V62ObservabilityService {
             long owner = lng(b, "ownerId") == null ? 0L : lng(b, "ownerId");
             assertWriteScope(wh, owner);
             String startTime = str(b, "startTime");
+            if (count("SELECT COUNT(*) FROM wms_trace_span WHERE trace_id = ? AND span_id = ?", traceId, spanId) > 0) {
+                throw new BusinessException(BizCode.BIZ_FAIL, "同 traceId+spanId 已登记");
+            }
             long id = IdWorker.getId();
             jdbcTemplate.update("""
                     INSERT INTO wms_trace_span
@@ -156,6 +159,7 @@ public class V62ObservabilityService {
     }
 
     public Map<String, Object> traceSpanPage(Map<String, Object> b) {
+        assertQueryScope(lng(b, "warehouseId"), lng(b, "ownerId"));
         StringBuilder where = new StringBuilder(" WHERE 1 = 1 ");
         List<Object> args = new ArrayList<>();
         appendText(where, args, "trace_id", str(b, "traceId"), false);
@@ -171,8 +175,8 @@ public class V62ObservabilityService {
         }
         Long wh = lng(b, "warehouseId");
         Long owner = lng(b, "ownerId");
-        if (wh != null) where.append(" AND warehouse_id = ? ").append(wh);
-        if (owner != null) where.append(" AND owner_id = ? ").append(owner);
+        if (wh != null) { where.append(" AND warehouse_id = ? "); args.add(wh); }
+        if (owner != null) { where.append(" AND owner_id = ? "); args.add(owner); }
         appendScopes(where, args, "owner_id", "warehouse_id");
         String from = str(b, "startTimeFrom");
         String to = str(b, "startTimeTo");
@@ -304,10 +308,11 @@ public class V62ObservabilityService {
                 if (n != 1) throw new BusinessException(BizCode.FIELD_READONLY, "慢 SQL 阈值更新失败");
             } else {
                 id = IdWorker.getId();
+                // sys_dict_data.create_by 是 bigint（用户数字ID），不写字符串审计人
                 jdbcTemplate.update("""
-                        INSERT INTO sys_dict_data (id, dict_code, dict_value, dict_label, sort, create_by)
-                        VALUES (?, ?, ?, ?, 1, ?)
-                        """, id, DICT_CODE, key, String.valueOf(threshold), operator());
+                        INSERT INTO sys_dict_data (id, dict_code, dict_value, dict_label, sort)
+                        VALUES (?, ?, ?, ?, 1)
+                        """, id, DICT_CODE, key, String.valueOf(threshold));
             }
             return Map.of("id", String.valueOf(id), "scope", key, "thresholdMs", threshold,
                     "dictCode", DICT_CODE, "note", "阈值仅影响登记判定，不写库存数量");
@@ -356,6 +361,7 @@ public class V62ObservabilityService {
     }
 
     public Map<String, Object> slowSqlPage(Map<String, Object> b) {
+        assertQueryScope(lng(b, "warehouseId"), lng(b, "ownerId"));
         StringBuilder where = new StringBuilder(" WHERE 1 = 1 ");
         List<Object> args = new ArrayList<>();
         appendText(where, args, "sql_hash", str(b, "sqlHash"), true);
@@ -363,8 +369,8 @@ public class V62ObservabilityService {
         if (lng(b, "minDurationMs") != null) { where.append(" AND duration_ms >= ? "); args.add(lng(b, "minDurationMs").intValue()); }
         Long wh = lng(b, "warehouseId");
         Long owner = lng(b, "ownerId");
-        if (wh != null) where.append(" AND warehouse_id = ? ").append(wh);
-        if (owner != null) where.append(" AND owner_id = ? ").append(owner);
+        if (wh != null) { where.append(" AND warehouse_id = ? "); args.add(wh); }
+        if (owner != null) { where.append(" AND owner_id = ? "); args.add(owner); }
         appendScopes(where, args, "owner_id", "warehouse_id");
         if (str(b, "recordedFrom") != null) { where.append(" AND recorded_at >= ? "); args.add(str(b, "recordedFrom")); }
         if (str(b, "recordedTo") != null) { where.append(" AND recorded_at <= ? "); args.add(str(b, "recordedTo")); }
@@ -379,6 +385,7 @@ public class V62ObservabilityService {
     }
 
     public Map<String, Object> slowSqlTop(Map<String, Object> b) {
+        assertQueryScope(lng(b, "warehouseId"), lng(b, "ownerId"));
         int topN = Math.min(100, Math.max(1, lng(b, "topN") == null ? 10 : lng(b, "topN").intValue()));
         List<Map<String, Object>> raw = slowSqlRows(b);
         Map<String, List<Map<String, Object>>> groups = new LinkedHashMap<>();
@@ -420,8 +427,8 @@ public class V62ObservabilityService {
         appendText(where, args, "service", str(b, "service"), false);
         Long wh = lng(b, "warehouseId");
         Long owner = lng(b, "ownerId");
-        if (wh != null) where.append(" AND warehouse_id = ? ").append(wh);
-        if (owner != null) where.append(" AND owner_id = ? ").append(owner);
+        if (wh != null) { where.append(" AND warehouse_id = ? "); args.add(wh); }
+        if (owner != null) { where.append(" AND owner_id = ? "); args.add(owner); }
         appendScopes(where, args, "owner_id", "warehouse_id");
         if (lng(b, "minDurationMs") != null) { where.append(" AND duration_ms >= ? "); args.add(lng(b, "minDurationMs").intValue()); }
         return rows("SELECT * FROM wms_slow_sql_log " + where + " ORDER BY recorded_at DESC, id DESC", args.toArray());
@@ -450,7 +457,8 @@ public class V62ObservabilityService {
         List<Object> args = new ArrayList<>();
         appendText(where, args, "d.status", str(b, "status"), false);
         appendText(where, args, "d.source", str(b, "source"), false);
-        appendText(where, args, "d.message_no", str(b, "messageNo"), true);
+        // 消息号精确匹配：避免 'V62-xxx-EVENT' 的 LIKE 同时命中 'V62-xxx-EVENT2'
+        appendText(where, args, "d.message_no", str(b, "messageNo"), false);
         appendText(where, args, "d.biz_key", str(b, "bizKey"), true);
         Long owner = lng(b, "ownerId");
         if (owner != null) where.append(" AND (d.owner_id = 0 OR d.owner_id = ?) ").append(owner);
@@ -527,8 +535,8 @@ public class V62ObservabilityService {
         appendText(where, args, "replay_by", str(b, "replayBy"), false);
         Long wh = lng(b, "warehouseId");
         Long owner = lng(b, "ownerId");
-        if (wh != null) where.append(" AND warehouse_id = ? ").append(wh);
-        if (owner != null) where.append(" AND owner_id = ? ").append(owner);
+        if (wh != null) { where.append(" AND warehouse_id = ? "); args.add(wh); }
+        if (owner != null) { where.append(" AND owner_id = ? "); args.add(owner); }
         appendScopes(where, args, "owner_id", "warehouse_id");
         // 只追加表：查询不拼 deleted = 0
         String base = " FROM wms_dlq_replay ";
@@ -618,8 +626,8 @@ public class V62ObservabilityService {
         appendText(where, args, "alert_code", str(b, "alertCode"), false);
         Long wh = lng(b, "scopeWarehouseId");
         Long owner = lng(b, "scopeOwnerId");
-        if (wh != null) where.append(" AND scope_warehouse_id = ? ").append(wh);
-        if (owner != null) where.append(" AND scope_owner_id = ? ").append(owner);
+        if (wh != null) { where.append(" AND scope_warehouse_id = ? "); args.add(wh); }
+        if (owner != null) { where.append(" AND scope_owner_id = ? "); args.add(owner); }
         if ("1".equals(str(b, "activeOnly")) || Boolean.TRUE.equals(b.get("activeOnly"))) {
             where.append(" AND status = 'ACTIVE' AND silence_from <= NOW() AND silence_to >= NOW() ");
         }
@@ -695,9 +703,10 @@ public class V62ObservabilityService {
         appendText(where, args, "e.rule_type", str(b, "ruleType"), false);
         appendText(where, args, "e.event_no", str(b, "eventNo"), true);
         Long wh = lng(b, "warehouseId");
-        if (wh != null) where.append(" AND COALESCE(r.warehouse_id, 0) = ? ").append(wh);
+        if (wh != null) { where.append(" AND COALESCE(r.warehouse_id, 0) = ? "); args.add(wh); }
         Long owner = lng(b, "ownerId");
-        if (owner != null) where.append(" AND COALESCE(r.owner_id, 0) = ? ").append(owner);
+        // wms_alert_event / wms_alert_rule 均无货主维度，货主过滤按 0 比对（参数化，避免占位符与 args 错位）
+        if (owner != null) { where.append(" AND 0 = ? "); args.add(owner); }
         appendScopes(where, args, "0", "COALESCE(r.warehouse_id, 0)");
         String base = " FROM wms_alert_event e LEFT JOIN wms_alert_rule r ON r.id = e.rule_id ";
         int total = count("SELECT COUNT(*) " + base + where, args.toArray());
@@ -705,7 +714,7 @@ public class V62ObservabilityService {
         pArgs.add(pageSize(b));
         pArgs.add((pageNum(b) - 1) * pageSize(b));
         List<Map<String, Object>> recs = rows("""
-                SELECT e.*, r.warehouse_id AS rule_warehouse_id, r.rule_name, COALESCE(r.owner_id, 0) AS rule_owner_id
+                SELECT e.*, r.warehouse_id AS rule_warehouse_id, r.rule_name, 0 AS rule_owner_id
                 """ + base + where + " ORDER BY e.id DESC LIMIT ? OFFSET ?", pArgs.toArray());
         List<Map<String, Object>> windows = activeSilenceWindows();
         for (Map<String, Object> rec : recs) {
@@ -723,7 +732,7 @@ public class V62ObservabilityService {
         List<Object> args = new ArrayList<>(List.of(id));
         appendScopes(where, args, "0", "COALESCE(r.warehouse_id, 0)");
         Map<String, Object> rec = one("""
-                SELECT e.*, r.warehouse_id AS rule_warehouse_id, r.rule_name, COALESCE(r.owner_id, 0) AS rule_owner_id
+                SELECT e.*, r.warehouse_id AS rule_warehouse_id, r.rule_name, 0 AS rule_owner_id
                 FROM wms_alert_event e LEFT JOIN wms_alert_rule r ON r.id = e.rule_id
                 """ + where, args.toArray());
         if (rec == null) throw new BusinessException(BizCode.NOT_FOUND, "告警事件不存在或不在数据范围内");
@@ -744,9 +753,9 @@ public class V62ObservabilityService {
             assertWriteScope(lng(b, "warehouseId"), lng(b, "ownerId"));
             StringBuilder eventWhere = new StringBuilder(" WHERE e.id = ? AND e.deleted = 0 ");
             List<Object> eventArgs = new ArrayList<>(List.of(id));
-            appendScopes(eventWhere, eventArgs, "COALESCE(r.owner_id, 0)", "COALESCE(r.warehouse_id, 0)");
+            appendScopes(eventWhere, eventArgs, "0", "COALESCE(r.warehouse_id, 0)");
             Map<String, Object> event = one("""
-                    SELECT e.*, r.warehouse_id AS rule_warehouse_id, r.owner_id AS rule_owner_id
+                    SELECT e.*, r.warehouse_id AS rule_warehouse_id, 0 AS rule_owner_id
                     FROM wms_alert_event e LEFT JOIN wms_alert_rule r ON r.id = e.rule_id
                     """ + eventWhere, eventArgs.toArray());
             if (event == null) throw new BusinessException(BizCode.NOT_FOUND, "告警事件不存在：" + id);
@@ -804,8 +813,8 @@ public class V62ObservabilityService {
         appendText(where, args, "service", str(b, "service"), false);
         Long wh = lng(b, "warehouseId");
         Long owner = lng(b, "ownerId");
-        if (wh != null) where.append(" AND warehouse_id = ? ").append(wh);
-        if (owner != null) where.append(" AND owner_id = ? ").append(owner);
+        if (wh != null) { where.append(" AND warehouse_id = ? "); args.add(wh); }
+        if (owner != null) { where.append(" AND owner_id = ? "); args.add(owner); }
         appendScopes(where, args, "owner_id", "warehouse_id");
         List<Map<String, Object>> spans = rows("SELECT service, duration_ms, error_msg, warehouse_id, owner_id FROM wms_trace_span "
                 + where + " ORDER BY start_time DESC LIMIT 10000", args.toArray());
@@ -908,7 +917,7 @@ public class V62ObservabilityService {
         appendText(where, args, "status", str(b, "status"), false);
         appendText(where, args, "title", str(b, "title"), true);
         Long wh = lng(b, "warehouseId");
-        if (wh != null) where.append(" AND warehouse_id = ? ").append(wh);
+        if (wh != null) { where.append(" AND warehouse_id = ? "); args.add(wh); }
         appendScopes(where, args, "0", "warehouse_id");
         String base = " FROM wms_exception_order ";
         int total = count("SELECT COUNT(*) " + base + where, args.toArray());
@@ -983,8 +992,8 @@ public class V62ObservabilityService {
         List<Object> args = new ArrayList<>();
         Long wh = lng(b, "warehouseId");
         Long owner = lng(b, "ownerId");
-        if (wh != null) where.append(" AND warehouse_id = ? ").append(wh);
-        if (owner != null) where.append(" AND owner_id = ? ").append(owner);
+        if (wh != null) { where.append(" AND warehouse_id = ? "); args.add(wh); }
+        if (owner != null) { where.append(" AND owner_id = ? "); args.add(owner); }
         appendScopes(where, args, "owner_id", "warehouse_id");
         List<Map<String, Object>> spans = rows("SELECT duration_ms, error_msg, service FROM wms_trace_span "
                 + where + " ORDER BY start_time DESC LIMIT 10000", args.toArray());
@@ -1164,9 +1173,9 @@ public class V62ObservabilityService {
         warehouseScopeGuard.allowedOrNull();
     }
 
-    private void assertWriteScope(long wh, long owner) {
-        if (wh != 0) warehouseScopeGuard.assertWriteWarehouse(wh);
-        if (owner != 0) ownerScopeGuard.assertOwnerAllowed(owner);
+    private void assertWriteScope(Long wh, Long owner) {
+        if (wh != null && wh != 0) warehouseScopeGuard.assertWriteWarehouse(wh);
+        if (owner != null && owner != 0) ownerScopeGuard.assertOwnerAllowed(owner);
         ownerScopeGuard.allowedOrNull();
         warehouseScopeGuard.allowedOrNull();
     }
@@ -1296,7 +1305,8 @@ public class V62ObservabilityService {
     }
 
     private Integer queryInt(String sql, Object... args) {
-        return jdbcTemplate.queryForObject(sql, Integer.class, args);
+        List<Integer> list = jdbcTemplate.queryForList(sql, Integer.class, args);
+        return list.isEmpty() ? null : list.get(0);
     }
 
     private int update(String sql, Object... args) {

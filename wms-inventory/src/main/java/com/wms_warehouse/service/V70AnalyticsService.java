@@ -64,12 +64,12 @@ public class V70AnalyticsService {
             Map.entry("TURNOVER_RATE", Map.of(
                     "metricCode", "TURNOVER_RATE", "metricName", "库存周转率", "group", "库存健康",
                     "unit", "次", "aggregation", "AVG",
-                    "sourceFormula", "当日出库流水 -SUM(qty_change<0) / 在库快照 SUM(qty_on_hand)，仅 txn 与在库快照",
+                    "sourceFormula", "当日出库流水 -SUM(qty_change<0) / 在库快照 SUM(qty_on_hand)，仅 wms_inventory.wms_inventory_txn 与 wms_inventory.wms_inventory",
                     "description", "当日出库量相对在库量的周转次数；在库量为 0 记 0")),
             Map.entry("SLOW_MOVING", Map.of(
                     "metricCode", "SLOW_MOVING", "metricName", "呆滞料数量", "group", "库存健康",
                     "unit", "件", "aggregation", "SUM",
-                    "sourceFormula", "SUM(qty_on_hand) WHERE DATEDIFF(stat_date, COALESCE(production_date, DATE(create_time))) >= 90，仅在库快照",
+                    "sourceFormula", "SUM(qty_on_hand) WHERE DATEDIFF(stat_date, COALESCE(production_date, DATE(create_time))) >= 90，仅 wms_inventory.wms_inventory 在库快照",
                     "description", "库龄达到 90 天及以上的在库数量")),
             Map.entry("LABOR_EFFICIENCY", Map.of(
                     "metricCode", "LABOR_EFFICIENCY", "metricName", "人效", "group", "作业效率",
@@ -84,7 +84,7 @@ public class V70AnalyticsService {
             Map.entry("OWNER_BILLING_SUMMARY", Map.of(
                     "metricCode", "OWNER_BILLING_SUMMARY", "metricName", "货主账单汇总", "group", "货主结算",
                     "unit", "元", "aggregation", "SUM",
-                    "sourceFormula", "在库快照 SUM(qty_on_hand) × 0.10 元/件·天 日仓储费口径，仅在库快照",
+                    "sourceFormula", "在库快照 SUM(qty_on_hand) × 0.10 元/件·天 日仓储费口径，仅 wms_inventory.wms_inventory 在库快照",
                     "description", "按在库快照估算日仓储费，统一库存口径，不引用单据表")));
 
     private static final Map<String, String> REPORT_NAMES = Map.ofEntries(
@@ -215,6 +215,7 @@ public class V70AnalyticsService {
     }
 
     public Map<String, Object> snapshotPage(Map<String, Object> body) {
+        assertQueryScope(lng(body, "warehouseId"), lng(body, "ownerId"));
         StringBuilder where = new StringBuilder(" WHERE deleted = 0 ");
         List<Object> args = new ArrayList<>();
         appendText(where, args, "stat_date", str(body, "statDate"), false);
@@ -292,6 +293,7 @@ public class V70AnalyticsService {
     // ==================== F-05 / F-10 报表订阅与导出任务 ====================
 
     public Map<String, Object> subscriptionPage(Map<String, Object> body) {
+        assertQueryScope(lng(body, "warehouseId"), lng(body, "ownerId"));
         StringBuilder where = new StringBuilder(" WHERE deleted = 0 ");
         List<Object> args = new ArrayList<>();
         appendText(where, args, "report_code", str(body, "reportCode"), false);
@@ -503,6 +505,7 @@ public class V70AnalyticsService {
     // ==================== F-07 限流策略（列转行热更新，零 DDL） ====================
 
     public Map<String, Object> openRatePage(Map<String, Object> body) {
+        assertQueryScope(lng(body, "warehouseId"), lng(body, "ownerId"));
         StringBuilder where = new StringBuilder(" WHERE deleted = 0 ");
         List<Object> args = new ArrayList<>();
         appendExact(where, args, "app_id", lng(body, "appId"));
@@ -609,13 +612,14 @@ public class V70AnalyticsService {
         appendScopedAppFilter(where, "app_id");
         List<Map<String, Object>> list = rows("SELECT * FROM wms_open_rate_policy " + where + " ORDER BY priority ASC, id ASC", args.toArray());
         Map<String, Object> matched = null;
-        int best = -1;
+        int best = Integer.MIN_VALUE;
         for (Map<String, Object> p : list) {
             String pattern = str(p, "apiPattern");
             if (!"*".equals(pattern) && !pattern.endsWith("*")) continue;
             boolean exact = !"*".equals(pattern);
             if (exact && (apiPath == null || !apiPath.startsWith(pattern.substring(0, pattern.length() - 1)))) continue;
-            int score = (exact ? 1000 : 0) - Math.min(999, Integer.parseInt(String.valueOf(p.get("priority"))));
+            // 端点前缀匹配优先于通配；同层 priority 数值越小优先级越高
+            int score = (exact ? 100000 : 0) + (999 - Math.min(999, Integer.parseInt(String.valueOf(p.get("priority")))));
             if (score > best) { best = score; matched = p; }
         }
         Map<String, Object> r = new LinkedHashMap<>();
@@ -645,6 +649,7 @@ public class V70AnalyticsService {
     // ==================== F-08 调用统计与 SLA 达成率 ====================
 
     public Map<String, Object> openSlaPage(Map<String, Object> body) {
+        assertQueryScope(lng(body, "warehouseId"), lng(body, "ownerId"));
         StringBuilder where = new StringBuilder(" WHERE deleted = 0 ");
         List<Object> args = new ArrayList<>();
         appendExact(where, args, "app_id", lng(body, "appId"));

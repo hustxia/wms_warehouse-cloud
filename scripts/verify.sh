@@ -221,6 +221,18 @@ section "6.14/9 e2e（V6.0 规则引擎与策略可配置：FIFO/FEFO 双策略�
 ( cd "$ROOT" && node scripts/e2e-v60-strategy.mjs )
 pass "V6.0 全量断言通过（12 条策略列转行零 DDL、切换零 DDL、FIFO/FEFO 双策略同脚本、决策留痕与阶梯计费）"
 
+section "6.15/9 e2e（V6.1 一致性对账与差异工单闭环：F-01~F-12）"
+( cd "$ROOT" && node scripts/e2e-v61-reconcile.mjs )
+pass "V6.1 全量断言通过（四维恒等式、工单状态机、双人复核、库存核心冲销、只追加审计与清理闭环）"
+
+section "6.16/9 e2e（V6.2 可观测性与运维韧性：F-01~F-11）"
+( cd "$ROOT" && node scripts/e2e-v62-observability.mjs )
+pass "V6.2 全量断言通过（链路树、慢SQL阈值TopN、死信幂等重放、告警状态机与静默、健康分、处置工单、只读CSV）"
+
+section "6.17/9 e2e（V7.0 经营分析与开放平台治理：F-01~F-12）"
+( cd "$ROOT" && node scripts/e2e-v70-analytics.mjs )
+pass "V7.0 全量断言通过（7 项统一指标口径、快照幂等重算、报表订阅、密钥轮换、限流策略热更新与 SLA 统计）"
+
 section "7/9 对账与冲销"
 ( cd "$ROOT" && node scripts/reconcile.mjs --selftest )
 pass "造差异 → 冲销（含幂等）→ 0 条差异"
@@ -238,7 +250,7 @@ fi
 pass "前端 build 成功"
 
 if [ "$WITH_UI" = "1" ]; then
-  section "8.5 UI 实机走查（全量业务页：含 PDA 390px / 只读控件 / 只读业务弹窗 / V3.3 集成页 / V4.1 调拨三页 / V5.1 逆向三页 / V5.2 质检与主数据三页 / V5.3 审批作业与配置三页 / V5.4 增值越库寄售三页 / V5.5 集成通知退货三页 / V5.6 设备硬件行业三页 / V6.0 策略决策计费三页）"
+  section "8.5 UI 实机走查（全量业务页：含 PDA 390px / 只读控件 / 只读业务弹窗 / V3.3 集成页 / V4.1 调拨三页 / V5.1 逆向三页 / V5.2 质检与主数据三页 / V5.3 审批作业与配置三页 / V5.4 增值越库寄售三页 / V5.5 集成通知退货三页 / V5.6 设备硬件行业三页 / V6.0 策略决策计费三页 / V6.1 对账差异冲销三页 / V6.2 链路死信告警三页 / V7.0 指标订阅开放三页）"
   ui_code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:9040/" || echo 000)
   [ "$ui_code" = "200" ] || { echo "  前端 dev server 9040 不可达，请先跑 cloud-up.sh --with-web" >&2; exit 1; }
   ui_token="verify-ui-$$-$(date +%s)"
@@ -269,11 +281,20 @@ if [ "$WITH_UI" = "1" ]; then
     ( cd "$ROOT" && TOKEN="$ui_token" node scripts/e2e-v60-strategy-ui.mjs ) || ui_rc=$?
   fi
   if [ "$ui_rc" = "0" ]; then
+    ( cd "$ROOT" && TOKEN="$ui_token" node scripts/e2e-v61-reconcile-ui.mjs ) || ui_rc=$?
+  fi
+  if [ "$ui_rc" = "0" ]; then
+    ( cd "$ROOT" && TOKEN="$ui_token" node scripts/e2e-v62-observability-ui.mjs ) || ui_rc=$?
+  fi
+  if [ "$ui_rc" = "0" ]; then
+    ( cd "$ROOT" && TOKEN="$ui_token" node scripts/e2e-v70-analytics-ui.mjs ) || ui_rc=$?
+  fi
+  if [ "$ui_rc" = "0" ]; then
     ( cd "$ROOT" && TOKEN="$ui_token" node scripts/ui-check-dropdowns.mjs ) || ui_rc=$?
   fi
   "$MYSQL_BIN" "${MYSQL_ARGS[@]}" -e "DELETE FROM sys_session WHERE token='$ui_token';"
   [ "$ui_rc" = "0" ] || { echo "  UI 实机走查失败（rc=$ui_rc）" >&2; exit 1; }
-  pass "全部业务页 console 零 error（40/40，45 张截图），且 V4.1 三页（33/33）、V5.1 三页（64/64）、V5.2 三页（118/118）、V5.3 三页（129/129）、V5.4 三页（86/86）、V5.5 三页（49/49）、V6.0 三页（43/43）与下拉/主从弹窗走查交互走通全状态机"
+  pass "全部业务页 console 零 error（49/49，54 张截图），且 V4.1 三页（33/33）、V5.1 三页（64/64）、V5.2 三页（118/118）、V5.3 三页（129/129）、V5.4 三页（86/86）、V5.5 三页（49/49）、V6.0 三页（43/43）、V6.1 三页（84/84）、V6.2 三页（74/74）、V7.0 三页（69/69）与下拉/主从弹窗走查交互走通全状态机"
 fi
 
 if [ "$BACKUP" = "1" ]; then

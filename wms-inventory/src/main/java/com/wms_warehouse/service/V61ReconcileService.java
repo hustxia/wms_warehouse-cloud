@@ -242,8 +242,9 @@ public class V61ReconcileService {
                 Map<String, Object> inv = e.getValue();
                 Map<String, Object> txn = txnGroups.get(key);
                 BigDecimal txnRows = txn == null ? BigDecimal.ZERO : nz(txn.get("txnRows"));
-                BigDecimal baseline = txn == null ? BigDecimal.ZERO : nz(txn.get("baseline"));
-                BigDecimal txnSum = txn == null ? BigDecimal.ZERO : baseline.add(nz(txn.get("txnSum")));
+                // 流水视角账面量 = 按 id 排序最后一笔 qty_after（与 qty_after-qty_before=qty_change 链自洽），
+                // 不能用 baseline + SUM(qty_change)：冲销流水加入后会重复计入期初基线。
+                BigDecimal txnSum = txn == null ? BigDecimal.ZERO : nz(txn.get("txnAfter"));
                 BigDecimal onHand = nz(inv.get("onHand"));
                 BigDecimal allocated = nz(inv.get("allocated"));
                 BigDecimal locked = nz(inv.get("locked"));
@@ -251,9 +252,12 @@ public class V61ReconcileService {
                 BigDecimal identityGap = available.subtract(onHand.subtract(allocated).subtract(locked));
                 Map<String, Object> snap = prevSnap.get(key);
                 BigDecimal snapGap = snap == null ? BigDecimal.ZERO : available.subtract(nz(snap.get("available")));
-                BigDecimal availDiff = identityGap.signum() != 0 ? identityGap : snapGap;
                 // 无流水的期初库存不做绝对值对账，避免干净库报假差异
                 BigDecimal onHandGap = txnRows.signum() > 0 ? onHand.subtract(txnSum) : BigDecimal.ZERO;
+                // qty_available 是生成列，identityGap 恒为 0；可用量偏离靠与上次快照对比发现。
+                // 在库量本身已偏离时，偏差由 ON_HAND_EXCESS/SHORTAGE 表达，不重复计入 availDiff。
+                BigDecimal availDiff = identityGap.signum() != 0 ? identityGap
+                        : (onHandGap.signum() == 0 ? snapGap : BigDecimal.ZERO);
 
                 if (onHandGap.signum() == 0 && availDiff.signum() == 0) continue;
 
@@ -551,7 +555,7 @@ public class V61ReconcileService {
                 // 占用/冻结漂移：绝不修改在库量，只核验占用修复后恒等式已恢复
                 BigDecimal[] gaps = currentGaps(
                         toLong(diff.get("warehouseId")), toLong(diff.get("ownerId")),
-                        toLong(diff.get("skuId")), toLong(diff.get("locationId")));
+                        toLong(diff.get("skuId")), toLong(diff.get("locationId")), toLong(diff.get("runId")));
                 if (gaps[0].signum() != 0 || gaps[1].signum() != 0) {
                     throw new BusinessException(BizCode.FIELD_READONLY,
                             "可用量恒等式差异尚未修复，禁止以在库冲销方式修复（需先修复占用/冻结）");
@@ -771,7 +775,7 @@ public class V61ReconcileService {
         Long locationId = toLong(diff.get("locationId"));
 
         // 清理复核 1：四维在库恒等式与可用量恒等式必须归零
-        BigDecimal[] gaps = currentGaps(warehouseId, ownerId, skuId, locationId);
+        BigDecimal[] gaps = currentGaps(warehouseId, ownerId, skuId, locationId, toLong(diff.get("runId")));
         BigDecimal onHandGap = gaps[0];
         BigDecimal identityGap = gaps[1];
         if (identityGap.signum() != 0 || onHandGap.signum() != 0) {
@@ -827,6 +831,16 @@ public class V61ReconcileService {
         if (lng(body, "days") != null && lng(body, "days") > 0) {
             where.append(" AND create_time >= DATE_SUB(NOW(), INTERVAL ? DAY) ");
             args.add(lng(body, "days").intValue());
+        }
+        if (lng(body, "warehouseId") != null) {
+            assertScope(lng(body, "warehouseId"), null, false);
+            where.append(" AND warehouse_id = ? ");
+            args.add(lng(body, "warehouseId"));
+        }
+        if (lng(body, "ownerId") != null) {
+            assertScope(null, lng(body, "ownerId"), false);
+            where.append(" AND owner_id = ? ");
+            args.add(lng(body, "ownerId"));
         }
         appendOwnerScope(where, "owner_id", false);
         appendWarehouseScope(where, "warehouse_id", false);
@@ -1035,21 +1049,26 @@ public class V61ReconcileService {
     }
 
     private Map<String, Map<String, Object>> latestSnapshotMap(Long warehouseId, Long ownerId, String batchNo) {
+        // 基线只取「最近一次 0 差异 FINISHED run」的快照：异常 run 的快照本身带偏差，
+        // 若拿它当基线，修复后的复扫会反过来报出「反向差异」。用 MAX(id) 避开 captured_at 同秒精度问题。
         StringBuilder sql = new StringBuilder("""
                 SELECT s.warehouse_id, s.owner_id, s.sku_id, s.location_id, s.available, s.captured_at, s.id
                 FROM wms_inventory_snapshot s
+                JOIN wms_reconcile_run r ON r.id = s.run_id AND r.diff_count = 0 AND r.status = 'FINISHED'
                 JOIN (
-                  SELECT warehouse_id, owner_id, sku_id, location_id, MAX(captured_at) AS mx
-                  FROM wms_inventory_snapshot WHERE deleted = 0
+                  SELECT s2.warehouse_id, s2.owner_id, s2.sku_id, s2.location_id, MAX(s2.id) AS mx_id
+                  FROM wms_inventory_snapshot s2
+                  JOIN wms_reconcile_run r2 ON r2.id = s2.run_id AND r2.diff_count = 0 AND r2.status = 'FINISHED'
+                  WHERE s2.deleted = 0
                 """);
         List<Object> args = new ArrayList<>();
-        if (warehouseId != null) { sql.append(" AND warehouse_id = ? "); args.add(warehouseId); }
-        if (ownerId != null) { sql.append(" AND owner_id = ? "); args.add(ownerId); }
-        appendText(sql, args, "batch_no", batchNo, true);
+        if (warehouseId != null) { sql.append(" AND s2.warehouse_id = ? "); args.add(warehouseId); }
+        if (ownerId != null) { sql.append(" AND s2.owner_id = ? "); args.add(ownerId); }
+        appendText(sql, args, "s2.batch_no", batchNo, true);
         sql.append("""
-                  GROUP BY warehouse_id, owner_id, sku_id, location_id
+                  GROUP BY s2.warehouse_id, s2.owner_id, s2.sku_id, s2.location_id
                 ) m ON m.warehouse_id = s.warehouse_id AND m.owner_id = s.owner_id
-                   AND m.sku_id = s.sku_id AND m.location_id = s.location_id AND m.mx = s.captured_at
+                   AND m.sku_id = s.sku_id AND m.location_id = s.location_id AND m.mx_id = s.id
                 WHERE s.deleted = 0
                 """);
         appendText(sql, args, "s.batch_no", batchNo, true);
@@ -1103,13 +1122,23 @@ public class V61ReconcileService {
     private Map<String, Map<String, Object>> txnGroups(Long warehouseId, Long ownerId, String batchNo) {
         StringBuilder sql = new StringBuilder("""
                 SELECT x.warehouse_id, x.owner_id, x.sku_id, x.location_id,
-                       SUM(x.qty_change) AS txn_sum, MAX(x.baseline) AS baseline, COUNT(*) AS txn_rows
+                       SUM(x.qty_change) AS txn_sum, MAX(x.baseline) AS baseline, COUNT(*) AS txn_rows,
+                       MAX(CASE WHEN x.rn_desc = 1 THEN x.txn_after END) AS txn_after
                 FROM (
                   SELECT t.warehouse_id, t.owner_id, t.sku_id, t.location_id, t.qty_change,
                          FIRST_VALUE(t.qty_before) OVER (
                            PARTITION BY t.warehouse_id, t.owner_id, t.sku_id, t.location_id
                            ORDER BY t.id ASC
-                         ) AS baseline
+                         ) AS baseline,
+                         ROW_NUMBER() OVER (
+                           PARTITION BY t.warehouse_id, t.owner_id, t.sku_id, t.location_id
+                           ORDER BY t.id DESC
+                         ) AS rn_desc,
+                         LAST_VALUE(t.qty_after) OVER (
+                           PARTITION BY t.warehouse_id, t.owner_id, t.sku_id, t.location_id
+                           ORDER BY t.id ASC
+                           ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING
+                         ) AS txn_after
                   FROM wms_inventory.wms_inventory_txn t
                   WHERE t.deleted = 0
                 """);
@@ -1131,7 +1160,7 @@ public class V61ReconcileService {
     }
 
     /** 返回 {onHandGap, identityGap}：四维在库差额与可用量恒等式差额。 */
-    private BigDecimal[] currentGaps(Long warehouseId, Long ownerId, Long skuId, Long locationId) {
+    private BigDecimal[] currentGaps(Long warehouseId, Long ownerId, Long skuId, Long locationId, Long beforeRunId) {
         List<Map<String, Object>> inv = rows("""
                 SELECT SUM(qty_on_hand) AS on_hand, SUM(qty_allocated) AS allocated,
                        SUM(qty_locked) AS locked, SUM(qty_available) AS available
@@ -1143,21 +1172,24 @@ public class V61ReconcileService {
         BigDecimal locked = inv.isEmpty() ? BigDecimal.ZERO : nz(inv.get(0).get("locked"));
         BigDecimal available = inv.isEmpty() ? BigDecimal.ZERO : nz(inv.get(0).get("available"));
         Map<String, Object> txn = one("""
-                SELECT MAX(x.baseline) AS baseline, SUM(x.qty_change) AS txn_sum, COUNT(*) AS txn_rows FROM (
-                  SELECT t.qty_change,
-                         FIRST_VALUE(t.qty_before) OVER (
-                           PARTITION BY t.warehouse_id, t.owner_id, t.sku_id, t.location_id ORDER BY t.id ASC
-                         ) AS baseline
-                  FROM wms_inventory.wms_inventory_txn t
-                  WHERE t.deleted = 0 AND t.warehouse_id = ? AND t.owner_id = ? AND t.sku_id = ? AND t.location_id = ?
-                ) x
+                SELECT qty_after FROM wms_inventory.wms_inventory_txn
+                WHERE deleted = 0 AND warehouse_id = ? AND owner_id = ? AND sku_id = ? AND location_id = ?
+                ORDER BY id DESC LIMIT 1
                 """, warehouseId, ownerId, skuId, locationId);
-        BigDecimal baseline = txn == null ? BigDecimal.ZERO : nz(txn.get("baseline"));
-        BigDecimal txnSum = txn == null ? BigDecimal.ZERO : baseline.add(nz(txn.get("txnSum")));
-        BigDecimal txnRows = txn == null ? BigDecimal.ZERO : nz(txn.get("txnRows"));
         BigDecimal identityGap = available.subtract(onHand.subtract(allocated).subtract(locked));
-        BigDecimal onHandGap = txnRows.signum() > 0 ? onHand.subtract(txnSum) : BigDecimal.ZERO;
-        return new BigDecimal[]{onHandGap, identityGap};
+        // 与 runScan 同口径：流水链末端 qty_after 即流水视角账面量，避免冲销流水重复计基线
+        BigDecimal onHandGap = txn == null ? BigDecimal.ZERO : onHand.subtract(nz(txn.get("qtyAfter")));
+        // qty_available 为生成列，identityGap 恒为 0；占用/冻结漂移必须与「该差异工单所属 run 之前的干净基线快照」对比。
+        // 只取 0 差异 FINISHED run 的快照，且用 run_id < beforeRunId（雪花 ID 单调递增）避开同秒精度问题。
+        Map<String, Object> snap = beforeRunId == null ? null : one("""
+                SELECT s.available FROM wms_inventory_snapshot s
+                JOIN wms_reconcile_run r ON r.id = s.run_id AND r.diff_count = 0 AND r.status = 'FINISHED'
+                WHERE s.deleted = 0 AND s.warehouse_id = ? AND s.owner_id = ? AND s.sku_id = ? AND s.location_id = ?
+                  AND r.id < ?
+                ORDER BY s.id DESC LIMIT 1
+                """, warehouseId, ownerId, skuId, locationId, beforeRunId);
+        BigDecimal snapGap = snap == null ? BigDecimal.ZERO : available.subtract(nz(snap.get("available")));
+        return new BigDecimal[]{onHandGap, identityGap.signum() != 0 ? identityGap : snapGap};
     }
 
     private static String dimKey(Object wh, Object owner, Object sku, Object loc) {

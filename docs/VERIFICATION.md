@@ -15,9 +15,15 @@ node scripts/e2e-v53.mjs                            # 单独跑 e2e（V5.3 出�
 node scripts/e2e-v54.mjs                            # 单独跑 e2e（V5.4 增值工单与完工门禁/组套拆套/三口径计价/越库虚拟通道与直通/寄售隔离/生产入出库/MES 双幂等/三族权限）
 node scripts/e2e-v55-integration.mjs                # 单独跑 e2e（V5.5 对外集成七族适配/模拟通知通道/退货出库/三层幂等）
 node scripts/e2e-v60-strategy.mjs                   # 单独跑 e2e（V6.0 12 条策略列转行零 DDL/FIFO-FEFO 双策略/决策留痕/阶梯计费）
+node scripts/e2e-v61-reconcile.mjs                  # V6.1 一致性对账与差异工单闭环（F-01~F-12）
+node scripts/e2e-v62-observability.mjs              # V6.2 可观测性与运维韧性（F-01~F-11）
+node scripts/e2e-v70-analytics.mjs                  # V7.0 经营分析与开放平台治理（F-01~F-12）
 node scripts/e2e-v56-hardware.mjs                   # 独立验收（V5.6 模拟硬件与行业扩展，不进主线）
 TOKEN=... node scripts/e2e-v55-integration-ui.mjs   # V5.5 三页 UI 交互
 TOKEN=... node scripts/e2e-v60-strategy-ui.mjs      # V6.0 三页 UI 交互
+TOKEN=... node scripts/e2e-v61-reconcile-ui.mjs     # V6.1 三页 UI 交互
+TOKEN=... node scripts/e2e-v62-observability-ui.mjs # V6.2 三页 UI 交互
+TOKEN=... node scripts/e2e-v70-analytics-ui.mjs     # V7.0 三页 UI 交互
 TOKEN=... node scripts/e2e-v56-hardware-ui.mjs      # V5.6 三页 UI 交互（独立验收）
 bash scripts/backup-drill.sh                        # 备份 → 破坏 → 对账报差异 → 恢复 → 0 差异
 bash scripts/reconcile.mjs                          # 增量对账（货主×仓库×SKU×批次 四维，--selftest 自包含）
@@ -43,6 +49,9 @@ bash scripts/reconcile.mjs                          # 增量对账（货主×仓
 | **V5.5** | **5651/5651**（V5.4 基线 5342 + e2e-v55 309，另有页面交互 49） | **23 环节全绿**（UI 40/40 页 45 张截图） | 七族独立适配层与统一推送、三层幂等、状态回传 PULL/ACK/重投、邮件短信模拟通道、退供与退客户出库、零库存写复核；示范口径（无真实对接方/邮件短信网关） |
 | **V5.6** | 独立验收（不进主线断言） | 独立脚本 | 176/176 接口 + 63/63 UI 断言；设备档案、模拟采集、冷链危化归档与报表目录；未接真实硬件/行业资质，按模拟口径独立验收 |
 | **V6.0** | **5979/5979**（V5.5 基线 5651 + e2e-v60 328，另有页面交互 43） | **23 环节全绿**（UI 40/40 页 45 张截图） | 12 条策略列转行零 DDL、FIFO/FEFO 双策略同脚本切换与分配、决策留痕只追加、阶梯计费 |
+| **V6.1** | **6336/6336**（V6.0 基线 5979 + e2e-v61 357，另有页面交互 84） | **23 环节全绿**（UI 43/43 页 48 张截图） | 四维恒等式扫描、干净基线快照、五态工单与双人复核、库存核心唯一冲销入口、占用漂移零库存写入核验、只追加审计 |
+| **V6.2** | **6778/6778**（V6.1 基线 6336 + e2e-v62 442，另有页面交互 74） | **23 环节全绿**（UI 46/46 页 51 张截图） | 链路树与慢 SQL TopN、死信幂等重放、告警状态机与静默窗口、健康分与只追加处置工单、只读 CSV；全程零库存数量写入 |
+| **V7.0** | **7178/7178**（V6.2 基线 6778 + e2e-v70 400，另有页面交互 69） | **23 环节全绿**（UI 49/49 页 54 张截图） | 7 项统一指标字典（单一库存口径）、快照幂等重算与多维看板、报表订阅、密钥轮换与宽限期、限流策略热更新零 DDL、SLA 达成率 |
 
 覆盖内容（节选）：网关路由 + 401/403 边界 + `/internal/**` 不路由；收货 → 重复提交回放 → 越级上架拦截 → 上架加库存/落流水；  
 FEFO 分配按数据库效期正序核对切片 → 取消分配 → 重新分配 → 拣货扣减 → 发运 → 重复发运回放；  

@@ -174,12 +174,12 @@ VALUES
 INSERT IGNORE INTO wms_reconcile_diff
   (id, diff_no, run_id, run_no, warehouse_id, owner_id, sku_id, location_id, batch_no, inventory_id,
    on_hand, txn_sum, allocated, locked, available, avail_diff, diff_type,
-   reason_code, reason, status, adjust_no, request_id, remark, create_by)
+   reason_code, reason, status, adjust_no, request_id, create_by)
 VALUES
   (611201, 'V61-SEED-DIFF-001', 611001, 'V61-SEED-RUN-001', 9999, 9999, 9999, 9999, 'V61-SEED-BATCH', 0,
    0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 'ON_HAND_EXCESS',
-   'MANUAL_COUNT', '示范：人工盘点盈库差异（已冲销闭环）', 'CLOSED', 'V61-SEED-ADJUST-001',
-   'seed-v61-diff-1', '已双人复核并经库存核心冲销', 'admin');
+   'MANUAL_COUNT', '示范：人工盘点盈库差异（已冲销闭环，已双人复核并经库存核心冲销）', 'CLOSED', 'V61-SEED-ADJUST-001',
+   'seed-v61-diff-1', 'admin');
 
 INSERT IGNORE INTO wms_reconcile_adjust
   (id, adjust_no, diff_id, diff_no, inventory_id, direction, qty, before_qty, target_qty,

@@ -22,6 +22,9 @@
 | V5.5 | 2027-01-01 | 对外集成与通知通道 | ERP/OMS/TMS/SRM/电商/门店/SOAP 七族独立适配层、统一推送与三层幂等（requestId / 外部单号映射 / payloadHash）、状态回传 PULL/ACK/重投、邮件短信模拟通道与三通道下发、退供应商与退客户出库；`V55ApiPerms` fail-closed；前端「对外集成」三页；按 V5.4 示范口径以模拟通道交付（309/309 接口 + 49/49 UI 断言） |
 | V5.6 | 2027-01-01 | 行业扩展与硬件 | 设备档案与 `wms_printer.device_id` 关联、模拟工时与利用率、语音/PTL/RFID/称重/播种模拟作业、2D 库位图与大屏只读、冷链温控与超标告警、危化资质分区与禁忌矩阵、归档只读登记与报表目录；`V56ApiPerms` fail-closed；前端「行业与硬件」三页；模拟口径独立验收不进主线（176/176 接口 + 63/63 UI 断言） |
 | V6.0 | 2027-01-01 | 规则引擎与策略可配置 | 6 张策略表列转行零 DDL、12 条策略可配置、FIFO/FEFO 双策略同脚本切换与分配、拣货路径人工覆盖留痕、波次/合并/拆单/承运商/库位/补货/优先级规则执行侧、决策留痕只追加、阶梯计费累进与满量单价试算；`V60ApiPerms` fail-closed；前端「规则引擎」三页（328/328 接口 + 43/43 UI 断言） |
+| V6.1 | 2027-01-02 | 一致性对账与差异工单闭环 | 5 张主库表（对账任务/差异工单/冲销单/只追加复核/在库快照）；四维恒等式扫描、干净基线快照、五态工单与双人复核、冲销必经 `InventoryCoreService`、占用漂移零库存写入核验；`V61ApiPerms` fail-closed；前端「一致性对账」三页（357/357 接口 + 84/84 UI 断言） |
+| V6.2 | 2027-01-02 | 可观测性与运维韧性 | 4 张主库表（链路跨度/慢 SQL/死信重放/告警静默）；链路树还原、慢 SQL 阈值与 TopN、死信幂等重放、告警状态机与静默窗口、健康分与只追加处置工单；`V62ApiPerms` fail-closed；前端「可观测性与运维」三页（442/442 接口 + 74/74 UI 断言，全程零库存数量写入） |
+| V7.0 | 2027-01-02 | 经营分析与开放平台治理 | 5 张主库表（指标快照/报表订阅/密钥轮换历史/限流策略/SLA 统计）；7 项统一指标字典（单一库存口径）、幂等快照重算与多维看板、订阅模拟异步生成、密钥轮换与宽限期、限流策略热更新零 DDL、`*`/前缀策略优先级评分与 SLA；`V70ApiPerms` fail-closed；前端「经营分析与开放平台」三页（400/400 接口 + 69/69 UI 断言） |
 
 ## 实现细节（按版本）
 
@@ -328,8 +331,41 @@ bash scripts/verify.sh --ci --skip-build --with-ui   # 13 环节门禁（含 UI 
 - 验证：`e2e-v54.mjs` **305/305**、`e2e-v54-ui.mjs` **86/86**、`ui-check-pages.mjs` **31/31 页 36 张截图**、`reconcile.mjs` **0 条差异**、`verify.sh --ci --skip-build --with-ui` **19 环节全绿**（耗时 2206s，`docs/evidence/v5.4/`）。
 - 实测修复：`V54OpsService.vasCreate` lambda 捕获可变 `firstWeight` 编译失败（补 `final firstWeightValue`）；`applyVasInventory` 读取 `rows()` 返回的 camelCase 键误用 snake_case 触发 500 NPE；`wms-web/src/api/wms_v54.js` 把 `unwrap` 套在 Promise 上导致三页静默空表（改 `Promise.resolve(...).then(r => r.data || r)`）；脚本库存表标量查询绕过 `qualifyInv`/`-N` 报 1146/NaN。
 
+## V6.1 一致性对账与差异工单闭环（2027-01-02）
+
+需求 `docs/requirements/WMS-V6.1-一致性对账与差异工单闭环-需求.md`、计划 `docs/plans/WMS-V6.1-一致性对账与差异工单闭环-实现计划.md`、迁移 `docs/sql/V6.1__reconcile_closure.sql`。
+
+- 主库新增 5 表（`wms_reconcile_run`/`wms_reconcile_diff`/`wms_reconcile_adjust`/`wms_reconcile_review`/`wms_inventory_snapshot`），菜单 611101~611103 授 role 2/3/4；`wms_reconcile_review` 只追加无 `deleted` 列。
+- `/wms_inventory/v61/**` 20 端点（`V61ReconcileService` + `V61Controller`，不加 `@DS`/`@Transactional`；写库存全经 `InventoryCoreService`），`V61ApiPerms` 三族 fail-closed，`OwnerScopeGuard`/`WarehouseScopeGuard` 查越权 403、写越权 40001。
+- 核心口径：`qty_available` 生成列恒等式使 `identityGap` 恒为 0，在库偏离时不重复计可用量偏差；占用/冻结漂移只与 `diff_count=0 AND status='FINISHED'` 的干净基线快照对比；流水视角账面量锚定流水链末端 `qty_after`，不用 `baseline + SUM(qty_change)`；冲销必经双人复核（`operator1 → manager1`，提交人与复核人不得相同），占用漂移修复后走 `ADJUST_CHECK` 零库存写入核验。
+- 前端 `views/v61/{run,diff,adjust}.vue` + `api/wms_v61.js` 三页，五态中文穷举在页面可见；验证：`e2e-v61-reconcile.mjs` **357/357**、`e2e-v61-reconcile-ui.mjs` **84/84**。
+- 实测修复：迁移种子误写不存在的 `remark` 列（1054）、生成列恒等式重复计差、旧演示流水污染全库恒等式断言、缺少 `requestId` 误传、DECIMAL `-7.000` 字符串比较、`statsTrend` 漏仓库货主过滤、运行中 jar 锁 `target/*.jar` 须按 `netstat` 端口停服。
+
+## V6.2 可观测性与运维韧性（2027-01-02）
+
+需求/计划见 `docs/requirements|docs/plans` 对应 V6.2 文档，迁移 `docs/sql/V6.2__observability.sql`。
+
+- 主库新增 4 表（`wms_trace_span`/`wms_slow_sql_log`/`wms_dlq_replay`/`wms_alert_silence`），菜单 621101~621103；`/wms_inventory/v62/**` 28 端点（`V62ObservabilityService` + `V62Controller`），`V62ApiPerms` 三族 fail-closed。
+- 链路树与慢 SQL TopN 阈值（阈值写 `sys_dict_data`）、死信幂等重放与只追加审计、告警状态机与静默窗口生效判定、健康分与只追加处置工单、只读 CSV；全程零库存数量写入。
+- 前端 `views/v62/{trace,dlq,alert}.vue` + `api/wms_v62.js` 三页；验证：`e2e-v62-observability.mjs` **442/442**、`e2e-v62-observability-ui.mjs` **74/74**。
+- 实测修复：`wms_alert_rule` 无 `owner_id` 改用 `0 AS rule_owner_id` 与参数化过滤；`traceId+spanId` 重复登记补业务校验；`assertWriteScope` 改 `Long` 避免 null 拆箱 NPE；`sys_dict_data.create_by` 为 bigint 移除字符串写入；`queryInt` 改 `queryForList` 避免空结果异常；`messageNo` 精确匹配；查询端点补范围守卫。
+
+## V7.0 经营分析与开放平台治理（2027-01-02）
+
+需求/计划见 `docs/requirements|docs/plans` 对应 V7.0 文档，迁移 `docs/sql/V7.0__analytics_openapi.sql`。
+
+- 主库新增 5 表（`wms_metric_snapshot`/`wms_analytics_subscription`/`wms_open_key_history`/`wms_open_rate_policy`/`wms_open_sla_stat`），菜单 701101~701103；`/wms_inventory/v70/**` 21 端点（`V70AnalyticsService` + `V70Controller`），`V70ApiPerms` 三族 fail-closed。
+- 7 项指标统一取自 `wms_inventory.wms_inventory_txn` 与在库快照，快照按 `(stat_date, warehouse_id, owner_id, metric_code)` 唯一键幂等重算；报表订阅模拟异步生成；开放 API 密钥轮换（历史只追加、掩码不回显、宽限期）、限流策略热更新零 DDL、SLA 达成率与应用健康分；只读库存口径。
+- 前端 `views/v70/{metrics,subscription,openapi}.vue` + `api/wms_v70.js` 三页；验证：`e2e-v70-analytics.mjs` **400/400**、`e2e-v70-analytics-ui.mjs` **69/69**。
+- 实测修复：指标公式补齐 schema 表名；查询端点补范围守卫；限流生效策略评分初值 `best=-1` 导致通配 `*` 得分 `0-priority < -1` 永不命中（改 `Integer.MIN_VALUE` + `(exact?100000:0)+(999-priority)`）；e2e 改用专用夹具仓库货主 `791001` 避免与 seed 存量库存混算，固定快照移至前一日避免撞唯一键，回放复用同一 `requestId`。
+
 ## 更新记录
 
+- 2027-01-02 V6.1/V6.2/V7.0 三版本并行开发与主线整合：
+  - 按版本分 3 个 agent 在独立 worktree/branch 并行交付，主线串行合并 `e4e8534` / `ee0168d` / `8a7b5e6`，并串行挂接路由、菜单、页面巡检与 `verify.sh`；
+  - 三份幂等迁移 `V6.1`/`V6.2`/`V7.0` 应用后主库 145 表、库存库 16 表、`schema_version` 21 条，重跑 0 变更；
+  - 主线门禁接口 e2e 5979 → **7178**（+357/+442/+400），页面交互 40 → **49 页 54 张截图**（V6.1 84/84、V6.2 74/74、V7.0 69/69）；
+  - 关键不变量保持：库存唯一写入口 `InventoryCoreService`、幂等先于业务校验、权限 fail-closed、雪花 ID 字符串、只追加表无 `deleted`、迁移幂等；坑库沉淀见 `D:/workspace/dev-doc/02-坑/`。
 - 2026-12-31 V5.4 增值服务与组合加工：
   - 主库新增 6 表、`wms_inventory.owner_type` 扩唯一键（93 → 99 表）；菜单 500801~500803 授 role 2/3/4；
   - 新增 `/wms_inventory/v54/**` 21 端点与 `V54ApiPerms` fail-closed；出库分配入口加增值工单完工门禁；

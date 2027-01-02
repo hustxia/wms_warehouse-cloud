@@ -3,7 +3,7 @@
     <div class="v61-head">
       <div>
         <h2>V6.1 差异工单闭环</h2>
-        <p>DETECTED → ANALYZED → ADJUSTING → REVIEWED → CLOSED · 原因证据只追加 · 趋势汇总与只读 CSV 导出</p>
+        <p>DETECTED → ANALYZED → ADJUSTING → REVIEWED → CLOSED · 已发现差异 / 已分析定因 / 冲销执行中 / 冲销已复核 / 差异已闭环 · 原因证据只追加 · 趋势汇总与只读 CSV 导出</p>
       </div>
       <div class="no-print">
         <el-button size="small" @click="doExport">导出 CSV(只读)</el-button>
@@ -97,7 +97,7 @@
           </el-select>
         </el-form-item>
         <el-form-item label="原因说明"><el-input v-model="rf.reason" placeholder="中文原因说明" /></el-form-item>
-        <el-form-item label="证据 JSON"><el-input v-model="rf.evidence" placeholder='{"photo":"V61-xxx","operator":"..."}' /></el-form-item>
+        <el-form-item label="证据 JSON"><el-input v-model="rf.evidence" placeholder="证据 JSON" /></el-form-item>
       </el-form>
       <div slot="footer">
         <el-button size="small" @click="reasonVisible = false">取消</el-button>

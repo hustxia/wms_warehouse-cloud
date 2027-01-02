@@ -81,8 +81,8 @@ function cleanup() {
   sqlExec(`DELETE FROM wms_alert_silence WHERE alert_code LIKE '${P}-%' OR request_id LIKE 'web-v62-%'`);
   sqlExec(`DELETE FROM wms_dead_letter WHERE message_no LIKE '${P}-%' OR biz_key LIKE '${P}-%'`);
   sqlExec(`DELETE FROM wms_alert_event WHERE event_no LIKE '${P}-%'`);
-  sqlExec(`DELETE FROM wms_exception_log WHERE exception_id IN (SELECT id FROM wms_exception_order WHERE exception_no LIKE '${P}-%')`);
-  sqlExec(`DELETE FROM wms_exception_order WHERE exception_no LIKE '${P}-%' OR request_id LIKE 'web-v62-%'`);
+  sqlExec(`DELETE FROM wms_exception_log WHERE exception_id IN (SELECT id FROM wms_exception_order WHERE title LIKE '${P}%' OR exception_no LIKE '${P}-%')`);
+  sqlExec(`DELETE FROM wms_exception_order WHERE title LIKE '${P}%' OR exception_no LIKE '${P}-%' OR request_id LIKE 'web-v62-%'`);
   sqlExec(`DELETE FROM sys_dict_data WHERE dict_code = 'wms_v62_slow_sql_threshold' AND dict_value LIKE '${P}-%'`);
   sqlExec(`DELETE FROM wms_warehouse.wms_request_log WHERE request_id LIKE '${P}-%' OR request_id LIKE 'web-v62-%'`);
   // 只删自建 UI_TOKEN，绝不删调用方 TOKEN
@@ -92,12 +92,12 @@ function cleanup() {
 function fixture() {
   cleanup();
   sql(`INSERT INTO wms_dead_letter
-    (id, source, message_id, message_no, owner_id, biz_key, payload, error_msg, status, replayed, create_by, deleted)
+    (id, source, message_id, message_no, owner_id, biz_key, payload, error_msg, status, create_by, deleted)
     VALUES (621801, 'OUTBOX', 621801, '${DLQ_MSG}', ${OWNER}, '${P}-BIZ',
-      '{"eventType":"OUTBOUND_PICK","bizKey":"${P}-BIZ"}', 'UI 演示死信', 'OPEN', 0, 'admin', 0)`);
+      '{"eventType":"OUTBOUND_PICK","bizKey":"${P}-BIZ"}', 'UI 演示死信', 'OPEN', 'admin', 0)`);
   sql(`INSERT INTO wms_alert_event
     (id, event_no, rule_id, rule_type, biz_key, dedup_key, title, content, level, status, notify_count, deleted)
-    VALUES (621802, '${ALERT_NO}', 0, '${SILENCE_CODE}', '${P}-BIZ', '${P}-DEDUP',
+    VALUES (9000000000000000002, '${ALERT_NO}', 0, '${SILENCE_CODE}', '${P}-BIZ', '${P}-DEDUP',
       'UI 演示链路告警', '接口耗时超阈值', 'WARN', 'OPEN', 1, 0)`);
   sql(`INSERT INTO wms_trace_span
     (id, trace_id, span_id, parent_span_id, service, method, path, http_status, duration_ms,
@@ -142,16 +142,16 @@ async function navigate(path, marker) {
 async function clickButton(label, scope = 'body') {
   const r = await evaluate(`(() => {
     if (${JSON.stringify(scope)} !== 'body') {
-      const roots = [...document.querySelectorAll(${JSON.stringify(scope)})].filter(x => x.offsetParent !== null);
+      const roots = [...document.querySelectorAll(${JSON.stringify(scope)})].filter(x => x.getClientRects().length > 0);
       for (const root of roots) {
         const b = [...root.querySelectorAll('button')].find(x =>
-          (x.innerText || '').trim() === ${JSON.stringify(label)} && x.offsetParent !== null);
+          (x.innerText || '').trim() === ${JSON.stringify(label)} && x.getClientRects().length > 0);
         if (b) { b.click(); return 'ok'; }
       }
       return 'notfound';
     }
     const b = [...document.querySelectorAll('button')].find(x =>
-      (x.innerText || '').trim() === ${JSON.stringify(label)} && x.offsetParent !== null);
+      (x.innerText || '').trim() === ${JSON.stringify(label)} && x.getClientRects().length > 0);
     if (!b) return 'notfound';
     b.click(); return 'ok';
   })()`);
@@ -244,10 +244,11 @@ async function mainRun() {
   ok((await evaluate('document.body.innerText')).includes(TRACE_ID), '链路跨度表展示夹具 traceId');
   ok((await evaluate('document.body.innerText')).includes('跨度总数'), '链路页展示 KPI 跨度总数');
   ok((await evaluate('document.body.innerText')).includes('不写库存数量'), '链路页声明库存不变量');
+  await setCompData('V62Trace', { q: { traceId: TRACE_ID } });
   await clickButton('还原链路树');
   await waitFor('(document.body.innerText || "").includes("链路树还原")', '链路树弹窗展示');
   ok((await evaluate('document.body.innerText')).includes(TRACE_ID), '链路树弹窗展示 traceId');
-  await clickButton('关闭', '.el-dialog__footer');
+  await clickButton('关闭');
   await clickButton('登记跨度');
   await setCompData('V62Trace', {
     spanForm: {
@@ -313,14 +314,15 @@ async function mainRun() {
   });
   await clickButton('创建', '.el-dialog__footer');
   await waitToast('运维处置工单已创建', '页面创建处置工单成功');
-  eqDb('1', `SELECT COUNT(*) FROM wms_exception_order WHERE exception_no LIKE '${P}-%'`, '运维工单落库');
+  eqDb('1', `SELECT COUNT(*) FROM wms_exception_order WHERE exception_no LIKE 'OPS-%' AND title LIKE '${P}%'`, '运维工单落库');
   await clickButton('追加留痕', '.el-table__row');
+  const ticketId = sqlOne(`SELECT id FROM wms_exception_order WHERE exception_no LIKE 'OPS-%' AND title LIKE '${P}%'`);
   await setCompData('V62Dlq', {
-    logForm: { action: 'COMMENT', toStatus: '', comment: `${P} 处置留痕说明`, ticketId: '' }
+    logForm: { action: 'COMMENT', toStatus: '', comment: `${P} 处置留痕说明`, ticketId }
   });
   await clickButton('追加留痕', '.el-dialog__footer');
   await waitToast('处置留痕已追加', '页面追加处置留痕成功');
-  eqDb('2', `SELECT COUNT(*) FROM wms_exception_log WHERE exception_id IN (SELECT id FROM wms_exception_order WHERE exception_no LIKE '${P}-%')`, '只追加留痕共 2 条');
+  eqDb('2', `SELECT COUNT(*) FROM wms_exception_log WHERE exception_id IN (SELECT id FROM wms_exception_order WHERE title LIKE '${P}%')`, '只追加留痕共 2 条');
 
   // ---- 页面三：告警与看板 ----
   await navigate('/v62/alert', 'V6.2 告警状态机与运维看板');

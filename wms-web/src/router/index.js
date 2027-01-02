@@ -161,6 +161,39 @@ const routes = [
       { path: 'billing', name: 'V60Billing', component: () => import('@/views/v60/billing.vue'), meta: { title: '阶梯计费' } }
     ]
   },
+  {
+    // V6.1：一致性对账与差异工单闭环（对账任务 / 差异工单 / 冲销复核）
+    path: '/v61',
+    component: Layout,
+    meta: { title: 'V6.1 一致性对账与差异工单闭环' },
+    children: [
+      { path: 'run', name: 'V61Run', component: () => import('@/views/v61/run.vue'), meta: { title: '对账任务' } },
+      { path: 'diff', name: 'V61Diff', component: () => import('@/views/v61/diff.vue'), meta: { title: '差异工单' } },
+      { path: 'adjust', name: 'V61Adjust', component: () => import('@/views/v61/adjust.vue'), meta: { title: '冲销复核' } }
+    ]
+  },
+  {
+    // V6.2：可观测性与运维韧性（链路与慢SQL / 死信与处置 / 告警与看板）
+    path: '/v62',
+    component: Layout,
+    meta: { title: 'V6.2 可观测性与运维韧性' },
+    children: [
+      { path: 'trace', name: 'V62Trace', component: () => import('@/views/v62/trace.vue'), meta: { title: '链路与慢SQL' } },
+      { path: 'dlq', name: 'V62Dlq', component: () => import('@/views/v62/dlq.vue'), meta: { title: '死信与处置' } },
+      { path: 'alert', name: 'V62Alert', component: () => import('@/views/v62/alert.vue'), meta: { title: '告警与看板' } }
+    ]
+  },
+  {
+    // V7.0：经营分析与开放平台治理（经营指标 / 报表订阅 / 开放治理）
+    path: '/v70',
+    component: Layout,
+    meta: { title: 'V7.0 经营分析与开放平台治理' },
+    children: [
+      { path: 'metrics', name: 'V70Metrics', component: () => import('@/views/v70/metrics.vue'), meta: { title: '经营指标' } },
+      { path: 'subscription', name: 'V70Subscription', component: () => import('@/views/v70/subscription.vue'), meta: { title: '报表订阅' } },
+      { path: 'openapi', name: 'V70Openapi', component: () => import('@/views/v70/openapi.vue'), meta: { title: '开放治理' } }
+    ]
+  },
   ...genRoutes
 ]
 

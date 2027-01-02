@@ -160,12 +160,12 @@ function setup() {
   INV_ALLOC_BEFORE = sqlOne(`SELECT COALESCE(SUM(qty_allocated),0) FROM ${INV_DB}.wms_inventory`);
 
   sqlRaw(`INSERT INTO wms_dead_letter
-    (id, source, message_id, message_no, owner_id, biz_key, payload, error_msg, status, replayed, create_by, deleted)
+    (id, source, message_id, message_no, owner_id, biz_key, payload, error_msg, status, create_by, deleted)
     VALUES
     (${DLQ_ID1}, 'OUTBOX', ${DLQ_ID1}, '${DLQ_MSG1}', ${OWNER}, '${P}-BIZ-1',
-     '{"eventType":"OUTBOUND_PICK","bizKey":"${P}-BIZ-1"}', '下游业务键冲突，等待人工核验', 'OPEN', 0, 'admin', 0),
+     '{"eventType":"OUTBOUND_PICK","bizKey":"${P}-BIZ-1"}', '下游业务键冲突，等待人工核验', 'OPEN', 'admin', 0),
     (${DLQ_ID2}, 'OPEN_CALLBACK', ${DLQ_ID2}, '${DLQ_MSG2}', ${OWNER}, '${P}-BIZ-2',
-     '{"eventType":"INBOUND_CONFIRM","bizKey":"${P}-BIZ-2"}', '回调超时待重放', 'OPEN', 0, 'admin', 0)`);
+     '{"eventType":"INBOUND_CONFIRM","bizKey":"${P}-BIZ-2"}', '回调超时待重放', 'OPEN', 'admin', 0)`);
 
   sqlRaw(`INSERT INTO wms_alert_rule
     (id, rule_code, rule_name, rule_type, warehouse_id, sku_id, threshold, notify_users, enabled, create_by, deleted)
@@ -431,7 +431,8 @@ async function mainRun() {
 
     eq(num(`SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = '${DB_NAME}' AND TABLE_NAME = 'wms_dlq_replay' AND COLUMN_NAME = 'deleted'`),
       0, 'wms_dlq_replay 无 deleted 列（只追加）');
-    await failStatus(TOKEN, 'POST', `/wms_inventory/v62/dlq/replay/${encodeURIComponent(rep.id)}/delete`, {}, 403, '只追加表无改删端点');
+    // 未注册映射对 admin 直通（PermissionChecker 基座例外），故用非超管 TOK_OP 验证 fail-closed 403
+    await failStatus(TOK_OP, 'POST', `/wms_inventory/v62/dlq/replay/${encodeURIComponent(rep.id)}/delete`, {}, 403, '只追加表无改删端点');
 
     const rp = await api('POST', '/wms_inventory/v62/dlq/replay/page', { messageId: DLQ_MSG1, pageNum: 1, pageSize: 20 });
     eq(rp.total, 1, '重放审计分页检索命中');
@@ -626,7 +627,7 @@ async function mainRun() {
     await fail('POST', '/wms_inventory/v62/ticket/log', {
       requestId: rid('tlog-bad'), ticketId: 999999999, comment: '不存在工单'
     }, 40400, '不存在工单追加留痕被拒');
-    await failStatus(TOKEN, 'POST', `/wms_inventory/v62/ticket/log/${encodeURIComponent(lg.id)}/delete`, {}, 403, '处置留痕无改删端点');
+    await failStatus(TOK_OP, 'POST', `/wms_inventory/v62/ticket/log/${encodeURIComponent(lg.id)}/delete`, {}, 403, '处置留痕无改删端点');
   });
 
   await step('F-09 运维看板（P95 / 错误率 / TopN / 积压 / 告警分类）', async () => {

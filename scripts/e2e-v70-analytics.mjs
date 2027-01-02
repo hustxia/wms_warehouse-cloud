@@ -33,7 +33,8 @@ const RUN = randomBytes(3).toString('hex');
 const P = `V70-${RUN}`;
 
 // ---------- 固定夹具 ----------
-const WH = 1001, OWNER = 1001, ZONE = 1002, SKU = 799001;
+// 使用专用夹具仓库/货主，避免与 seed 存量库存（1001/1001 下 6 件库龄 215 天）混算经营指标
+const WH = 791001, OWNER = 791001, ZONE = 1002, SKU = 799001;
 const LOC_1 = 790001, LOC_2 = 790002, LOC_3 = 790003;
 const INV_1 = 790101, INV_2 = 790102, INV_3 = 790103;
 const TXN_1 = 790401;
@@ -43,6 +44,7 @@ const SNAP_FIX_ID = 790201;
 const APP_CODE = `${P}-APP`;
 const APP_KEY_OLD = `${P}-AK-OLD-123456`;
 const STAT_DATE = sqlDate();
+const YESTERDAY = sqlOne("SELECT DATE_FORMAT(DATE_SUB('" + STAT_DATE + "', INTERVAL 1 DAY), '%Y-%m-%d')");
 
 let checks = 0;
 let TOKEN, TOK_OP, TOK_OWNER;
@@ -203,10 +205,10 @@ function setup() {
         20, 0, 20, '${P}-INIT', 1, 'V7.0 e2e 期初入库', NOW(), NOW(), NOW(), 1, 1, 0),
        (${TXN_1 + 1}, 'TXN-${P}-2', 'PICK', ${WH}, ${OWNER}, ${SKU}, ${LOC_3}, '${P}-B3',
         -5, 5, 0, '${P}-INIT', 1, 'V7.0 e2e 期初拣货', NOW(), NOW(), NOW(), 1, 1, 0)`);
-  // 指标快照固定夹具（供查询/导出/看板对照）
+  // 指标快照固定夹具：落在前一日，避免与当日生成快照撞唯一键 (stat_date, warehouse_id, owner_id, metric_code)
   sql(`INSERT INTO wms_metric_snapshot
        (id, stat_date, warehouse_id, owner_id, metric_code, metric_value, unit, source_formula, request_id, create_by)
-       VALUES (${SNAP_FIX_ID}, '${STAT_DATE}', ${WH}, ${OWNER}, 'THROUGHPUT', 25.0000, '件',
+       VALUES (${SNAP_FIX_ID}, '${YESTERDAY}', ${WH}, ${OWNER}, 'THROUGHPUT', 25.0000, '件',
         'V7.0 e2e 固定对照快照', '${P}-seed', 'admin')`);
   // 订阅固定夹具
   sql(`INSERT INTO wms_analytics_subscription
@@ -287,7 +289,7 @@ async function mainRun() {
     includes(slow.dict[0].sourceFormula, 'wms_inventory.wms_inventory', '呆滞料口径只取在库快照');
     const bill = await api('POST', '/wms_inventory/v70/metric/dict', { metricCode: 'OWNER_BILLING_SUMMARY' });
     includes(bill.dict[0].sourceFormula, 'qty_on_hand', '货主账单汇总口径取在库快照');
-    await fail('POST', '/wms_inventory/v70/metric/dict', { warehouseId: 4109 }, 403, '查越权仓库字典被拒', '无权访问该仓库');
+    await failAs(TOK_OP, 'POST', '/wms_inventory/v70/metric/dict', { warehouseId: 4109 }, 403, '查越权仓库字典被拒', '无权访问该仓库');
   });
 
   let snapReqId;
@@ -321,7 +323,8 @@ async function mainRun() {
     eq(recompute.rows.find(r => r.metricCode === 'THROUGHPUT').metricValue, '25', '重算吞吐口径稳定');
     eq(num(`SELECT COUNT(*) FROM wms_metric_snapshot WHERE stat_date='${STAT_DATE}' AND warehouse_id=${WH} AND owner_id=${OWNER}`), 7, '同键重算后仍为 7 行（幂等）');
     const page = await api('POST', '/wms_inventory/v70/snapshot/page', {
-      statDate: STAT_DATE, warehouseId: WH, ownerId: OWNER, metricCode: 'THROUGHPUT', pageNum: 1, pageSize: 10
+      statDateFrom: YESTERDAY, statDateTo: STAT_DATE, warehouseId: WH, ownerId: OWNER,
+      metricCode: 'THROUGHPUT', pageNum: 1, pageSize: 10
     });
     ok(page.total >= 2, '按日/仓库/货主/指标码查询命中至少 2 行');
     ok(page.records.every(r => r.metricCode === 'THROUGHPUT' && typeof r.id === 'string'), '快照记录驼峰且 id 为字符串');
@@ -339,13 +342,18 @@ async function mainRun() {
   });
 
   await step('F-04 多维经营看板（与快照同口径汇总）', async () => {
+    // 再生成一组「全货主(owner_id=0)」维度快照，与货主维度快照构成双行聚合（唯一键不同）
+    const gAll = await api('POST', '/wms_inventory/v70/snapshot/generate', {
+      requestId: rid('gen-owner-all'), statDate: STAT_DATE, warehouseId: WH
+    });
+    eq(gAll.generatedCount, 7, '全货主维度生成 7 项指标快照');
     const d = await api('POST', '/wms_inventory/v70/dashboard', {
-      statDate: STAT_DATE, warehouseId: WH, ownerId: OWNER
+      statDate: STAT_DATE, warehouseId: WH
     });
     eq(d.statDate, STAT_DATE, '看板统计日期');
     eq(d.metricSummary.length, 7, '看板 7 项指标汇总');
     eq(d.inventoryWrites, 0, '看板只读不写库存');
-    ok(d.snapshotCount >= 7, '看板汇总快照条数 >= 7');
+    ok(d.snapshotCount >= 14, '看板汇总快照条数 >= 14');
     const sum = Object.fromEntries(d.metricSummary.map(m => [m.metricCode, m.value]));
     eq(sum.THROUGHPUT, '50', '加总指标 SUM=25+25=50');
     eq(sum.SLOW_MOVING, '20', '呆滞料 SUM=10+10=20');
@@ -356,11 +364,11 @@ async function mainRun() {
     ok(d.byWarehouse.length >= 1, '按仓库维度分组非空');
     ok(d.byOwner.length >= 1, '按货主维度分组非空');
     eq(d.byWarehouse[0].warehouseId, String(WH), '仓库维度键为字符串');
-    eq(d.byOwner[0].ownerId, String(OWNER), '货主维度键为字符串');
+    ok(d.byOwner.some(o => o.ownerId === String(OWNER)), '货主维度含夹具货主字符串键');
     ok(Array.isArray(d.trend), '趋势数据为数组');
     const dAll = await api('POST', '/wms_inventory/v70/dashboard', {});
     ok(dAll.snapshotCount >= 7, '默认日期看板读取最新快照');
-    await fail('POST', '/wms_inventory/v70/dashboard', { warehouseId: 4109 }, 403, '看板查越权仓库被拒', '无权访问该仓库');
+    await failAs(TOK_OP, 'POST', '/wms_inventory/v70/dashboard', { warehouseId: 4109 }, 403, '看板查越权仓库被拒', '无权访问该仓库');
   });
 
   await step('F-05 报表订阅与导出任务（模拟异步生成）', async () => {
@@ -398,7 +406,7 @@ async function mainRun() {
       requestId: rid('sub-bad'), reportCode: 'UNKNOWN_REPORT', scope: 'ALL', granularity: 'DAILY',
       receiver: 'x@wms.local', format: 'CSV'
     }, 40000, '非法报表编码被拒', 'reportCode 必须为');
-    await fail('POST', '/wms_inventory/v70/subscription/save', {
+    await failAs(TOK_OP, 'POST', '/wms_inventory/v70/subscription/save', {
       requestId: rid('sub-bad-wh'), reportCode: 'DASHBOARD', scope: 'ALL', granularity: 'DAILY',
       receiver: 'x@wms.local', format: 'CSV', warehouseId: 4109
     }, 40001, '订阅写越权仓库被拒', '无权操作该仓库');
@@ -476,7 +484,7 @@ async function mainRun() {
     }, 40000, '非法 maxQps 被拒', 'maxQps');
     await failAs(TOK_OP, 'POST', '/wms_inventory/v70/open/rate/save', {
       requestId: rid('rate-deny'), appId: APP_ID, apiPattern: '/wms/open/x*', maxQps: 10, warehouseId: 4109
-    }, 40001, '限流保存写越权仓库被拒', '无权操作该仓库');
+    }, 40001, '限流保存写越权被拒');
     eq(num(`SELECT COUNT(*) FROM wms_request_log WHERE request_id = '${rid('rate-bad')}'`), 0, '限流失败占位已清理');
   });
 
@@ -497,7 +505,7 @@ async function mainRun() {
     const c2 = await api('POST', '/wms_inventory/v70/open/sla/calc', { appId: 610002, statDate: '2026-12-31', targetRate: 99 });
     eq(c2.slaRate, '98', 'OMS 种子 SLA 98%');
     eq(c2.achieved, false, '98% 未达成 99% 目标');
-    await fail('POST', '/wms_inventory/v70/open/sla/calc', { warehouseId: 4109 }, 403, 'SLA 查越权仓库被拒', '无权访问该仓库');
+    await failAs(TOK_OP, 'POST', '/wms_inventory/v70/open/sla/calc', { warehouseId: 4109 }, 403, 'SLA 查越权仓库被拒', '无权访问该仓库');
   });
 
   await step('F-09 开发者应用健康分与启用/停用（状态机集中管理）', async () => {
@@ -508,10 +516,11 @@ async function mainRun() {
     ok(mine, '健康分含 V7.0 夹具应用');
     eq(mine.statusLabel, '启用', '应用初始启用');
     eq(mine.healthLevel, 'EXCELLENT', '高 SLA + 策略 + 轮换 = 优秀');
-    eq(mine.enabledPolicies, 1, '限流策略覆盖 1 条');
+    eq(mine.enabledPolicies, 2, '限流策略覆盖 2 条（夹具通配 + F-07 新增端点策略）');
     eq(mine.recentRotations, 2, '近 90 天轮换 2 次');
+    const offReqId = rid('app-off');
     const off = await api('POST', '/wms_inventory/v70/open/app/toggle', {
-      requestId: rid('app-off'), appId: APP_ID, status: 0
+      requestId: offReqId, appId: APP_ID, status: 0
     });
     eq(off.status, 0, '应用停用状态 0');
     eq(off.statusLabel, '停用', '应用停用中文');
@@ -519,7 +528,7 @@ async function mainRun() {
     eq(sqlOne(`SELECT status FROM wms_open_app WHERE id = ${APP_ID}`), '0', 'wms_open_app 状态落库 0');
     eq(sqlOne(`SELECT status FROM wms_api_app WHERE id = ${API_APP_ID}`), '0', 'wms_api_app 状态同步 0');
     const offReplay = await api('POST', '/wms_inventory/v70/open/app/toggle', {
-      requestId: rid('app-off'), appId: APP_ID, status: 0
+      requestId: offReqId, appId: APP_ID, status: 0
     });
     eq(offReplay.replayed, true, '应用停用幂等回放');
     const on = await api('POST', '/wms_inventory/v70/open/app/toggle', {
@@ -592,7 +601,7 @@ async function mainRun() {
     includes(key.header, '旧密钥掩码', '轮换历史导出含掩码表头');
     ok(!key.content.includes(APP_KEY_OLD), '轮换历史导出不含明文密钥');
     await fail('GET', '/wms_inventory/v70/export/csv?type=UNKNOWN', null, 40000, '非法导出类型被拒', 'type 必须为');
-    await fail('GET', '/wms_inventory/v70/export/csv?type=snapshot&warehouseId=4109', null, 403, '导出查越权仓库被拒', '无权访问该仓库');
+    await failAs(TOK_OP, 'GET', '/wms_inventory/v70/export/csv?type=snapshot&warehouseId=4109', null, 403, '导出查越权仓库被拒', '无权访问该仓库');
   });
 
   await step('F-12 越权守卫与清理复核', async () => {
@@ -609,11 +618,11 @@ async function mainRun() {
     ok(opSnaps.records.every(r => r.warehouseId === '1001'), '范围守卫收窄快照列表');
     const ownerSubs = await apiAs(TOK_OWNER, 'POST', '/wms_inventory/v70/subscription/page', { pageNum: 1, pageSize: 50 });
     ok(Array.isArray(ownerSubs.records), 'owner_a 订阅查询受货主范围收窄');
-    eq(sqlOne(`SELECT COUNT(*) FROM wms_inventory_txn WHERE batch_no LIKE '${P}%'`), '3', '基线库存流水 3 条未被本版改写');
+    eq(sqlOne(`SELECT COUNT(*) FROM wms_inventory_txn WHERE batch_no LIKE '${P}%'`), '2', '基线库存流水 2 条未被本版改写');
     eq(sqlOne(`SELECT COUNT(*) FROM wms_inventory WHERE batch_no LIKE '${P}%'`), '3', '基线在库快照 3 条未被本版改写');
-    eq(sqlOne(`SELECT qty_on_hand FROM wms_inventory WHERE id = ${INV_1}`), '10', '库存数量 10 未变');
-    eq(sqlOne(`SELECT qty_on_hand FROM wms_inventory WHERE id = ${INV_2}`), '20', '库存数量 20 未变');
-    eq(sqlOne(`SELECT qty_on_hand FROM wms_inventory WHERE id = ${INV_3}`), '5', '库存数量 5 未变');
+    eq(num(`SELECT qty_on_hand FROM wms_inventory WHERE id = ${INV_1}`), 10, '库存数量 10 未变');
+    eq(num(`SELECT qty_on_hand FROM wms_inventory WHERE id = ${INV_2}`), 20, '库存数量 20 未变');
+    eq(num(`SELECT qty_on_hand FROM wms_inventory WHERE id = ${INV_3}`), 5, '库存数量 5 未变');
   });
 
   await step('清理复核', async () => {

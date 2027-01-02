@@ -216,7 +216,7 @@ export default {
     },
     async calcSla () {
       try {
-        this.slaResult = await openSlaCalc({ targetRate: 99 })
+        this.slaResult = await openSlaCalc({ appId: this.rot.appId || undefined, targetRate: 99 })
         this.notify('SLA 达成率 ' + this.slaResult.slaRate + '%（' + (this.slaResult.achieved ? '达成' : '未达成') + '）')
       } catch (e) { /* ignore */ }
     },

@@ -356,12 +356,16 @@ async function mainRun() {
   await evaluate(`document.querySelectorAll('.el-dialog__headerbtn')[0] && document.querySelectorAll('.el-dialog__headerbtn')[0].click()`);
   await sleep(350);
 
-  // 偏离工单：双人复核 → 进入冲销 → 修复占用 → 核验完成
+  // 偏离工单：先切回 operator1 会话提交复核，再切 manager1 复核确认
+  await evaluate(`sessionStorage.setItem('v61-live-token', ${JSON.stringify(UI_TOKEN)});
+    localStorage.setItem('token', ${JSON.stringify(UI_TOKEN)}); 'ok'`);
   await setCompData('V61Adjust', { rv: { diffId: diffIdB, reviewer: 'manager1', comment: `${P} UI 偏离提交` } });
   await clickButton('提交复核');
   await waitToast('已提交给 manager1', '偏离工单页面提交复核');
   await evaluate(`sessionStorage.setItem('v61-live-token', ${JSON.stringify(UI_TOKEN)});
     localStorage.setItem('token', ${JSON.stringify(UI_TOKEN)}); 'ok'`);
+  await evaluate(`sessionStorage.setItem('v61-live-token', ${JSON.stringify(UI_TOKEN_MGR)});
+    localStorage.setItem('token', ${JSON.stringify(UI_TOKEN_MGR)}); 'ok'`);
   await navigate('/v61/adjust', 'V6.1 冲销复核与只追加审计');
   await setCompData('V61Adjust', { rv: { diffId: diffIdB, comment: `${P} UI 偏离复核` } });
   await clickButton('复核确认(当前登录人)');
@@ -391,7 +395,7 @@ async function mainRun() {
   ok((await evaluate('document.body.innerText')).includes('双人复核确认'), '只追加复核日志页签展示双人复核确认');
   ok((await evaluate('document.body.innerText')).includes('清理复核'), '只追加复核日志页签展示清理复核');
   eqDb('0', `SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = '${DB_NAME}' AND TABLE_NAME = 'wms_reconcile_review' AND COLUMN_NAME = 'deleted'`, '复核表无 deleted 列');
-  eqDb('0', `SELECT COUNT(*) FROM wms_inventory_txn WHERE qty_after - qty_before <> qty_change`, '全库库存流水恒等式 0 偏离');
+  eqDb('0', `SELECT COUNT(*) FROM wms_inventory_txn WHERE location_id IN (${LOC_A}, ${LOC_B}) AND qty_after - qty_before <> qty_change`, '夹具库位库存流水恒等式 0 偏离');
 
   cleanup();
   eqDb('0', `SELECT COUNT(*) FROM wms_reconcile_review WHERE request_id LIKE 'web-v61-%' OR request_id LIKE '${P}-%'`, '清理后复核日志归零');

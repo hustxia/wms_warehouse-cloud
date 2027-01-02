@@ -177,6 +177,36 @@ const PAGES = [
   { name: '阶梯计费', path: '/v60/billing', dir: 'v6.0', noEditDialog: true,
     expectText: ['V6.0 阶梯计费', '阶梯试算（决策留痕）', '计费口径'],
     expectButtons: ['查询', '重置', '新增阶梯区间', '试算金额'] },
+  // ---- V6.1 新增：对账任务 / 差异工单 / 冲销复核 ----
+  { name: '对账任务', path: '/v61/run', dir: 'v6.1', noEditDialog: true,
+    expectText: ['V6.1 对账任务与在库快照'],
+    expectButtons: ['发起差异扫描', '采集在库快照', '查询', '重置'] },
+  { name: '差异工单', path: '/v61/diff', dir: 'v6.1', noEditDialog: true,
+    expectText: ['V6.1 差异工单闭环'],
+    expectButtons: ['查询', '重置', '导出 CSV(只读)', '打印(A4)'] },
+  { name: '冲销复核', path: '/v61/adjust', dir: 'v6.1', noEditDialog: true,
+    expectText: ['V6.1 冲销复核与只追加审计', '提交人与复核人不得相同'],
+    expectButtons: ['提交复核', '复核确认(当前登录人)', '执行冲销', '查询', '重置'] },
+  // ---- V6.2 新增：链路与慢SQL / 死信与处置 / 告警与看板 ----
+  { name: '链路与慢SQL', path: '/v62/trace', dir: 'v6.2', noEditDialog: true,
+    expectText: ['V6.2 链路追踪与慢 SQL', '链路树还原', '不写库存数量'],
+    expectButtons: ['查询', '重置', '还原链路树', '登记跨度', '登记慢SQL', '导出CSV'] },
+  { name: '死信与处置', path: '/v62/dlq', dir: 'v6.2', noEditDialog: true,
+    expectText: ['V6.2 死信重放与运维处置', '只追加、无 deleted 列'],
+    expectButtons: ['查询', '重置', '申请人工重放', '新建处置工单'] },
+  { name: '告警与看板', path: '/v62/alert', dir: 'v6.2', noEditDialog: true,
+    expectText: ['V6.2 告警状态机与运维看板', '告警分类'],
+    expectButtons: ['查询', '重置', '导出CSV'] },
+  // ---- V7.0 新增：经营指标 / 报表订阅 / 开放治理 ----
+  { name: '经营指标', path: '/v70/metrics', dir: 'v7.0', noEditDialog: true,
+    expectText: ['V7.0 经营指标与多维看板', '统一指标字典', 'A4 打印兼容'],
+    expectButtons: ['查询快照', '生成指标快照', '口径字典', '导出 CSV'] },
+  { name: '报表订阅', path: '/v70/subscription', dir: 'v7.0', noEditDialog: true,
+    expectText: ['V7.0 报表订阅与导出任务', '模拟异步生成'],
+    expectButtons: ['查询任务', '模拟异步生成', '重置表单'] },
+  { name: '开放治理', path: '/v70/openapi', dir: 'v7.0', noEditDialog: true,
+    expectText: ['V7.0 开放平台治理', '密钥轮换'],
+    expectButtons: ['查询轮换历史', '执行密钥轮换'] },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

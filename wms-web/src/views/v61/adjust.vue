@@ -185,7 +185,9 @@ export default {
       if (!this.aj.diffId) return this.$message.warning('请填写差异工单ID')
       try {
         const r = await adjustExecute({ ...this.aj })
-        this.$message.success('冲销 ' + r.adjustNo + ' 已写流水 ' + r.txnNo + '，状态 ' + r.status)
+        this.$message.success(r.direction === 'NONE'
+          ? (r.note || '无需在库冲销（零库存写入）')
+          : '冲销 ' + r.adjustNo + ' 已写流水 ' + r.txnNo + '，状态 ' + r.status)
         this.loadAdjusts(); this.loadReviews(); this.loadActionCounts()
       } catch (e) { /* ignore */ }
     },
