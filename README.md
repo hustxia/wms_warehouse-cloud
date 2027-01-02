@@ -6,17 +6,17 @@
 
 📌 [解决什么问题](#这是什么--解决什么问题) · [核心闭环](#核心闭环与不变量) · [功能模块](#功能模块) · [核心能力](#核心能力) · [界面速览](#界面速览) · [快速开始](#快速开始) · [架构速览](#架构速览) · [质量门禁](#质量门禁) · [文档](#文档) · [适合谁](#适合谁与不适合谁) · [贡献](#贡献与反馈) · [作者与捐赠](#作者与联系) · [许可证](#许可证)
 
-![Java](https://img.shields.io/badge/Java-21-orange.svg) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg) ![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg) ![Nacos](https://img.shields.io/badge/Nacos-注册中心%2B配置-1f7fd6.svg) ![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1%20事务消息-d77310.svg) ![MySQL](https://img.shields.io/badge/MySQL-8.0-4479a1.svg) ![e2e](https://img.shields.io/badge/e2e-7602%2F7602%20passing-brightgreen.svg) ![Gate](https://img.shields.io/badge/Gate-26%2F26%20VERIFY%20PASS-brightgreen.svg) ![UI](https://img.shields.io/badge/UI-59%2F59%20pages-brightgreen.svg) ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
+![Java](https://img.shields.io/badge/Java-21-orange.svg) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg) ![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg) ![Nacos](https://img.shields.io/badge/Nacos-注册中心%2B配置-1f7fd6.svg) ![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1%20事务消息-d77310.svg) ![MySQL](https://img.shields.io/badge/MySQL-8.0-4479a1.svg) ![e2e](https://img.shields.io/badge/e2e-8033%2F8033%20passing-brightgreen.svg) ![Gate](https://img.shields.io/badge/Gate-29%2F29%20VERIFY%20PASS-brightgreen.svg) ![UI](https://img.shields.io/badge/UI-65%2F65%20pages-brightgreen.svg) ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
 
 ---
 
 > **面向需要生产级库存一致性的 Java 微服务团队。**
 >
-> 不是 CRUD 演示：库存唯一写入口、FEFO 批次分配、RocketMQ 事务消息、HMAC 服务间签名、多货主 SQL 级隔离、PDA 扫码防错、逆向物流与质检闭环、增值加工与寄售隔离，以及可配置的策略引擎与对外适配——全部由 **7602 条端到端断言 + 26 环节质量门禁**守着，改坏即红，而不是"看起来能跑"。
+> 不是 CRUD 演示：库存唯一写入口、FEFO 批次分配、RocketMQ 事务消息、HMAC 服务间签名、多货主 SQL 级隔离、PDA 扫码防错、逆向物流与质检闭环、增值加工与寄售隔离，以及可配置的策略引擎与对外适配——全部由 **8033 条端到端断言 + 29 环节质量门禁**守着，改坏即红，而不是"看起来能跑"。
 
 ## 这是什么 / 解决什么问题
 
-由单体 `wms_warehouse-server` 按业务域拆分而来：**8 个 Spring Cloud 微服务（含网关）、156 张主库表 + 16 张库存独立库表、版本化 SQL 迁移、77 个 Vue 功能页**，按 **10 大业务域**组织侧栏导航，覆盖预约到货、收货上架、分配拣货发运、盘点调拨、退货逆向、质检主数据、增值加工、越库直通与寄售 VMI。
+由单体 `wms_warehouse-server` 按业务域拆分而来：**8 个 Spring Cloud 微服务（含网关）、162 张主库表 + 16 张库存独立库表、版本化 SQL 迁移、83 个 Vue 功能页**，按 **10 大业务域**组织侧栏导航，覆盖预约到货、收货上架、分配拣货发运、盘点调拨、退货逆向、质检主数据、增值加工、越库直通与寄售 VMI。
 
 | 你可能踩过的坑 | 这个项目怎么处理 |
 |---|---|
@@ -49,16 +49,16 @@ flowchart LR
 
 ## 功能模块
 
-按仓储业务链路排列为 **10 大业务域 / 77 个功能页**（分组真源 `wms-web/src/router/menu-groups.js`，路由 path 不变；逐页清单见 [WMS-功能清单-业务域版.md](docs/requirements/WMS-功能清单-业务域版.md)）：
+按仓储业务链路排列为 **10 大业务域 / 83 个功能页**（分组真源 `wms-web/src/router/menu-groups.js`，路由 path 不变；逐页清单见 [WMS-功能清单-业务域版.md](docs/requirements/WMS-功能清单-业务域版.md)）：
 
 | 业务域 | 主要功能 |
 | --- | --- |
-| 运营总览 | 运营看板、多货主看板、经营指标、运营报表、报表订阅、账单与追溯 |
-| 基础资料 | 仓库、库区、库位、货主、商品 SKU、主数据基座、主数据导入 |
+| 运营总览 | 运营看板、多货主看板、经营指标、运营报表、报表订阅、账单与追溯、单据级追溯 |
+| 基础资料 | 仓库、库区、库位、货主、商品 SKU、主数据基座、主数据导入、组织主数据、包装换算、序列号规则 |
 | 入库作业 | 月台与预约、入库单、收货记录、上架任务、收货容差 / 收货差异 / 上架覆盖 / 收货上架看板 |
 | 库存与库内作业 | 库存查询、库存流水、库存锁定、分配明细、移库单、库内作业、异常与调整单、库存健康度 / 补货建议 / 健康看板 |
 | 出库与发运 | 出库单、订单池调度、波次管理、拣货任务、打包与装车、发货单、承诺时效 / 短拣补拣 / 履约看板 |
-| 盘点与调拨 | 盘点计划、盘点单、盘点明细、仓间调拨单、在途库存、调拨差异 |
+| 盘点与调拨 | 盘点计划、盘点单、盘点明细、仓间调拨单、在途库存、调拨差异、盘点差异审核、差异原因码配置 |
 | 质检与增值服务 | 质检作业、质检基础配置、审批与审核、建议·质检·补偿、增值与组合加工、越库与直通、寄售与 VMI |
 | 逆向物流 | 退货预约、退货收货与质检、逆向处置与追溯、退货出库 |
 | 集成与设备 | 开放接口与回传、打印机与任务、对外集成适配、通知通道、设备档案与利用率、模拟硬件作业、行业扩展、开放治理 |
@@ -79,7 +79,7 @@ flowchart LR
 | **增值加工与寄售隔离** | 增值工单完工门禁、组套拆套一减一增、越库虚拟通道与直通集货位、寄售 `owner_type` SQL 层隔离、生产与 MES 双幂等 | [CHANGELOG.md](docs/CHANGELOG.md) |
 | **统一打印与名称回填** | 所有单据 A4 统一打印（离屏 iframe `srcdoc`）；外键在页面与详情页显示业务名称而非裸 ID | [CHANGELOG.md](docs/CHANGELOG.md) |
 
-### 场景扩展与可配置（V5.5 ~ V7.1）
+### 场景扩展与可配置（V5.5 ~ V8.2）
 
 | 版本 | 能力 | 交付口径与实测 |
 |---|---|---|
@@ -90,6 +90,9 @@ flowchart LR
 | **V6.2 可观测性与运维韧性** | 链路跨度树与慢 SQL TopN 阈值告警、死信幂等重放、告警状态机与静默窗口、健康分与只追加处置工单、只读 CSV | 主线门禁覆盖；442/442 接口 + 74/74 UI 断言；全程零库存数量写入 |
 | **V7.0 经营分析与开放平台治理** | 7 项统一指标字典（单一库存口径）、快照幂等重算与多维看板、报表订阅、开放 API 密钥轮换与宽限期、限流策略热更新零 DDL、SLA 与健康分 | 主线门禁覆盖；400/400 接口 + 69/69 UI 断言；只读库存口径 |
 | **V7.1 入库补强 · 出库履约 · 库存健康度** | 收货容差规则与最严格优先校验、差异闭环与上架覆盖留痕；承诺时效与超时日志、短拣补拣状态机与缺货关闭；健康度评分/日快照、补货建议闭环与只读 CSV | 主线门禁覆盖；424/424 接口（162+144+118）+ 53/53 UI 断言；11 张新表、10 个页面，全程零库存数量写入 |
+| **V8.0 维度收口** | 单层多组织与按 org fail-closed、SKU 专属→SKU 0 通用→包装单位三档换算、SN 规则与生成/分配/校验 | 主线门禁覆盖；201/201 接口断言；3 张新表、3 个页面；`/internal/org/scope` HMAC 签名，零库存数量写入 |
+| **V8.1 单据级追溯** | 入库 5 节点 / 出库 6 节点只读聚合、时间窗与上限、空集语义、流水分页 `refOrderNo`/`txnType` 精确过滤 | 主线门禁覆盖；103/103 接口断言；零 DDL、1 个页面；`readOnly=true`、零库存写入 |
+| **V8.2 盘点差异审核闭环** | 原因码字典、差异快照、提交/通过/驳回状态机与内置审批流、40821 未审拦截、解冻后经 `InventoryCoreService` 生成调整单、报表 `dimension=REASON` | 主线门禁覆盖；127/127 接口 + 64/64 V8 UI 断言；3 张新表、2 个页面；审核只改状态，调账才动库存 |
 
 > 一条命令跑完全部门禁：`bash scripts/verify.sh --ci` → 建库 → 编译 → e2e → 对账 → 前端构建 → UI 走查 → 备份演练 → 负向验证。详见 [VERIFICATION.md](docs/VERIFICATION.md)。
 
@@ -134,8 +137,11 @@ flowchart LR
 | 收货容差（最严格优先 / 只追加决策日志） | ![收货容差](docs/evidence/v7.1/收货容差.png) |
 | 短拣补拣（状态机 / 缺货关闭） | ![短拣补拣](docs/evidence/v7.1/短拣补拣.png) |
 | 健康看板（等级分布 / 只读 CSV） | ![健康看板](docs/evidence/v7.1/健康看板.png) |
+| 组织主数据（多组织收口 / 单据归属） | ![组织主数据](docs/evidence/v8.0/组织主数据.png) |
+| 单据级追溯（入库 5 / 出库 6 节点只读聚合） | ![单据级追溯](docs/evidence/v8.1/单据级追溯.png) |
+| 盘点差异审核（原因码→审批→调整单） | ![盘点差异审核](docs/evidence/v8.2/盘点差异审核.png) |
 
-> 全部实机截图见 `docs/evidence/`（`v1.1` / `v1.2` / `v3.1` / `v3.2` / `v3.3` / `v4.0` / `v4.1` / `v5.1` / `v5.2` / `v5.3` / `v5.4` / `v5.5` / `v5.6` / `v6.0` / `v6.1` / `v6.2` / `v7.0` / `v7.1` / `ui`，累计 68 张，其中 `v7.1` 共 10 张；59 页 UI 走查产出 64 张）；交互效果图见 `docs/design/ui/*.html`。
+> 全部实机截图见 `docs/evidence/`（`v1.1` / `v1.2` / `v3.1` / `v3.2` / `v3.3` / `v4.0` / `v4.1` / `v5.1` / `v5.2` / `v5.3` / `v5.4` / `v5.5` / `v5.6` / `v6.0` / `v6.1` / `v6.2` / `v7.0` / `v7.1` / `v8.0` / `v8.1` / `v8.2` / `ui`，累计 74 张，其中 `v8.0` 3 张、`v8.1` 1 张、`v8.2` 2 张；65 页 UI 走查产出 70 张）；交互效果图见 `docs/design/ui/*.html`。
 
 </details>
 
@@ -168,7 +174,7 @@ bash scripts/cloud-down.sh --with-nacos --with-mq --with-web   # 全停
 想确认"是不是好的"，再跑一次门禁：
 
 ```bash
-bash scripts/verify.sh --ci --skip-build --with-ui   # 26 环节，当前 7602/7602 断言全绿（59/59 页面，64 张截图）
+bash scripts/verify.sh --ci --skip-build --with-ui   # 29 环节，当前 8033/8033 断言全绿（65/65 页面，70 张截图）
 ```
 
 ## 架构速览
@@ -188,7 +194,7 @@ flowchart TB
   INB & OUT & PDA -- "Feign /internal/**（HMAC 签名）" --> INV
   INB & OUT -. "事务消息" .-> MQ[(RocketMQ 5.3.1)]
   MQ -. "幂等消费" .-> INV
-  SRV --> DB[(MySQL 8 · wms_warehouse<br/>业务主库 156 表（V7.1 口径）)]
+  SRV --> DB[(MySQL 8 · wms_warehouse<br/>业务主库 162 表（V8.2 口径）)]
   INV --> INVDB[(MySQL 8 · wms_inventory<br/>库存域独立库 16 表)]
 ```
 
@@ -196,10 +202,10 @@ flowchart TB
 
 | 项目 | 当前实测 |
 |---|---|
-| 全量门禁 | `bash scripts/verify.sh --ci --skip-build --with-ui` → **VERIFY PASS**，26 环节全绿 |
-| 接口 e2e 断言 | **7602/7602**（V5.5 基线 5651 + V6.0 328 + V6.1 357 + V6.2 442 + V7.0 400 + V7.1 424） |
-| UI 实机走查 | **59/59 页面、64 张截图、console 零 error**；下拉/主从弹窗 **34/34** |
-| 版本页面交互 | V4.1 33/33 · V5.1 64/64 · V5.2 118/118 · V5.3 129/129 · V5.4 86/86 · V5.5 49/49 · V6.0 43/43 · V6.1 84/84 · V6.2 74/74 · V7.0 69/69 · V7.1 53/53 |
+| 全量门禁 | `bash scripts/verify.sh --ci --skip-build --with-ui` → **VERIFY PASS**，29 环节全绿 |
+| 接口 e2e 断言 | **8033/8033**（V5.5 基线 5651 + V6.0 328 + V6.1 357 + V6.2 442 + V7.0 400 + V7.1 424 + V8.0 201 + V8.1 103 + V8.2 127） |
+| UI 实机走查 | **65/65 页面、70 张截图、console 零 error**；下拉/主从弹窗 **34/34** |
+| 版本页面交互 | V4.1 33/33 · V5.1 64/64 · V5.2 118/118 · V5.3 129/129 · V5.4 86/86 · V5.5 49/49 · V6.0 43/43 · V6.1 84/84 · V6.2 74/74 · V7.0 69/69 · V7.1 53/53 · V8.0/8.1/8.2 64/64 |
 | V5.6 独立验收 | 接口 **176/176** + UI **63/63**（模拟口径，不进主线） |
 | 备份 / 负向验证 | 备份→破坏被发现→恢复 **0 差异**；故意改错断言门禁确实变红 |
 
@@ -209,12 +215,13 @@ flowchart TB
 
 | 文档 | 内容 |
 |---|---|
-| [CHANGELOG.md](docs/CHANGELOG.md) | V1.0 → V7.1 版本演进、实现细节、实测修复与更新记录 |
+| [CHANGELOG.md](docs/CHANGELOG.md) | V1.0 → V8.2 版本演进、实现细节、实测修复与更新记录 |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | 模块职责、服务拓扑、鉴权与统一技术栈 |
 | [DESIGN.md](docs/DESIGN.md) | 一致性边界、幂等、状态机与内部接口约束 |
 | [VERIFICATION.md](docs/VERIFICATION.md) | e2e 命令、断言规模与各版本验证证据 |
+| [VERIFICATION-V8.md](docs/VERIFICATION-V8.md) | V8.0 / V8.1 / V8.2 专项验证报告（431 接口 + 64 UI 断言与实测修复） |
 | [API.md](docs/API.md) | 内部接口与核心端点速查 |
-| [WMS-功能清单-业务域版.md](docs/requirements/WMS-功能清单-业务域版.md) | 10 大业务域 / 77 个功能页逐页清单，与侧栏菜单一一对应 |
+| [WMS-功能清单-业务域版.md](docs/requirements/WMS-功能清单-业务域版.md) | 10 大业务域 / 83 个功能页逐页清单，与侧栏菜单一一对应 |
 | [DEPLOYMENT.md](docs/DEPLOYMENT.md) | 一键启动、凭据、常见坑与排错速查 |
 | `docs/requirements/` · `docs/plans/` · `docs/design/` | 各版本需求、计划与设计文档 |
 | `docs/sql/` · `docs/evidence/` · `docs/design/ui/` | 版本化迁移、实机截图与交互效果图 |
@@ -238,6 +245,9 @@ flowchart TB
 | V6.2 | 可观测性与运维韧性：链路树与慢 SQL、死信幂等重放、告警状态机与静默、处置工单与只读导出（零库存写） |
 | V7.0 | 经营分析与开放平台治理：7 项统一指标字典、快照幂等重算与多维看板、报表订阅、密钥轮换与限流热更新 |
 | V7.1 | 入库补强 · 出库履约 · 库存健康度：收货容差与差异闭环、承诺时效与短拣补拣、健康度评分与补货建议（零库存数量写入） |
+| V8.0 | 维度收口：单层多组织与按 org fail-closed、包装换算三档兜底、SN 规则与生成/分配/校验 |
+| V8.1 | 单据级追溯：入库 5 / 出库 6 节点只读聚合、时间窗与上限、空集语义与流水分页过滤（零 DDL） |
+| V8.2 | 盘点差异审核闭环：原因码字典 → 差异快照 → 审批流 → 解冻后经库存核心生成调整单，报表 REASON 维度 |
 
 ## 适合谁与不适合谁
 

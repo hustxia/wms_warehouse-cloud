@@ -354,6 +354,17 @@ public class V32ReportService {
 
     /** 盘点报表：各盘点单的明细行数、账面/实盘合计与盈亏数量。 */
     public Map<String, Object> stocktakeReport(Long warehouseId, String from, String to) {
+        return stocktakeReport(warehouseId, from, to, null);
+    }
+
+    /**
+     * V8.2：盘点报表加可选维度 {@code dimension}，不改既有字段语义。
+     *
+     * <p>{@code dimension=REASON} 时额外返回 {@code reasonDistribution}（原因分布，合计等于差异条数）
+     * 与 {@code reasonTotals}；不论是否给维度都新增 {@code summary.diffRate}（差异率=|盈亏差|/账面量，新增字段）。
+     * 既有 {@code total/summary/rows/updatedAt/caliber} 字段含义与取值不变。
+     */
+    public Map<String, Object> stocktakeReport(Long warehouseId, String from, String to, String dimension) {
         String fromTime = dayStart(from);
         String toTime = dayEndExclusive(to);
         List<Map<String, Object>> raw = invQuery.query(
@@ -376,6 +387,7 @@ public class V32ReportService {
         List<Map<String, Object>> rows = new ArrayList<>();
         BigDecimal profit = BigDecimal.ZERO;
         BigDecimal loss = BigDecimal.ZERO;
+        BigDecimal systemQtyTotal = BigDecimal.ZERO;
         int confirmed = 0;
         for (Map<String, Object> r : raw) {
             Map<String, Object> row = new LinkedHashMap<>();
@@ -397,6 +409,7 @@ public class V32ReportService {
             rows.add(row);
             profit = profit.add(dec(r.get("profitQty")));
             loss = loss.add(dec(r.get("lossQty")));
+            systemQtyTotal = systemQtyTotal.add(dec(r.get("systemQty")));
             if ("CONFIRMED".equals(String.valueOf(r.get("status")))) confirmed++;
         }
         Map<String, Object> summary = new LinkedHashMap<>();
@@ -405,13 +418,86 @@ public class V32ReportService {
         summary.put("profitQty", profit);
         summary.put("lossQty", loss);
         summary.put("netDiffQty", profit.subtract(loss));
+        // V8.2 新增字段（不改既有字段语义）：差异率 = |盘盈|+|盘亏| / 账面量
+        summary.put("diffRate", systemQtyTotal.signum() == 0 ? BigDecimal.ZERO
+                : profit.add(loss).divide(systemQtyTotal, 6, RoundingMode.HALF_UP));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("caliber", "wms_stocktake_order 左连 wms_stocktake_item；盘盈=SUM(diff_qty>0)，盘亏=SUM(-diff_qty<0 即 diff_qty<0)；"
                 + "diff_qty=counted_qty-system_qty（生成列）；未录实盘（counted_qty IS NULL）的明细不计盈亏");
         out.put("total", rows.size());
         out.put("summary", summary);
         out.put("rows", rows);
+        // V8.2：可选维度，默认（不传 dimension）不追加任何字段，保持既有返回结构
+        if (dimension != null && "REASON".equalsIgnoreCase(dimension.trim())) {
+            out.putAll(stocktakeDiffDimension(warehouseId, fromTime, toTime));
+        }
         out.put("updatedAt", LocalDateTime.now().withNano(0).toString());
+        return out;
+    }
+
+    /**
+     * V8.2：盘点差异的原因分布维度（只读，来自 wms_stocktake_diff + wms_stocktake_diff_reason）。
+     *
+     * <p>口径：一条差异行算一条，因此 {@code reasonTotals.diffCount} 与差异条数（不含 VOID）一致；
+     * 未打原因码的差异归入 {@code UNSET}，不会被隐藏掉，也不改既有盘点报表口径。
+     */
+    private Map<String, Object> stocktakeDiffDimension(Long warehouseId, String fromTime, String toTime) {
+        List<Map<String, Object>> raw = new ArrayList<>();
+        try {
+            raw = jdbcTemplate.queryForList(
+                    "SELECT COALESCE(d.reason_code, 'UNSET') AS reasonCode, "
+                            + "MAX(r.reason_name) AS reasonName, COUNT(*) AS diffCount, "
+                            + "COALESCE(SUM(CASE WHEN d.diff_qty > 0 THEN d.diff_qty ELSE 0 END), 0) AS profitQty, "
+                            + "COALESCE(SUM(CASE WHEN d.diff_qty < 0 THEN -d.diff_qty ELSE 0 END), 0) AS lossQty, "
+                            + "COALESCE(SUM(d.diff_qty), 0) AS netQty, "
+                            + "COALESCE(SUM(CASE WHEN d.approval_status = '2' THEN 1 ELSE 0 END), 0) AS approvedCount, "
+                            + "COALESCE(SUM(CASE WHEN d.approval_status = '3' THEN 1 ELSE 0 END), 0) AS rejectedCount, "
+                            + "COALESCE(SUM(CASE WHEN d.approval_status IN ('0','1') THEN 1 ELSE 0 END), 0) AS pendingCount "
+                            + "FROM wms_stocktake_diff d "
+                            + "JOIN wms_inventory.wms_stocktake_order o ON o.id = d.stocktake_id AND o.deleted = 0 "
+                            + "LEFT JOIN wms_stocktake_diff_reason r ON r.reason_code = d.reason_code AND r.deleted = 0 "
+                            + "WHERE d.deleted = 0 AND d.diff_status <> 'VOID' "
+                            + "AND (? IS NULL OR d.warehouse_id = ?) "
+                            + "AND (? IS NULL OR o.created_at >= ?) AND (? IS NULL OR o.created_at < ?) "
+                            + "GROUP BY COALESCE(d.reason_code, 'UNSET') ORDER BY diffCount DESC",
+                    warehouseId, warehouseId, fromTime, fromTime, toTime, toTime);
+        } catch (RuntimeException e) {
+            // V8.2 迁移未执行（表不存在）时不影响既有报表：不追加原因分布
+            return Map.of();
+        }
+        List<Map<String, Object>> reasonRows = new ArrayList<>();
+        int diffTotal = 0;
+        BigDecimal profit = BigDecimal.ZERO;
+        BigDecimal loss = BigDecimal.ZERO;
+        for (Map<String, Object> r : raw) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            String code = String.valueOf(r.get("reasonCode"));
+            row.put("reasonCode", code);
+            row.put("reasonName", r.get("reasonName") == null ? ("UNSET".equals(code) ? "未打原因码" : code)
+                    : r.get("reasonName"));
+            row.put("diffCount", intOf(r.get("diffCount")));
+            row.put("profitQty", dec(r.get("profitQty")));
+            row.put("lossQty", dec(r.get("lossQty")));
+            row.put("netQty", dec(r.get("netQty")));
+            row.put("approvedCount", intOf(r.get("approvedCount")));
+            row.put("rejectedCount", intOf(r.get("rejectedCount")));
+            row.put("pendingCount", intOf(r.get("pendingCount")));
+            reasonRows.add(row);
+            diffTotal += intOf(r.get("diffCount"));
+            profit = profit.add(dec(r.get("profitQty")));
+            loss = loss.add(dec(r.get("lossQty")));
+        }
+        Map<String, Object> totals = new LinkedHashMap<>();
+        totals.put("diffCount", diffTotal);
+        totals.put("profitQty", profit);
+        totals.put("lossQty", loss);
+        totals.put("netQty", profit.subtract(loss));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("dimension", "REASON");
+        out.put("reasonDistribution", reasonRows);
+        out.put("reasonTotals", totals);
+        out.put("reasonCaliber", "wms_stocktake_diff（diff_status<>'VOID'）按 reason_code 汇总，一条差异算一条；"
+                + "UNSET=未打原因码；approvedCount/rejectedCount/pendingCount 为审核分布");
         return out;
     }
 

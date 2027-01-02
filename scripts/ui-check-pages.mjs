@@ -238,6 +238,27 @@ const PAGES = [
   { name: '健康看板', path: '/v71/health-board', dir: 'v7.1', noEditDialog: true,
     expectText: ['健康度看板与只读导出'],
     expectButtons: ['导出健康度 CSV', '导出补货建议 CSV', '打印(A4)', '刷新看板'] },
+  // ---- V8.0 新增：维度收口三页 ----
+  { name: '组织主数据', path: '/v80/org', dir: 'v8.0', noEditDialog: true,
+    expectText: ['组织主数据（多组织收口）'],
+    expectButtons: ['新增组织', '刷新', '查询', '重置'] },
+  { name: '包装换算', path: '/v80/pack-conv', dir: 'v8.0', noEditDialog: true,
+    expectText: ['包装单位换算（列转行）'],
+    expectButtons: ['新增换算行', '刷新', '查询', '重置', '折算'] },
+  { name: '序列号规则', path: '/v80/sn-rule', dir: 'v8.0', noEditDialog: true,
+    expectText: ['序列号规则与分配'],
+    expectButtons: ['新增规则', '刷新', '查询', '重置', '生成 SN', '分配 SN', '执行 SN 校验'] },
+  // ---- V8.1 新增：单据级追溯 ----
+  { name: '单据级追溯', path: '/v81/trace', dir: 'v8.1', noEditDialog: true,
+    expectText: ['单据级全链路追溯'],
+    expectButtons: ['刷新主数据', '查询链路', '重置'] },
+  // ---- V8.2 新增：盘点差异审核闭环 ----
+  { name: '盘点差异审核', path: '/v82/stocktake-diff', dir: 'v8.2', noEditDialog: true,
+    expectText: ['盘点差异审核闭环'],
+    expectButtons: ['提交审核', '审核通过', '驳回', '生成调整单', '生成/刷新差异行'] },
+  { name: '差异原因码配置', path: '/v82/stocktake-reason', dir: 'v8.2', noEditDialog: true,
+    expectText: ['差异原因码配置（列转行，零 DDL）'],
+    expectButtons: ['新增原因码', '刷新', '查询', '重置'] },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

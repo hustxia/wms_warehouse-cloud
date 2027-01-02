@@ -65,6 +65,8 @@ public class WmsInventoryTxnController {
 public Result<Page<WmsInventoryTxnVO>> page(@RequestBody WmsInventoryTxnPageDTO dto) {
     Page<WmsInventoryTxn> page = new Page<>(dto.getPageNum(), dto.getPageSize());
     LambdaQueryWrapper<WmsInventoryTxn> wrapper = new LambdaQueryWrapper<>();
+    // V8.1：单据级追溯的流水分页过滤（可选入参，不传行为与之前完全一致）
+    applyV81TraceFilters(wrapper, dto);
         wrapper.orderByDesc(WmsInventoryTxn::getId);
     wmsInventoryTxnService.page(page, wrapper);
     Page<WmsInventoryTxnVO> voPage = new Page<>();
@@ -88,6 +90,8 @@ public ResponseEntity<byte[]> export(@RequestBody(required = false) WmsInventory
     // 否则「筛出 20 条、导出 2000 条」会被当成 bug。
     LambdaQueryWrapper<WmsInventoryTxn> wrapper = new LambdaQueryWrapper<>();
     if (query != null) {
+        // V8.1：可选过滤（与分页查询同口径）
+        applyV81TraceFilters(wrapper, query);
     }
     wrapper.orderByDesc(WmsInventoryTxn::getId);
     List<WmsInventoryTxn> rows = wmsInventoryTxnService.list(wrapper);
@@ -199,5 +203,22 @@ public Result<Void> delete(@PathVariable("id") Long id) {
         refNameResolver.fillOwners(rows, WmsInventoryTxnVO::getOwnerId, WmsInventoryTxnVO::setOwnerName);
         refNameResolver.fillSkus(rows, WmsInventoryTxnVO::getSkuId, WmsInventoryTxnVO::setSkuName);
         refNameResolver.fillLocations(rows, WmsInventoryTxnVO::getLocationId, WmsInventoryTxnVO::setLocationCode);
+    }
+
+    /**
+     * V8.1 单据级追溯：流水分页/导出的可选过滤（关联单据号 + 作业类型）。
+     * 放在手写区，代码重新生成后只需在生成区保留一行调用，不会丢逻辑。
+     * 两个参数都为空时 wrapper 与改造前完全一致，既有端点语义不变。
+     */
+    private static void applyV81TraceFilters(LambdaQueryWrapper<WmsInventoryTxn> wrapper, WmsInventoryTxnPageDTO dto) {
+        if (wrapper == null || dto == null) {
+            return;
+        }
+        if (StringUtils.hasText(dto.getRefOrderNo())) {
+            wrapper.eq(WmsInventoryTxn::getRefOrderNo, dto.getRefOrderNo().trim());
+        }
+        if (StringUtils.hasText(dto.getTxnType())) {
+            wrapper.eq(WmsInventoryTxn::getTxnType, dto.getTxnType().trim());
+        }
     }
 }
