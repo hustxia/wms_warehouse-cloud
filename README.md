@@ -6,17 +6,17 @@
 
 📌 [解决什么问题](#这是什么--解决什么问题) · [核心闭环](#核心闭环与不变量) · [功能模块](#功能模块) · [核心能力](#核心能力) · [界面速览](#界面速览) · [快速开始](#快速开始) · [架构速览](#架构速览) · [质量门禁](#质量门禁) · [文档](#文档) · [适合谁](#适合谁与不适合谁) · [贡献](#贡献与反馈) · [作者与捐赠](#作者与联系) · [许可证](#许可证)
 
-![Java](https://img.shields.io/badge/Java-21-orange.svg) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg) ![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg) ![Nacos](https://img.shields.io/badge/Nacos-注册中心%2B配置-1f7fd6.svg) ![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1%20事务消息-d77310.svg) ![MySQL](https://img.shields.io/badge/MySQL-8.0-4479a1.svg) ![e2e](https://img.shields.io/badge/e2e-5979%2F5979%20passing-brightgreen.svg) ![Gate](https://img.shields.io/badge/Gate-23%2F23%20VERIFY%20PASS-brightgreen.svg) ![UI](https://img.shields.io/badge/UI-40%2F40%20pages-brightgreen.svg) ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
+![Java](https://img.shields.io/badge/Java-21-orange.svg) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg) ![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg) ![Nacos](https://img.shields.io/badge/Nacos-注册中心%2B配置-1f7fd6.svg) ![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1%20事务消息-d77310.svg) ![MySQL](https://img.shields.io/badge/MySQL-8.0-4479a1.svg) ![e2e](https://img.shields.io/badge/e2e-7178%2F7178%20passing-brightgreen.svg) ![Gate](https://img.shields.io/badge/Gate-23%2F23%20VERIFY%20PASS-brightgreen.svg) ![UI](https://img.shields.io/badge/UI-49%2F49%20pages-brightgreen.svg) ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
 
 ---
 
 > **面向需要生产级库存一致性的 Java 微服务团队。**
 >
-> 不是 CRUD 演示：库存唯一写入口、FEFO 批次分配、RocketMQ 事务消息、HMAC 服务间签名、多货主 SQL 级隔离、PDA 扫码防错、逆向物流与质检闭环、增值加工与寄售隔离，以及可配置的策略引擎与对外适配——全部由 **5979 条端到端断言 + 23 环节质量门禁**守着，改坏即红，而不是"看起来能跑"。
+> 不是 CRUD 演示：库存唯一写入口、FEFO 批次分配、RocketMQ 事务消息、HMAC 服务间签名、多货主 SQL 级隔离、PDA 扫码防错、逆向物流与质检闭环、增值加工与寄售隔离，以及可配置的策略引擎与对外适配——全部由 **7178 条端到端断言 + 23 环节质量门禁**守着，改坏即红，而不是"看起来能跑"。
 
 ## 这是什么 / 解决什么问题
 
-由单体 `wms_warehouse-server` 按业务域拆分而来：**8 个 Spring Cloud 微服务（含网关）、99 张主库表 + 16 张库存独立库表、版本化 SQL 迁移、67 个 Vue 功能页**，按 **10 大业务域**组织侧栏导航，覆盖预约到货、收货上架、分配拣货发运、盘点调拨、退货逆向、质检主数据、增值加工、越库直通与寄售 VMI。
+由单体 `wms_warehouse-server` 按业务域拆分而来：**8 个 Spring Cloud 微服务（含网关）、145 张主库表 + 16 张库存独立库表、版本化 SQL 迁移、67 个 Vue 功能页**，按 **10 大业务域**组织侧栏导航，覆盖预约到货、收货上架、分配拣货发运、盘点调拨、退货逆向、质检主数据、增值加工、越库直通与寄售 VMI。
 
 | 你可能踩过的坑 | 这个项目怎么处理 |
 |---|---|
@@ -158,7 +158,7 @@ bash scripts/cloud-down.sh --with-nacos --with-mq --with-web   # 全停
 想确认"是不是好的"，再跑一次门禁：
 
 ```bash
-bash scripts/verify.sh --ci --skip-build --with-ui   # 23 环节，当前 5979/5979 断言全绿（40/40 页面，45 张截图）
+bash scripts/verify.sh --ci --skip-build --with-ui   # 23 环节，当前 7178/7178 断言全绿（49/49 页面，54 张截图）
 ```
 
 ## 架构速览

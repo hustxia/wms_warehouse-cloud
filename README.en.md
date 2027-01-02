@@ -6,17 +6,17 @@
 
 📌 [What it is](#what-it-is) · [Core loop & invariants](#core-loop--invariants) · [Functional Modules](#functional-modules) · [Highlights](#highlights) · [Quick Start](#quick-start) · [Architecture](#architecture) · [Quality gate](#quality-gate) · [Docs](#docs) · [Contributing](#contributing) · [Author & Contact](#author--contact) · [License](#license)
 
-![Java](https://img.shields.io/badge/Java-21-orange.svg) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg) ![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg) ![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1-d77310.svg) ![e2e](https://img.shields.io/badge/e2e-5979%2F5979%20passing-brightgreen.svg) ![Gate](https://img.shields.io/badge/Gate-23%2F23%20VERIFY%20PASS-brightgreen.svg) ![UI](https://img.shields.io/badge/UI-40%2F40%20pages-brightgreen.svg) ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
+![Java](https://img.shields.io/badge/Java-21-orange.svg) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-green.svg) ![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2023.0.3-6db33f.svg) ![RocketMQ](https://img.shields.io/badge/RocketMQ-5.3.1-d77310.svg) ![e2e](https://img.shields.io/badge/e2e-7178%2F7178%20passing-brightgreen.svg) ![Gate](https://img.shields.io/badge/Gate-23%2F23%20VERIFY%20PASS-brightgreen.svg) ![UI](https://img.shields.io/badge/UI-49%2F49%20pages-brightgreen.svg) ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
 
 ---
 
 > **For Java microservice teams that need production-grade inventory consistency.**
 >
-> Not another CRUD demo: a single inventory write entry, FEFO batch allocation, RocketMQ transactional messages, HMAC-signed internal APIs, SQL-level multi-owner isolation, PDA scanning checks, reverse logistics and QC closed loops, value-added services and consignment isolation, plus a configurable strategy engine — guarded by **5,979 end-to-end assertions and a 23-stage CI gate**.
+> Not another CRUD demo: a single inventory write entry, FEFO batch allocation, RocketMQ transactional messages, HMAC-signed internal APIs, SQL-level multi-owner isolation, PDA scanning checks, reverse logistics and QC closed loops, value-added services and consignment isolation, plus a configurable strategy engine — guarded by **7,178 end-to-end assertions and a 23-stage CI gate**.
 
 ## What it is
 
-Split from a monolith into **8 Spring Cloud services** with **99 master tables + 16 tables in a separate `wms_inventory` database**, versioned SQL migrations, and **67 Vue function pages** organized into **10 business domains**. It covers receiving and put-away, allocation/picking/shipping, stocktaking, inter-warehouse transfer, returns, QC sampling and master data, VAS/kitting, cross-docking, consignment VMI and production/MES issues.
+Split from a monolith into **8 Spring Cloud services** with **145 master tables + 16 tables in a separate `wms_inventory` database**, versioned SQL migrations, and **67 Vue function pages** organized into **10 business domains**. It covers receiving and put-away, allocation/picking/shipping, stocktaking, inter-warehouse transfer, returns, QC sampling and master data, VAS/kitting, cross-docking, consignment VMI and production/MES issues.
 
 <img src="docs/evidence/ui/首页工作台.png" width="70%" alt="Dashboard: inventory overview and workflow navigation">
 
@@ -105,7 +105,7 @@ flowchart TB
   INB & OUT & PDA -- "HMAC-signed Feign /internal/**" --> INV
   INB & OUT -. "RocketMQ TX messages" .-> MQ[(RocketMQ 5.3.1)]
   MQ -. "idempotent apply" .-> INV
-  SRV --> DB[(MySQL 8 · wms_warehouse · 131 tables)]
+  SRV --> DB[(MySQL 8 · wms_warehouse · 145 tables, V7.0)]
   INV --> INVDB[(MySQL 8 · wms_inventory · 16 tables)]
 ```
 
